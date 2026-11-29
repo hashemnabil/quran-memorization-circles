@@ -380,11 +380,12 @@ test('notification links open their exact exam and request records offline, incl
   expect(errors).toEqual([]);
 });
 
-test('exam committee tabs work without offering forbidden student files or reports', async ({ page }) => {
-  const identity = { ...user, role: 'EXAM_COMMITTEE' };
+test('teachers open their assigned exams from a committee and can record grades', async ({ page }) => {
+  const identity = { ...user, role: 'TEACHER' };
+  const committee = { id: '40000000-0000-4000-8000-000000000003', number: '847', heldAt: '2026-10-15T10:00:00Z', location: 'Test location', members: [{userId: identity.id, name: identity.fullName}] };
   const student = fixtures.students[0];
   const request = { id: '40000000-0000-4000-8000-000000000001', status: 'PENDING', student, section: { name: 'Exam section' }, createdAt: '2026-10-15T00:00:00Z', teacher: { user: { fullName: 'Teacher' } } };
-  const exam = { ...request, id: '40000000-0000-4000-8000-000000000002', status: 'SCHEDULED', scheduledAt: '2026-10-15T10:00:00Z' };
+  const exam = { ...request, id: '40000000-0000-4000-8000-000000000002', status: 'SCHEDULED', scheduledAt: committee.heldAt, committeeId: committee.id, examinerId: identity.id, examiner: {id: identity.id, fullName: identity.fullName} };
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(identity => { localStorage.setItem('qc.accessToken', 'test-token'); localStorage.setItem('qc.offlineUser', JSON.stringify(identity)); }, identity);
   await page.route('**/api/**', route => {
@@ -396,23 +397,20 @@ test('exam committee tabs work without offering forbidden student files or repor
     if (url.pathname.endsWith('/unread-count')) return route.fulfill({ json: { count: 0 } });
     if (url.pathname.includes('/announcements')) return route.fulfill({ json: [] });
     let data: any[] = [];
+    if (url.pathname === '/api/examCommittees') return route.fulfill({ json: [committee] });
     if (url.pathname === '/api/exams/requests') data = [request];
     if (url.pathname === '/api/exams') data = url.searchParams.get('status') === 'COMPLETED' ? [] : [exam];
     if (url.pathname === '/api/exams/stats') return route.fulfill({ json: { pendingRequests: 1, scheduled: 1, completed: 0, passed: 0, failed: 0, passRate: 0 } });
     if (url.pathname === '/api/sync-all') {
-      const table = url.searchParams.get('table'); data = table === 'exams' ? [exam] : table === 'examRequests' ? [request] : [];
+      const table = url.searchParams.get('table'); data = table === 'exams' ? [exam] : table === 'examRequests' ? [request] : table === 'examCommittees' ? [committee] : [];
     }
     return route.fulfill({ json: { data, meta: { page: 1, total: data.length, totalPages: 1, hasNextPage: false } } });
   });
   await gotoWithLocalUnlock(page,'/exams');
-  await expect(page.getByRole('cell', { name: student.fullName, exact: false })).toBeVisible();
-  await expect(page.locator(`a[href="/students/${student.id}"]`)).toHaveCount(0);
+  await page.getByRole('button', { name: /لجنة 847/ }).click();
+  await expect(page.getByRole('button', { name: 'رصد العلامة', exact: true })).toBeVisible();
+  await expect(page.getByText(student.fullName, { exact: true }).first()).toBeVisible();
   await expect(page.locator('a[href="/documents/exams"]')).toHaveCount(0);
-  await page.getByRole('button', { name: /الاختبارات المجدولة/ }).click();
-  await expect(page.getByRole('cell', { name: student.fullName, exact: false })).toBeVisible();
-  await expect(page.locator(`a[href="/students/${student.id}"]`)).toHaveCount(0);
-  await page.getByRole('button', { name: 'سجل الاختبارات', exact: true }).click();
-  await expect(page.getByText('لا توجد اختبارات في السجل', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

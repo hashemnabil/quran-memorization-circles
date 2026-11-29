@@ -151,7 +151,17 @@ export async function localRead(path: string, params: Record<string, any> = {}):
   if (url.pathname === '/attendance/absence-permissions') return (await get('absencePermissions')).filter(row => isManagementRole(readActiveIdentity()?.role) || row.requesterId === accountId()).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
   if (url.pathname === '/attendance/summons') return [...await get('guardianSummons'), ...await pendingSmsSummons()].sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
   if (url.pathname === '/suspensions/active') return (await get('suspensions')).filter(row => row.status === 'APPROVED' && !row.returnedAt);
-  if (['/meetings','/examCommittees'].includes(url.pathname)) return (await get(segments[0] as EntityTable)).sort((a,b) => String(b.heldAt).localeCompare(String(a.heldAt)));
+  if (url.pathname === '/examCommittees') {
+    const actor = readActiveIdentity();
+    return (await get('examCommittees'))
+      .filter(row => isManagementRole(actor?.role) || row.members?.some((member: { userId?: string }) => member.userId === actor?.id))
+      .sort((a, b) => String(b.heldAt).localeCompare(String(a.heldAt)));
+  }
+  if (url.pathname === '/meetings') return (await get('meetings')).sort((a,b) => String(b.heldAt).localeCompare(String(a.heldAt)));
+  if (segments[0] === 'exams' && segments[1] === 'committees' && segments[3] === 'grading-settings') {
+    const committee = (await get('examCommittees')).find(row => row.id === segments[2]);
+    if (committee) return { mistakePenalty: committee.mistakePenalty ?? 1, alertPenalty: committee.alertPenalty ?? 0.5 };
+  }
   if (url.pathname === '/students/me/history') return (await get('students')).find(row => row.selfAccountId === accountId())?._offline?.history;
   if (url.pathname === '/students/me') return withLocalAchievements((await get('students')).find(row => row.selfAccountId === accountId()));
   if (url.pathname === '/students/accounts') return get('studentAccounts');
@@ -233,13 +243,15 @@ export async function localRead(path: string, params: Record<string, any> = {}):
   if (segments.length > (table === 'examRequests' ? 3 : 2)) return undefined;
   const id = table === 'examRequests' ? segments[2] : segments[1];
   if (id && id !== 'options' && !/^[0-9a-f-]{36}$/i.test(id)) return undefined;
-  const rows = await get(table);
+  const rows = (await get(table)).filter(row => table !== 'users' || row.role !== 'EXAM_COMMITTEE');
   if (id && id !== 'options') {
     const row = rows.find(row => row.id === id);
     return table === 'students' ? withLocalAchievements(row) : row;
   }
   if (id === 'options') return rows.map((row) => ({ id: row.id, name: row.name, code: row.code }));
+  const actor = readActiveIdentity();
   let filtered = rows.filter((row) => {
+    if (table === 'exams' && params.committeeId && actor?.role === 'TEACHER' && (row.examinerId ?? row.examiner?.id) !== actor.id) return false;
     if (params.search && ![row.fullName, row.name, row.username, row.email, row.code, row.nationalId, row.guardianName, row.guardianPhone, row.phone, row.user?.fullName].filter(Boolean).join(' ').toLocaleLowerCase().includes(String(params.search).toLocaleLowerCase())) return false;
     for (const field of ['status', 'evaluation', 'isApproved', 'circleId', 'studentId', 'teacherId', 'type', 'gender', 'isActive', 'role', 'kind', 'committeeId']) {
       const value = params[field]; if (value === '' || value === undefined) continue;
@@ -554,16 +566,21 @@ export async function localWrite(method: string, path: string, data: any): Promi
     return save('exams',{...data,student,section,committee,scheduledAt:committee.heldAt,status:'COMPLETED',result:data.score>=80?'PASSED':'FAILED'},'historical');
   }
   if (method === 'post' && route[0] === 'exams' && route[1] === 'requests' && route[3] === 'schedule') {
-    if (!['ADMIN','FOUNDER','EXAM_COMMITTEE'].includes(readActiveIdentity()?.role || '')) throw Object.assign(new Error('جدولة الاختبار للإدارة ولجنة الاختبارات'), {localWriteRejected:true});
+    if (!['ADMIN','FOUNDER'].includes(readActiveIdentity()?.role || '')) throw Object.assign(new Error('جدولة الاختبار للإدارة فقط'), {localWriteRejected:true});
     const request = (await get('examRequests')).find(row=>row.id===route[2]);
     if (!request || request.pendingDecision || request.status!=='PENDING') throw Object.assign(new Error('الطلب غير متاح للجدولة محليًا'), {localWriteRejected:true});
     const committee = data.committeeId ? (await get('examCommittees')).find(row=>row.id===data.committeeId) : null;
-    const exam = await save('exams', {...data, requestId:request.id, studentId:request.studentId, student:request.student, sectionId:request.sectionId, section:request.section, sections:request.sections||[],combinedStage:request.combinedStage, committee,scheduledAt:committee?.heldAt||data.scheduledAt,location:committee?.location||data.location,status:'SCHEDULED'}, 'schedule');
+    const member = committee?.members?.find((row: { userId?: string }) => row.userId && row.userId === data.examinerId);
+    if (!committee || !member) throw Object.assign(new Error('اختر محفّظًا من اللجنة'), {localWriteRejected:true});
+    if (Date.parse(committee.heldAt) < Date.now() - 60 * 60 * 1000) {
+      throw Object.assign(new Error('لا يمكن جدولة اختبار في الماضي'), {localWriteRejected:true});
+    }
+    const exam = await save('exams', {...data, examiner: { id: member.userId, fullName: member.name }, requestId:request.id, studentId:request.studentId, student:request.student, sectionId:request.sectionId, section:request.section, sections:request.sections||[],combinedStage:request.combinedStage, committee,scheduledAt:committee?.heldAt||data.scheduledAt,location:committee?.location||data.location,status:'SCHEDULED'}, 'schedule');
     await db.table('examRequests').update([accountId(),request.id], {pendingDecision:'schedule'});
     return exam;
   }
   if (method === 'patch' && route[0] === 'exams' && route[1] === 'requests' && ['reject','cancel'].includes(route[3])) {
-    if (route[3]==='reject' && !['ADMIN','FOUNDER','EXAM_COMMITTEE'].includes(readActiveIdentity()?.role||'')) throw Object.assign(new Error('لا تملك صلاحية رفض الطلب'), {localWriteRejected:true});
+    if (route[3]==='reject' && !['ADMIN','FOUNDER'].includes(readActiveIdentity()?.role||'')) throw Object.assign(new Error('لا تملك صلاحية رفض الطلب'), {localWriteRejected:true});
     return save('examRequests', {id:route[2],...data,pendingDecision:route[3]},route[3]);
   }
   if (['transfers', 'suspensions'].includes(route[0])) {
@@ -619,6 +636,9 @@ export async function localWrite(method: string, path: string, data: any): Promi
   if (parts[0] === 'users' && (method === 'post' && parts.length === 1 || method === 'patch' && parts.length <= 3 && (!parts[2] || parts[2] === 'reset-password'))) {
     const user = readActiveIdentity();
     if (!isManagementRole(user?.role)) throw Object.assign(new Error('إدارة الحسابات متاحة للإدارة فقط'), { localWriteRejected: true });
+    if (data?.role === 'EXAM_COMMITTEE' || parts[1] && (await get('users')).some(row => row.id === parts[1] && row.role === 'EXAM_COMMITTEE')) {
+      throw Object.assign(new Error('حسابات اللجنة متوقفة'), { localWriteRejected: true });
+    }
     return save('users', { ...data, ...(parts[1] ? { id: parts[1] } : {}), credentialPending: true, ...(method === 'post' ? { activationPending: true } : {}) },
       method === 'post' ? 'create' : parts[2] === 'reset-password' ? 'reset-password' : 'update');
   }
@@ -662,6 +682,26 @@ export async function localWrite(method: string, path: string, data: any): Promi
       return { ...saved, accountCredentials: { username: data.code || 'يُحدّد بعد المزامنة', temporaryPassword: password } };
     }
     return save(table, data || {});
+  }
+  if (method === 'patch' && id && table === 'exams') {
+    const exam = (await get('exams')).find(row => row.id === id);
+    const actor = readActiveIdentity();
+    if (action === 'result' && actor?.role === 'TEACHER') {
+      const committee = (await get('examCommittees')).find(row => row.id === exam?.committeeId);
+      if (!exam || exam.status === 'CANCELLED' || (exam.examinerId ?? exam.examiner?.id) !== actor.id
+        || !committee?.members?.some((member: { userId?: string }) => member.userId === actor.id)) {
+        throw Object.assign(new Error('الاختبار غير مسند إليك'), {localWriteRejected:true});
+      }
+    }
+    if (!action && exam && (data.examinerId !== undefined || data.committeeId !== undefined)) {
+      if (!isManagementRole(actor?.role) || exam.score != null || exam.gradedAt) {
+        throw Object.assign(new Error('لا يمكن تغيير الإسناد'), {localWriteRejected:true});
+      }
+      const committee = (await get('examCommittees')).find(row => row.id === (data.committeeId ?? exam.committeeId));
+      const member = committee?.members?.find((row: { userId?: string }) => row.userId && row.userId === (data.examinerId ?? exam.examinerId ?? exam.examiner?.id));
+      if (!member) throw Object.assign(new Error('اختر محفّظًا من اللجنة'), {localWriteRejected:true});
+      return update(table, id, data);
+    }
   }
   if (method === 'patch' && id) return action ? save(table, { ...data, id }, action) : update(table, id, data || {});
   if (method === 'delete' && id && table === 'exams') {

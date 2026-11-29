@@ -165,11 +165,11 @@ export default function App() {
         <Route path="staff/attendance" element={<RequireRole roles={['ADMIN', 'SUPERVISOR']}><StaffAttendancePage /></RequireRole>} />
         <Route path="announcements" element={<RequireRole roles={['ADMIN']}><AnnouncementsPage /></RequireRole>} />
         <Route path="attendance" element={<RequireRole roles={['ADMIN', 'SUPERVISOR', 'TEACHER']}><AttendancePage /></RequireRole>} />
-        <Route path="absence-permissions" element={<RequireRole roles={['ADMIN', 'SUPERVISOR', 'TEACHER', 'STUDENT', 'SUPPORT', 'EXAM_COMMITTEE']}><AbsencePermissionsPage /></RequireRole>} />
+        <Route path="absence-permissions" element={<RequireRole roles={['ADMIN', 'SUPERVISOR', 'TEACHER', 'STUDENT', 'SUPPORT']}><AbsencePermissionsPage /></RequireRole>} />
         <Route path="student-summons" element={<RequireRole roles={['ADMIN']}><GuardianSummonsPage /></RequireRole>} />
         <Route path="recitations" element={<RequireRole roles={['ADMIN', 'SUPERVISOR', 'TEACHER']}><RecitationsPage /></RequireRole>} />
         <Route path="recitations/grading-settings" element={<RequireRole roles={['ADMIN']}><DailyRecitationGradingSettingsPage /></RequireRole>} />
-        <Route path="exams/*" element={<RequireRole roles={['ADMIN', 'SUPERVISOR', 'TEACHER', 'EXAM_COMMITTEE']}><ExamsPage /></RequireRole>} />
+        <Route path="exams/*" element={<RequireRole roles={['ADMIN', 'SUPERVISOR', 'TEACHER']}><ExamsPage /></RequireRole>} />
         <Route path="transfers/*" element={<RequireRole roles={['ADMIN', 'SUPERVISOR', 'TEACHER']}><TransfersPage /></RequireRole>} />
         <Route path="suspensions/*" element={<RequireRole roles={['ADMIN', 'SUPERVISOR', 'TEACHER']}><SuspensionsPage /></RequireRole>} />
         <Route path="community" element={<CommunityPage />} />

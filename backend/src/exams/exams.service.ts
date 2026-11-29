@@ -265,13 +265,14 @@ export class ExamsService {
     await this.activity.log({ userId: actor.id, action: 'EXAM_APPOINTMENT_DELETE', entityType: 'Exam', entityId: id, summary: 'حذف موعد اختبار غير مرصود وإعادة طلبه للانتظار', metadata: { studentId: removed.studentId, requestId: removed.requestId } });
     return { deleted: true, id };
   }
-  async committeeGradingSettings(id:string){
+  async committeeGradingSettings(id: string, user?: AuthUser) {
+    if (user?.role === Role.TEACHER) await this.assertExaminer(user.id, id);
     const committee=await this.prisma.examCommittee.findUnique({where:{id},select:{mistakePenalty:true,alertPenalty:true}});
     if(!committee)throw new NotFoundException('اللجنة غير موجودة');
     return committee;
   }
   async updateCommitteeGradingSettings(actor:AuthUser,id:string,dto:{mistakePenalty:number;alertPenalty:number}){
-    if(actor.role!==Role.ADMIN&&actor.role!==Role.EXAM_COMMITTEE)throw new ForbiddenException('إعدادات اللجنة للمخولين فقط');
+    if(actor.role!==Role.ADMIN)throw new ForbiddenException('إعدادات اللجنة للمخولين فقط');
     for(const value of [dto.mistakePenalty,dto.alertPenalty])if(typeof value!=='number'||!Number.isFinite(value)||value<0||value>90)throw new BadRequestException('قيمة الخصم غير صالحة');
     const committee=await this.prisma.examCommittee.update({where:{id},data:{mistakePenalty:dto.mistakePenalty,alertPenalty:dto.alertPenalty},select:{mistakePenalty:true,alertPenalty:true}});
     await this.activity.log({userId:actor.id,action:'COMMITTEE_GRADING_SETTINGS',entityType:'ExamCommittee',entityId:id,summary:'تعديل خصم الأخطاء والتنبيهات للجنة'});
@@ -878,7 +879,7 @@ export class ExamsService {
       include: REQUEST_INCLUDE,
     });
 
-    await this.notifications.notifyRoles([Role.EXAM_COMMITTEE, Role.ADMIN], {
+    await this.notifications.notifyRoles([Role.ADMIN], {
       type: NotificationType.EXAM_REQUEST,
       title: 'طلب اختبار جديد',
       body: `طلب اختبار الطالب ${student.fullName} في ${label}`,
@@ -1088,7 +1089,6 @@ export class ExamsService {
 
     const isAuthorized =
       actor.role === Role.ADMIN ||
-      actor.role === Role.EXAM_COMMITTEE ||
       actor.teacherId === request.teacherId;
 
     if (!isAuthorized) {
@@ -1105,7 +1105,7 @@ export class ExamsService {
       include: REQUEST_INCLUDE,
     });
     await this.notifications.notifyMany([updated.teacher.user.id], { type: NotificationType.EXAM_REQUEST, title: 'تم إلغاء طلب الاختبار', link: `/exams/requests/${id}` });
-    await this.notifications.notifyRoles([Role.ADMIN, Role.EXAM_COMMITTEE], { type: NotificationType.EXAM_REQUEST, title: 'إلغاء طلب اختبار', link: `/exams/requests/${id}` });
+    await this.notifications.notifyRoles([Role.ADMIN], { type: NotificationType.EXAM_REQUEST, title: 'إلغاء طلب اختبار', link: `/exams/requests/${id}` });
     await this.notifications.notifyStudent(updated.studentId, { type: NotificationType.EXAM_REQUEST, title: 'تم إلغاء طلب الاختبار' });
     return updated;
   }
@@ -1157,7 +1157,7 @@ export class ExamsService {
     await Promise.all(notificationPromises);
   }
 
-  async scheduleExam(actor: AuthUser, requestId: string, dto: ScheduleExamDto) {
+  async scheduleExam(actor: AuthUser, requestId: string, dto: ScheduleExamDto, replay = false) {
     const request = await this.prisma.examRequest.findUnique({
       where: { id: requestId },
       include: REQUEST_INCLUDE,
@@ -1175,13 +1175,12 @@ export class ExamsService {
     if (!committee) throw new BadRequestException('اختر لجنة اختبار صحيحة');
     const scheduledAt = this.parseDate(committee.heldAt.toISOString());
 
-    if (scheduledAt.getTime() < Date.now() - 60 * 60 * 1000) {
+    if (!replay && scheduledAt.getTime() < Date.now() - 60 * 60 * 1000) {
       throw new BadRequestException('لا يمكن جدولة اختبار في الماضي');
     }
 
-    if (dto.examinerId) {
-      await this.assertExaminer(dto.examinerId);
-    }
+    if (!dto.examinerId) throw new BadRequestException('اختر محفّظًا من اللجنة');
+    await this.assertExaminer(dto.examinerId, committee.id);
 
     const exam = await this.prisma.$transaction(async (tx) => {
       const created = await tx.exam.create({
@@ -1250,8 +1249,13 @@ export class ExamsService {
       throw new BadRequestException('لا يمكن تعديل اختبار مكتمل');
     }
 
-    if (dto.examinerId) {
-      await this.assertExaminer(dto.examinerId);
+    const reassigned = (dto.examinerId !== undefined && dto.examinerId !== exam.examinerId)
+      || (dto.committeeId !== undefined && dto.committeeId !== exam.committeeId);
+    if (reassigned) {
+      if (exam.score != null || exam.gradedAt) throw new ConflictException('الإسناد ثابت بعد رصد العلامة');
+      const examinerId = dto.examinerId ?? exam.examinerId;
+      if (!examinerId) throw new BadRequestException('اختر محفّظًا من اللجنة');
+      await this.assertExaminer(examinerId, dto.committeeId ?? exam.committeeId);
     }
     const destination = dto.committeeId ? await this.prisma.examCommittee.findUnique({where:{id:dto.committeeId}}) : null;
     if (dto.committeeId && !destination) throw new NotFoundException('اللجنة الجديدة غير موجودة');
@@ -1298,7 +1302,7 @@ export class ExamsService {
   // ==========================================================================
 
   private validateExamForResult(exam: any, actor: AuthUser) {
-    if (exam.status === ExamStatus.COMPLETED && actor.role !== Role.ADMIN) {
+    if (exam.status === ExamStatus.COMPLETED && actor.role !== Role.ADMIN && actor.role !== Role.TEACHER) {
       throw new ForbiddenException('تصحيح النتيجة المنشورة متاح للإدارة فقط');
     }
     if (exam.status === ExamStatus.CANCELLED) {
@@ -1314,12 +1318,13 @@ export class ExamsService {
     evaluation: string,
     actor: AuthUser,
     previousGrading?: Prisma.JsonValue,
+    assignment?: { examinerId: string; committeeId: string | null },
   ) {
     const metadata=(previousGrading as any)?.adminCombinedMilestone;
     const grading=dto.tajweed!==undefined?calculateExamGrade({mistakes:dto.mistakes??0,alerts:dto.alerts??0,mistakePenalty:dto.mistakePenalty??1,alertPenalty:dto.alertPenalty??0.5,tajweed:dto.tajweed}):null;
     const savedGrading=metadata?{...grading,adminCombinedMilestone:{...metadata,status:'COMPLETED'}}:grading??Prisma.DbNull;
     return tx.exam.update({
-      where: { id: examId },
+      where: { id: examId, ...assignment },
       data: {
         score: dto.score,
         evaluation,
@@ -1450,7 +1455,7 @@ export class ExamsService {
   }
 
   async recordResult(actor: AuthUser, id: string, dto: RecordResultDto) {
-    if (![Role.ADMIN, Role.EXAM_COMMITTEE].includes(actor.role as any)) throw new ForbiddenException('غير مصرح برصد النتائج');
+    if (![Role.ADMIN, Role.TEACHER].includes(actor.role as any)) throw new ForbiddenException('غير مصرح برصد النتائج');
     const exam = await this.prisma.exam.findUnique({
       where: { id },
       include: EXAM_INCLUDE,
@@ -1460,6 +1465,10 @@ export class ExamsService {
       throw new NotFoundException('الاختبار غير موجود');
     }
 
+    if (actor.role === Role.TEACHER) {
+      if (exam.examinerId !== actor.id || !exam.committeeId) throw new ForbiddenException();
+      await this.assertExaminer(actor.id, exam.committeeId);
+    }
     this.validateExamForResult(exam, actor);
     if(dto.tajweed!==undefined){
       const savedGrading=exam.grading as any;
@@ -1505,6 +1514,7 @@ export class ExamsService {
         evaluation,
         actor,
         exam.grading,
+        actor.role === Role.TEACHER ? { examinerId: actor.id, committeeId: exam.committeeId } : undefined,
       );
 
       for (const entry of exam.combinedStage ? [] : sectionScores) {
@@ -1602,12 +1612,16 @@ export class ExamsService {
   async findExams(user: AuthUser, query: QueryExamsDto) {
     const scope = await this.acl.studentScope(user);
 
+    const assignment: Prisma.ExamWhereInput = {
+      examinerId: user.id, committeeId: { not: null },
+      committee: { members: { array_contains: [{ userId: user.id }] } },
+    };
     const where: Prisma.ExamWhereInput = {
       ...(query.committeeId ? {committeeId:query.committeeId} : {}),
-      student: {
-        ...scope,
-        deletedAt: null,
-      },
+      student: { deletedAt: null },
+      AND: user.role === Role.TEACHER
+        ? [query.committeeId ? assignment : { OR: [{ student: scope }, assignment] }]
+        : [{ student: scope }],
       ...(query.search
         ? {
             OR: [
@@ -1702,7 +1716,10 @@ export class ExamsService {
       throw new NotFoundException('الاختبار غير موجود');
     }
 
-    await this.acl.assertStudentAccess(user, exam.studentId);
+    const assigned = user.role === Role.TEACHER && exam.examinerId === user.id
+      && Array.isArray(exam.committee?.members)
+      && exam.committee.members.some(member => (member as { userId?: string } | null)?.userId === user.id);
+    if (!assigned) await this.acl.assertStudentAccess(user, exam.studentId);
 
     return exam;
   }
@@ -1796,7 +1813,7 @@ export class ExamsService {
     return this.prisma.user.findMany({
       where: {
         role: {
-          in: [Role.EXAM_COMMITTEE, Role.ADMIN],
+          in: [Role.TEACHER],
         },
         isActive: true,
         deletedAt: null,
@@ -1816,14 +1833,18 @@ export class ExamsService {
   // المساعدين (Helpers)
   // ==========================================================================
 
-  private async assertExaminer(userId: string) {
+  private async assertExaminer(userId: string, committeeId?: string | null) {
+    const committee = committeeId ? await this.prisma.examCommittee.findUnique({ where: { id: committeeId } }) : null;
+    if (!Array.isArray(committee?.members) || !committee.members.some(member => (member as { userId?: string } | null)?.userId === userId)) {
+      throw new ForbiddenException('المحفّظ غير معيّن في اللجنة');
+    }
     const examiner = await this.prisma.user.findFirst({
       where: {
         id: userId,
         deletedAt: null,
         isActive: true,
         role: {
-          in: [Role.EXAM_COMMITTEE, Role.ADMIN],
+          in: [Role.TEACHER],
         },
       },
     });

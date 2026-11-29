@@ -15,7 +15,7 @@ const destinations: Record<string, string[]> = {
   ADMIN: ['/profile-reviews/students', '/profile-reviews/teachers', '/student-accounts', '/students', '/circles', '/teachers', '/supervisors', '/staff', '/staff/attendance', '/attendance', '/recitations', '/exams', '/courses', '/certificates-admin', '/users', '/settings', '/media-schedule', '/media-activities', '/announcements', '/teacher-duties', '/transfers', '/suspensions'],
   SUPERVISOR: ['/students', '/circles', '/teachers', '/staff', '/staff/attendance', '/attendance', '/recitations', '/exams', '/courses', '/media-activities', '/teacher-duties', '/transfers', '/suspensions'],
   TEACHER: ['/students', '/circles', '/attendance', '/recitations', '/exams', '/courses', '/teacher-duties', '/transfers', '/suspensions', '/verify-profile'],
-  EXAM_COMMITTEE: ['/exams'], SUPPORT: [],
+  SUPPORT: [],
   STUDENT: ['/student', '/my-files', '/verify-profile'],
 };
 const reports = ['attendance', 'recitations', 'exams', 'student', 'circles', 'students', 'memorization-students', 'activity-students', 'suspended-students', 'course-students', 'courses', 'course-attendance'];

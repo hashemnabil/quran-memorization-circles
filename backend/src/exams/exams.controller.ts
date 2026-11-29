@@ -26,15 +26,15 @@ export class ExamsController {
   remove(@CurrentUser() user: AuthUser, @Param('id') id: string) { return this.service.removeUngraded(user, id); }
 
   @Get('committees/:id/grading-settings')
-  @Roles(Role.ADMIN,Role.EXAM_COMMITTEE)
-  committeeGradingSettings(@Param('id') id:string){return this.service.committeeGradingSettings(id);}
+  @Roles(Role.ADMIN, Role.TEACHER)
+  committeeGradingSettings(@CurrentUser() user: AuthUser, @Param('id') id: string) { return this.service.committeeGradingSettings(id, user); }
 
   @Patch('committees/:id/grading-settings')
-  @Roles(Role.ADMIN,Role.EXAM_COMMITTEE)
+  @Roles(Role.ADMIN)
   updateCommitteeGradingSettings(@CurrentUser() user:AuthUser,@Param('id') id:string,@Body() dto:{mistakePenalty:number;alertPenalty:number}){return this.service.updateCommitteeGradingSettings(user,id,dto);}
 
   @Get('grading-settings')
-  @Roles(Role.ADMIN,Role.EXAM_COMMITTEE)
+  @Roles(Role.ADMIN)
   gradingSettings(){return this.service.gradingSettings();}
 
   @Patch('grading-settings')
@@ -57,7 +57,7 @@ export class ExamsController {
   }
 
   @Get('examiners')
-  @Roles(Role.ADMIN, Role.EXAM_COMMITTEE)
+  @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'قائمة الممتحنين المتاحين' })
   examiners() {
     return this.service.examiners();
@@ -133,21 +133,21 @@ export class ExamsController {
   }
 
   @Patch('requests/:id/reject')
-  @Roles(Role.ADMIN, Role.EXAM_COMMITTEE)
+  @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'رفض طلب اختبار' })
   rejectRequest(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: ReviewExamRequestDto) {
     return this.service.rejectRequest(user, id, dto);
   }
 
   @Patch('requests/:id/cancel')
-  @Roles(Role.ADMIN, Role.EXAM_COMMITTEE, Role.TEACHER, Role.SUPERVISOR)
+  @Roles(Role.ADMIN, Role.TEACHER, Role.SUPERVISOR)
   @ApiOperation({ summary: 'إلغاء طلب اختبار' })
   cancelRequest(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.service.cancelRequest(user, id);
   }
 
   @Post('requests/:id/schedule')
-  @Roles(Role.ADMIN, Role.EXAM_COMMITTEE)
+  @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'جدولة اختبار من قائمة الانتظار' })
   schedule(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: ScheduleExamDto) {
     return this.service.scheduleExam(user, id, dto);
@@ -168,21 +168,21 @@ export class ExamsController {
   }
 
   @Patch(':id')
-  @Roles(Role.ADMIN, Role.EXAM_COMMITTEE)
+  @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'تعديل موعد أو ممتحن الاختبار' })
   updateExam(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: UpdateExamDto) {
     return this.service.updateExam(user, id, dto);
   }
 
   @Patch(':id/result')
-  @Roles(Role.ADMIN, Role.EXAM_COMMITTEE)
+  @Roles(Role.ADMIN, Role.TEACHER)
   @ApiOperation({ summary: 'رصد نتيجة الاختبار' })
   recordResult(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: RecordResultDto) {
     return this.service.recordResult(user, id, dto);
   }
 
   @Patch(':id/absent')
-  @Roles(Role.ADMIN, Role.EXAM_COMMITTEE)
+  @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'تسجيل غياب الطالب عن الاختبار' })
   markAbsent(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.service.markAbsent(user, id);

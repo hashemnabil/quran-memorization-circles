@@ -116,7 +116,7 @@ export class FullSyncService {
       case 'communityComments': return {data:page===1?(await s.community.feed(user)).flatMap(post=>post.comments):[],meta:{hasNextPage:false}};
       case 'accountPreferences': return {data:page===1?[await s.community.profile(user.id)]:[],meta:{hasNextPage:false}};
       case 'meetings': return { data: user.role === Role.ADMIN && page === 1 ? await s.operations.meetings(user) : [], meta: { hasNextPage: false } };
-      case 'examCommittees': return { data: (staff || user.role === Role.EXAM_COMMITTEE) && page === 1 ? await s.operations.committees(user) : [], meta: { hasNextPage: false } };
+      case 'examCommittees': return { data: staff && page === 1 ? await s.operations.committees(user) : [], meta: { hasNextPage: false } };
       case 'absencePermissions': {
         if (user.role === Role.PARENT) return empty;
         const where = user.role === Role.ADMIN ? {} : { requesterId: user.id };
@@ -172,8 +172,8 @@ export class FullSyncService {
         return { data, meta: { hasNextPage: total > page * 200 } };
       }
       case 'recitations': return staff ? { ...await s.recitations.findAll(user, plainToInstance(QueryRecitationsDto, query)), ...(page === 1 ? { references: { '/recitations/surahs': s.recitations.surahs(), '/recitations/grading-settings': await s.recitations.gradingSettings(), '/recitations/learning-settings': await s.recitations.learningSettings(), '/recitations/learning-policies': await s.recitations.offlineLearningPolicies(user) } } : {}) } : empty;
-      case 'exams': return staff || user.role === Role.EXAM_COMMITTEE ? { ...await s.exams.findExams(user, plainToInstance(QueryExamsDto, query)), ...(page === 1 ? { references: { '/exams/sections': await s.exams.sections() } } : {}) } : empty;
-      case 'examRequests': return staff || user.role === Role.EXAM_COMMITTEE ? s.exams.findRequests(user, plainToInstance(QueryExamRequestsDto, query)) : empty;
+      case 'exams': return staff ? { ...await s.exams.findExams(user, plainToInstance(QueryExamsDto, query)), ...(page === 1 ? { references: { '/exams/sections': await s.exams.sections() } } : {}) } : empty;
+      case 'examRequests': return staff ? s.exams.findRequests(user, plainToInstance(QueryExamRequestsDto, query)) : empty;
       case 'courses': return staff ? this.hydratePage(await s.courses.findAll(plainToInstance(QueryCoursesDto, { ...query, ...(user.role === Role.TEACHER ? { instructorId: user.id } : {}) })), async (id) => ({ ...await s.courses.findOne(id, user), _offline: { attendance: await this.prisma.courseAttendance.findMany({ where: { courseId: id }, include: { student: { select: { id: true, fullName: true, code: true } } } }) } }), changedIds) : empty;
       case 'courseAttendance': {
         if (!staff) return empty;
@@ -224,7 +224,7 @@ export class FullSyncService {
       if (includeCommunication && ['CommunityPost','CommunityComment','CommunityLike','CommunityCommentLike'].includes(change.entity)) { add('communityPosts'); add('communityComments'); }
       if (includeCommunication && change.entity==='users' && change.entityId===user.id) add('accountPreferences');
       if (change.entity === 'meetings') add('meetings');
-      if (change.entity === 'exam_committees') add('examCommittees');
+      if (change.entity === 'exam_committees') { add('examCommittees'); add('exams'); }
       if (change.entity === 'transfer_requests') add('transfers');
       if (change.entity === 'suspension_requests') add('suspensions');
       const row = change.payload as any || {};
@@ -563,13 +563,16 @@ export class FullSyncService {
       if (op.action === 'update') return s.attendance.updateRecord(user, id, await this.dto(UpdateAttendanceEntryDto, op.data));
     }
     if (op.table === 'examRequests' && staff && op.action === 'create') return s.exams.requestExam(user, await this.dto(CreateExamRequestDto, op.data));
-    if (op.table === 'examRequests' && [Role.ADMIN,Role.EXAM_COMMITTEE].includes(user.role as any) && op.action === 'reject') return s.exams.rejectRequest(user,id,await this.dto(ReviewExamRequestDto,Object.fromEntries(Object.entries(op.data).filter(([key])=>key==='reviewNote'))));
-    if (op.table === 'examRequests' && (staff || user.role===Role.EXAM_COMMITTEE) && op.action === 'cancel') return s.exams.cancelRequest(user,id);
-    if (op.table === 'exams' && [Role.ADMIN, Role.EXAM_COMMITTEE].includes(user.role as any)) {
+    if (op.table === 'examRequests' && admin && op.action === 'reject') return s.exams.rejectRequest(user,id,await this.dto(ReviewExamRequestDto,Object.fromEntries(Object.entries(op.data).filter(([key])=>key==='reviewNote'))));
+    if (op.table === 'examRequests' && staff && op.action === 'cancel') return s.exams.cancelRequest(user,id);
+    if (op.table === 'exams' && op.action === 'result' && user.role === Role.TEACHER) {
+      return s.exams.recordResult(user, id, await this.dto(RecordResultDto, op.data));
+    }
+    if (op.table === 'exams' && admin) {
       if(op.action==='historical'&&admin)return s.exams.recordHistorical(user,await this.dto(HistoricalExamDto,Object.fromEntries(['studentId','sectionId','committeeId','combinedStage','score','notes','mistakes','alerts','tajweed','mistakePenalty','alertPenalty'].filter(key=>op.data[key]!==undefined).map(key=>[key,op.data[key]]))));
       if (op.action === 'schedule') {
         const payload=Object.fromEntries(['scheduledAt','examinerId','location','notes','committeeId'].filter(key=>op.data[key]!==undefined).map(key=>[key,op.data[key]]));
-        return s.exams.scheduleExam(user,op.data.requestId,await this.dto(ScheduleExamDto,payload));
+        return s.exams.scheduleExam(user,op.data.requestId,await this.dto(ScheduleExamDto,payload),true);
       }
       if (op.action === 'update') return s.exams.updateExam(user, id, await this.dto(UpdateExamDto, op.data));
       if (op.action === 'result') return s.exams.recordResult(user, id, await this.dto(RecordResultDto, op.data));

@@ -54,11 +54,6 @@ interface ExamStats {
   passRate: number;
 }
 
-interface Examiner {
-  id: string;
-  fullName: string;
-}
-
 function ExamStudentName({ student }: { student: { id: string; fullName: string } }) {
   const role = useAuthStore(state => state.user?.role);
   const path = `/students/${student.id}`;
@@ -92,10 +87,11 @@ export default function ExamsPage() {
   const location = useLocation();
   const requestStudent = (location.state as { requestStudent?: Student } | null)?.requestStudent ?? null;
   const user = useAuthStore((s) => s.user)!;
-  const canManage = (user.role === 'ADMIN' || user.role === 'FOUNDER') || user.role === 'EXAM_COMMITTEE';
+  const canManage = (user.role === 'ADMIN' || user.role === 'FOUNDER');
   const canRequest = ['ADMIN', 'SUPERVISOR', 'TEACHER'].includes(user.role);
 
-  const [tab, setTab] = useState<'requests' | 'scheduled' | 'history' | 'progression' | 'combined' | 'committees'>(location.search.includes('tab=committees') ? 'committees' : 'requests');
+  const [tab, setTab] = useState<'requests' | 'scheduled' | 'history' | 'progression' | 'combined' | 'committees'>(user.role === 'TEACHER' || location.search.includes('tab=committees') ? 'committees' : 'requests');
+  const [assignmentCommittee, setAssignmentCommittee] = useState<string>();
   const [creating, setCreating] = useState(!!requestStudent);
   const [progressSearch, setProgressSearch] = useState('');
   const debouncedProgressSearch = useDebounce(progressSearch);
@@ -144,18 +140,18 @@ export default function ExamsPage() {
           { key: 'history', label: 'سجل الاختبارات' },
           { key: 'combined', label: 'مجتمعة' },
           { key: 'requests', label: 'طلبات الاختبار', badge: stats.data?.pendingRequests },
-          { key: 'committees', label: 'اللجان' },
+          { key: 'committees', label: user.role === 'TEACHER' ? 'اختباراتي المسندة' : 'اللجان' },
           { key: 'progression', label: 'تسلسل الأحزاب والأجزاء' },
         ]}
         active={tab}
         onChange={(key) => setTab(key as typeof tab)}
       />
 
-      {tab === 'requests' && <RequestsTab canManage={canManage} />}
+      {tab === 'requests' && <RequestsTab canManage={canManage} assignmentCommittee={assignmentCommittee} />}
       {tab === 'scheduled' && <ExamsTab mode="scheduled" canManage={canManage} />}
       {tab === 'history' && <ExamsTab mode="history" canManage={canManage} />}
       {tab === 'combined' && <CombinedTab canRequest={canRequest}/>}
-      {tab === 'committees' && <CommitteesTab/>}
+      {tab === 'committees' && <CommitteesTab onAssign={id => { setAssignmentCommittee(id); setTab('requests'); }} />}
       {tab === 'progression' && (
         <div className="mt-5 space-y-4">
           <Card title="متابعة تسلسل الاختبارات">
@@ -188,7 +184,7 @@ export default function ExamsPage() {
 // REQUESTS TAB
 // ============================================================================
 
-function RequestsTab({ canManage }: { canManage: boolean }) {
+function RequestsTab({ canManage, assignmentCommittee }: { canManage: boolean; assignmentCommittee?: string }) {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
   const [status, setStatus] = useState('PENDING');
@@ -323,7 +319,7 @@ function RequestsTab({ canManage }: { canManage: boolean }) {
         )}
       </Card>
 
-      {scheduling && <ScheduleModal request={scheduling} onClose={() => setScheduling(null)} />}
+      {scheduling && <ScheduleModal request={scheduling} initialCommitteeId={assignmentCommittee} onClose={() => setScheduling(null)} />}
       {rejecting && <RejectModal request={rejecting} onClose={() => setRejecting(null)} />}
     </>
   );
@@ -507,28 +503,21 @@ function ExamsTab({ mode, canManage }: { mode: 'scheduled' | 'history'; canManag
 // MODALS
 // ============================================================================
 
-function useExaminers() {
-  return useQuery({
-    queryKey: ['exams', 'examiners'],
-    queryFn: async () => (await api.get<Examiner[]>('/exams/examiners')).data,
-  });
-}
-
-function ScheduleModal({ request, onClose }: { request: ExamRequest; onClose: () => void }) {
+function ScheduleModal({ request, onClose, initialCommitteeId }: { request: ExamRequest; onClose: () => void; initialCommitteeId?: string }) {
   const queryClient = useQueryClient();
-  const examiners = useExaminers();
-  const [scheduledAt, setScheduledAt] = useState('');
   const [examinerId, setExaminerId] = useState('');
-  const [location, setLocation] = useState('');
   const [notes, setNotes] = useState('');
-  const [committeeId,setCommitteeId]=useState('');
+  const [committeeId,setCommitteeId]=useState(initialCommitteeId ?? '');
   const committees=useQuery({queryKey:['examCommittees'],queryFn:async()=>(await api.get<Committee[]>('/examCommittees')).data});
 
+  const committee = committees.data?.find(row => row.id === committeeId);
+  const scheduledAt = committee?.heldAt;
+  const location = committee?.location ?? '';
   const mutation = useMutation({
     mutationFn: () =>
       api.post(`/exams/requests/${request.id}/schedule`, {
         committeeId,
-        scheduledAt: new Date(scheduledAt).toISOString(),
+        scheduledAt,
         examinerId: examinerId || undefined,
         location: location || undefined,
         notes: notes || undefined,
@@ -551,7 +540,7 @@ function ScheduleModal({ request, onClose }: { request: ExamRequest; onClose: ()
           <Button variant="secondary" onClick={onClose}>
             إلغاء
           </Button>
-          <Button loading={mutation.isPending} disabled={!committeeId || !scheduledAt || committees.isLoading} onClick={() => mutation.mutate()}>
+          <Button loading={mutation.isPending} disabled={!committeeId || !examinerId || !scheduledAt || committees.isLoading} onClick={() => mutation.mutate()}>
             جدولة
           </Button>
         </>
@@ -559,15 +548,11 @@ function ScheduleModal({ request, onClose }: { request: ExamRequest; onClose: ()
     >
       <div className="space-y-3">
         <p className="text-sm text-slate-500">المطلوب: {describeRequest(request)}</p>
-        <Select label="اللجنة" required value={committeeId} onChange={e=>{setCommitteeId(e.target.value);const row=committees.data?.find(row=>row.id===e.target.value);setScheduledAt(row?toInputDateTime(row.heldAt):'');setLocation(row?.location||'');}}><option value="">اختر اللجنة</option>{committees.data?.map(row=><option key={row.id} value={row.id}>لجنة {row.number} · {row.heldAt.slice(0,10)} · {row.location}</option>)}</Select>
+        <Select label="اللجنة" required value={committeeId} onChange={e=>{setCommitteeId(e.target.value);setExaminerId('');}}><option value="">اختر اللجنة</option>{committees.data?.map(row=><option key={row.id} value={row.id}>لجنة {row.number} · {row.heldAt.slice(0,10)} · {row.location}</option>)}</Select>
         {committeeId&&<p className="text-xs text-slate-500">موعد الاختبار ومكانه حسب بيانات اللجنة المختارة.</p>}
         <Select label="الممتحن" value={examinerId} onChange={(e) => setExaminerId(e.target.value)}>
-          <option value="">غير محدد</option>
-          {examiners.data?.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.fullName}
-            </option>
-          ))}
+          <option value="">اختر محفّظًا</option>
+          {committees.data?.find(row=>row.id===committeeId)?.members.map(member=>member.userId && <option key={member.userId} value={member.userId}>{member.name}</option>)}
         </Select>
         <Input label="المكان" placeholder="قاعة الاختبارات" value={location} readOnly />
         <Textarea label="ملاحظات" value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -614,7 +599,8 @@ function RejectModal({ request, onClose }: { request: ExamRequest; onClose: () =
 
 function EditExamModal({ exam, onClose }: { exam: Exam; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const examiners = useExaminers();
+  const committees=useQuery({queryKey:['examCommittees'],queryFn:async()=>(await api.get<Committee[]>('/examCommittees')).data});
+  const committeeId = exam.committeeId;
   const [scheduledAt, setScheduledAt] = useState(toInputDateTime(exam.scheduledAt));
   const [examinerId, setExaminerId] = useState(exam.examiner?.id ?? '');
   const [location, setLocation] = useState(exam.location ?? '');
@@ -623,7 +609,7 @@ function EditExamModal({ exam, onClose }: { exam: Exam; onClose: () => void }) {
     mutationFn: () =>
       api.patch(`/exams/${exam.id}`, {
         scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : undefined,
-        examinerId: examinerId || undefined,
+        examinerId: examinerId && examinerId !== exam.examiner?.id ? examinerId : undefined,
         location: location || undefined,
       }),
     onSuccess: (_offlineWriteResult) => {
@@ -653,12 +639,8 @@ function EditExamModal({ exam, onClose }: { exam: Exam; onClose: () => void }) {
       <div className="space-y-3">
         <Input label="موعد الاختبار" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
         <Select label="الممتحن" value={examinerId} onChange={(e) => setExaminerId(e.target.value)}>
-          <option value="">غير محدد</option>
-          {examiners.data?.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.fullName}
-            </option>
-          ))}
+          <option value="">اختر محفّظًا</option>
+          {committees.data?.find(row=>row.id===committeeId)?.members.map(member=>member.userId && <option key={member.userId} value={member.userId}>{member.name}</option>)}
         </Select>
         <Input label="المكان" value={location} onChange={(e) => setLocation(e.target.value)} />
       </div>

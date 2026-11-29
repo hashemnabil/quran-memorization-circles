@@ -938,6 +938,7 @@ model Exam {
   @@index([scheduledAt])
   @@index([status])
   @@index([committeeId])
+  @@index([examinerId, committeeId])
   @@map("exams")
 }
 

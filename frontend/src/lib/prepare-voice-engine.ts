@@ -3,7 +3,7 @@ export function prepareVoiceEngine(onProgress: (mb: number) => void) {
   const downloaded = new Map<string, number>();
   let stop = () => {};
   const ready = new Promise<Worker>((resolve, reject) => {
-    let timeout: number;
+    let timeout: number | undefined;
     stop = () => {
       window.clearTimeout(timeout);
       engine.terminate();
@@ -11,7 +11,7 @@ export function prepareVoiceEngine(onProgress: (mb: number) => void) {
     };
     const resetTimeout = () => {
       window.clearTimeout(timeout);
-      timeout = window.setTimeout(stop, 90_000);
+      timeout = window.setTimeout(() => stop(), 90_000);
     };
     engine.onerror = stop;
     engine.onmessage = ({ data }) => {
@@ -27,9 +27,21 @@ export function prepareVoiceEngine(onProgress: (mb: number) => void) {
       } else if (data.kind === 'error') stop();
     };
     resetTimeout();
-    engine.postMessage({});
+    const start = () => {
+      resetTimeout();
+      engine.postMessage({});
+    };
+    if (navigator.serviceWorker && import.meta.env.PROD && !navigator.serviceWorker.controller && !Capacitor.isNativePlatform()) {
+      let active = true;
+      const abort = stop;
+      stop = () => { active = false; abort(); };
+      window.clearTimeout(timeout);
+      timeout = window.setTimeout(() => stop(), 600_000);
+      void navigator.serviceWorker.ready.then(() => { if (active) start(); });
+    } else start();
   });
   return { ready, stop };
 }
 
 export type VoicePreparation = ReturnType<typeof prepareVoiceEngine>;
+import { Capacitor } from '@capacitor/core';

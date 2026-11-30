@@ -1,5 +1,5 @@
 export function productionCsp(apiUrl?: string, socketUrl?: string) {
-  const connect = new Set(["'self'", 'https://res.cloudinary.com', 'https://quran-memorization-circles.onrender.com', 'wss://quran-memorization-circles.onrender.com', 'https://huggingface.co', 'https://us.aws.cdn.hf.co', 'https://cas-bridge.xethub.hf.co']);
+  const connect = new Set(["'self'", 'https://res.cloudinary.com', 'https://quran-memorization-circles.onrender.com', 'wss://quran-memorization-circles.onrender.com']);
   for (const value of [apiUrl, socketUrl]) {
     if (!value || value.startsWith('/')) continue;
     const url = new URL(value);

@@ -1,0 +1,14 @@
+{
+  "repository": "Rayen0/whisper-base-ar-quran-onnx",
+  "revision": "5bd7cf8f87512f0f951b0a03b485ff1bb895cc23",
+  "files": {
+    "LICENSE": null,
+    "config.json": null,
+    "generation_config.json": null,
+    "tokenizer.json": null,
+    "tokenizer_config.json": null,
+    "preprocessor_config.json": null,
+    "onnx/encoder_model_quantized.onnx": 23160979,
+    "onnx/decoder_model_merged_quantized.onnx": 52854766
+  }
+}

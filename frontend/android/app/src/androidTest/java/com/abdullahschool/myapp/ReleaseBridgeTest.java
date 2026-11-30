@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.AssetFileDescriptor;
 import com.getcapacitor.PluginHandle;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.InputStream;
@@ -26,9 +27,18 @@ public class ReleaseBridgeTest {
                 assertTrue(data.read() >= 0);
             }
         }
-        for (String sound : new String[]{"adhan", "calm", "electronic", "clear", "school", "soft", "bright", "pulse"}) {
+        for (String sound : new String[]{"calm", "electronic", "clear", "school", "soft", "bright", "pulse"}) {
             assertNotEquals("Missing dynamic sound: " + sound, 0,
                 context.getResources().getIdentifier("school_" + sound, "raw", context.getPackageName()));
+        }
+        for (String adhan : new String[]{"nasser-alqatami", "islam-sobhi", "omar-hisham"}) {
+            String path = "public/sounds/adhan-" + adhan + ".ogg";
+            try (AssetFileDescriptor recording = context.getAssets().openFd(path);
+                 InputStream stream = recording.createInputStream()) {
+                assertTrue("Missing audio data: " + adhan, recording.getLength() > 44);
+                assertEquals('O', stream.read()); assertEquals('g', stream.read());
+                assertEquals('g', stream.read()); assertEquals('S', stream.read());
+            }
         }
     }
 

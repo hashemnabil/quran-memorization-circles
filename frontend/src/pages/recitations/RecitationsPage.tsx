@@ -651,7 +651,13 @@ export function RecitationFormModal({ defaultCircleId, student, defaultType = 'M
         {counterControl('عدد التنبيهات',form.warnings,()=>set('warnings',Math.min(9999,form.warnings+1)),()=>set('warnings',Math.max(0,form.warnings-1)),`الخصم لكل تنبيه: ${learning.warningPenalty}`)}
         {counterControl('أخطاء الأحكام والتجويد',form.tajweedErrors,()=>set('tajweedErrors',Math.min(9999,form.tajweedErrors+1)),()=>set('tajweedErrors',Math.max(0,form.tajweedErrors-1)),`الخصم لكل خطأ أحكام: ${learning.tajweedPenalty}`)}
         <details className="sm:col-span-2 rounded-xl border p-3"><summary className="cursor-pointer font-bold">تفصيل العدادات حسب نوع الخطأ</summary><div className="mt-3 grid gap-3 sm:grid-cols-2">{learning.types.filter(t=>t.enabled&&t.mode!=='mushaf').map(t=>{const count=form.typeCounters?.find(c=>c.typeId===t.id)?.count??0;return <div key={t.id}>{counterControl(t.label,count,()=>changeTypeCounter(t.id,Math.min(9999,count+1)),()=>changeTypeCounter(t.id,Math.max(0,count-1)),`خصم ${t.penalty}`)}</div>;})}</div></details>
-        <div className="sm:col-span-2"><Button variant="secondary" onClick={()=>setShowMushaf('manual')}>الأخطاء على المصحف ({wordErrors.length})</Button> <Button variant="secondary" disabled={!form.studentId || !validVoiceRange || !restored || (!learningData && !draftRules)} onClick={() => setShowMushaf('voice')}>تسميع صوتي على المصحف</Button><p className="mt-2 text-xs text-slate-500">العدادات تشمل أخطاء المصحف؛ لا تُحتسب مرتين. المسودة تُحفظ على هذا الجهاز.</p></div>
+        <div className="sm:col-span-2">
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={!form.studentId || !validVoiceRange || !restored || (!learningData && !draftRules)} onClick={() => setShowMushaf('voice')}>تسميع صوتي على المصحف</Button>
+            <Button variant="secondary" onClick={() => setShowMushaf('manual')}>الأخطاء على المصحف ({wordErrors.length})</Button>
+          </div>
+          {(!form.studentId || !validVoiceRange) && <p className="mt-2 text-xs text-slate-600">اختر الطالب وحدّد بداية الآيات ونهايتها لتفعيل التسميع الصوتي.</p>}
+        </div>
         <div className="sm:col-span-2 rounded-xl bg-gold-50 px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-bold text-gold-900">النقاط المكتسبة</span>

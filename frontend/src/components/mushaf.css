@@ -213,6 +213,24 @@
   overflow-y: auto;
 }
 
+.mushaf-reading-mode.mushaf-session-mode {
+  grid-template-rows: auto 4px auto minmax(0, 1fr) auto;
+}
+
+.mushaf-session-mode .mushaf-footer {
+  position: static;
+}
+
+.mushaf-session-mode .mushaf-details {
+  position: absolute;
+  z-index: 3;
+  inset-inline: 12px;
+  bottom: calc(5rem + env(safe-area-inset-bottom));
+  max-height: 55dvh;
+  overflow: auto;
+  box-shadow: 0 8px 28px #173e3240;
+}
+
 .mushaf-word.voice-suggested {
   outline: 2px dashed #b45309;
   outline-offset: -2px;

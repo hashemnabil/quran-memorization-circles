@@ -1,6 +1,7 @@
 import { releaseVersion } from './scripts/release-version.mjs';
 import { defineConfig, loadEnv, type ProxyOptions } from 'vite';
 import { productionCsp } from './src/lib/security-csp';
+import { adhanRecordings, adhanRecordingUrl, type AdhanRecording } from './src/lib/adhan-recordings';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -57,9 +58,11 @@ export default defineConfig({
     generateBundle(_options, bundle) {
       const template = readFileSync(path.resolve(__dirname, 'src/service-worker.template.js'), 'utf8');
       const assets = Object.keys(bundle).filter((name) => /\.(?:js|css|woff2)$/.test(name)).sort().map((name) => `/${name}`);
-      const digest = createHash('sha256').update(template).update(JSON.stringify(assets)).digest('hex').slice(0, 20);
-      const worker = template.replace('__SHELL_CACHE_NAME__', `quran-circles-shell-${digest}`)
-        .replace('__PRECACHE_ASSETS__', JSON.stringify([...assets, '/theme-init.js', '/favicon.svg', '/manifest.webmanifest', '/brand-logo.png', '/prayer-mosque.jpg', '/icons/icon-192.png', '/icons/icon-512.png', '/onboarding/quran-mosque.jpg', '/onboarding/quran-study.jpg', '/onboarding/quran-detail.jpg', '/sounds/adhan.ogg', '/sounds/calm.wav', '/sounds/electronic.wav', '/sounds/clear.wav', '/sounds/school.wav', '/sounds/soft.wav', '/sounds/bright.wav', '/sounds/pulse.wav']));
+      const adhanAssets = (Object.keys(adhanRecordings) as AdhanRecording[]).map(adhanRecordingUrl);
+      const digest = createHash('sha256').update(template).update(JSON.stringify(assets));
+      for (const recording of adhanAssets) digest.update(recording).update(readFileSync(path.join(__dirname, 'public', recording)));
+      const worker = template.replace('__SHELL_CACHE_NAME__', `quran-circles-shell-${digest.digest('hex').slice(0, 20)}`)
+        .replace('__PRECACHE_ASSETS__', JSON.stringify([...assets, '/theme-init.js', '/favicon.svg', '/manifest.webmanifest', '/brand-logo.png', '/prayer-mosque.jpg', '/icons/icon-192.png', '/icons/icon-512.png', '/onboarding/quran-mosque.jpg', '/onboarding/quran-study.jpg', '/onboarding/quran-detail.jpg', ...adhanAssets, '/sounds/calm.wav', '/sounds/electronic.wav', '/sounds/clear.wav', '/sounds/school.wav', '/sounds/soft.wav', '/sounds/bright.wav', '/sounds/pulse.wav']));
       this.emitFile({ type: 'asset', fileName: 'service-worker.js', source: worker });
       const siteUrl = (process.env.VITE_SITE_URL || 'https://quran-frontend-sknr.onrender.com').replace(/\/$/, '');
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\nSitemap: ${siteUrl}/sitemap.xml\n` });

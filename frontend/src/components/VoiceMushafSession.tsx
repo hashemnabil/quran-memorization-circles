@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { prepareVoiceEngine, type VoicePreparation } from '@/lib/prepare-voice-engine';
 import { Button } from '@/components/ui';
 import { MushafReader } from './MushafReader';
 import { loadMushafPage, mushafAsset, type MushafWord } from '@/lib/mushaf';
@@ -33,7 +34,7 @@ async function loadRange(range: Range, cancelled: () => boolean) {
   return words;
 }
 
-export function VoiceMushafSession({ range, rules, errors, onChange, onClose, summarize, context }: {
+export function VoiceMushafSession({ range, rules, errors, onChange, onClose, summarize, context, takePreparedEngine, preparationProgress }: {
   range: Range;
   rules: LearningRules;
   errors: WordError[];
@@ -41,6 +42,8 @@ export function VoiceMushafSession({ range, rules, errors, onChange, onClose, su
   onClose: () => void;
   summarize: (errors: WordError[]) => string;
   context: string;
+  takePreparedEngine: () => VoicePreparation | undefined;
+  preparationProgress: number | undefined;
 }) {
   const [phase, setPhase] = useState<'idle' | 'loading' | 'listening' | 'finishing' | 'review'>('idle');
   const [message, setMessage] = useState('');
@@ -57,6 +60,7 @@ export function VoiceMushafSession({ range, rules, errors, onChange, onClose, su
       return;
     }
     let worker: Worker | undefined;
+    let preparation: VoicePreparation | undefined;
     let stream: MediaStream | undefined;
     let context: AudioContext | undefined;
     let timer: number | undefined;
@@ -68,6 +72,7 @@ export function VoiceMushafSession({ range, rules, errors, onChange, onClose, su
         closed = true;
         window.clearTimeout(timer);
         if (onVisibility) document.removeEventListener('visibilitychange', onVisibility);
+        preparation?.stop();
         worker?.terminate();
         stream?.getTracks().forEach(track => track.stop());
         void context?.close().catch(() => undefined);
@@ -94,7 +99,15 @@ export function VoiceMushafSession({ range, rules, errors, onChange, onClose, su
       if (closed) return;
       if (!words.length) throw new Error('Empty mushaf range');
       const expected = words.map(({ word }) => recitationSpellings(word.text));
-      worker = new Worker(new URL('../lib/voice-recitation.worker.ts', import.meta.url), { type: 'module' });
+      preparation = takePreparedEngine() ?? prepareVoiceEngine(mb => setMessage(`جارٍ تنزيل نموذج التلاوة · ${mb} م.ب`));
+      try {
+        worker = await preparation.ready;
+        preparation = undefined;
+      } catch {
+        fail('تعذّر تجهيز نموذج التلاوة. تحقق من الاتصال وحاول مجددًا.');
+        return;
+      }
+      if (closed) { worker.terminate(); return; }
       worker.onerror = () => fail('تعذّر تشغيل نموذج التلاوة على هذا الجهاز.');
       const engine = worker;
       const audio = context;
@@ -106,12 +119,6 @@ export function VoiceMushafSession({ range, rules, errors, onChange, onClose, su
       let chunks: Float32Array[] = [];
       const matched = new Set<string>();
       const issues = new Map<number, VoiceIssue>();
-      const downloaded = new Map<string, number>();
-      let lastShownMb = -1;
-      const downloadTimeout = () => {
-        window.clearTimeout(timer);
-        timer = window.setTimeout(() => fail('توقف تجهيز نموذج التلاوة. تحقق من الاتصال وحاول مجددًا.'), 90_000);
-      };
 
       function transcribe() {
         if (busy || !pending) return;
@@ -137,67 +144,55 @@ export function VoiceMushafSession({ range, rules, errors, onChange, onClose, su
         setPhase('review');
       }
 
-      engine.onmessage = async ({ data }) => {
-        if (closed) return;
-        if (data.kind === 'download') {
-          downloadTimeout();
-          downloaded.set(data.file, data.bytes);
-          const mb = Math.floor([...downloaded.values()].reduce((sum, bytes) => sum + bytes, 0) / 1_000_000);
-          if (mb !== lastShownMb) {
-            lastShownMb = mb;
-            setMessage(`جارٍ تنزيل نموذج التلاوة على الجهاز · ${mb} م.ب`);
+      async function openMicrophone() {
+        try {
+          await audio.audioWorklet.addModule('/voice-mic-worklet.js');
+          if (closed) return;
+          const mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
+          if (closed) {
+            mic.getTracks().forEach(track => track.stop());
+            return;
           }
-          return;
-        }
-        if (data.kind === 'error') {
-          fail(data.stage === 'loading'
-            ? 'تعذّر تجهيز نموذج التلاوة. تحقق من الاتصال عند تنزيله أول مرة، ثم حاول مجددًا.'
-            : 'تعذّر تحليل الصوت على هذا الجهاز. يمكنك إكمال التصحيح يدويًا.');
-          return;
-        }
-        if (data.kind === 'ready') {
-          try {
-            await audio.audioWorklet.addModule('/voice-mic-worklet.js');
-            if (closed) return;
-            const mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
-            if (closed) {
-              mic.getTracks().forEach(track => track.stop());
+          stream = mic;
+          const source = audio.createMediaStreamSource(mic);
+          const tap = new AudioWorkletNode(audio, 'voice-mic', { numberOfOutputs: 0 });
+          tap.port.onmessage = ({ data: chunk }: MessageEvent<Float32Array>) => {
+            if (closed || finishing) return;
+            chunks.push(chunk);
+            if (chunks.length > 120) chunks.shift();
+            pending++;
+            if (pending > 120) {
+              fail('لم يواكب التحليل سرعة التسميع على هذا الجهاز. يمكنك إكمال التصحيح يدويًا.');
               return;
             }
-            stream = mic;
-            const source = audio.createMediaStreamSource(mic);
-            const tap = new AudioWorkletNode(audio, 'voice-mic', { numberOfOutputs: 0 });
-            tap.port.onmessage = ({ data: chunk }: MessageEvent<Float32Array>) => {
-              if (closed || finishing) return;
-              chunks.push(chunk);
-              if (chunks.length > 120) chunks.shift();
-              pending++;
-              if (pending > 120) {
-                fail('لم يواكب التحليل سرعة التسميع على هذا الجهاز. يمكنك إكمال التصحيح يدويًا.');
-                return;
-              }
-              if (chunk.some(value => Math.abs(value) > 0.012)) voiced++;
-              if (pending >= 25) transcribe();
-            };
-            stream.getAudioTracks().forEach(track => track.addEventListener('ended', () => {
-              if (!finishing) fail('توقف الميكروفون أثناء التسميع.');
-            }));
-            session.finish = () => {
-              finishing = true;
-              tap.port.onmessage = null;
-              mic.getTracks().forEach(track => track.stop());
-              setPhase('finishing');
-              finishReview();
-            };
-            onVisibility = () => { if (document.hidden && !finishing) session.finish?.(); };
-            document.addEventListener('visibilitychange', onVisibility);
-            window.clearTimeout(timer);
-            source.connect(tap);
-            setMessage('');
-            setPhase('listening');
-          } catch {
-            fail('تعذّر فتح الميكروفون. تحقق من إذن الميكروفون في المتصفح.');
-          }
+            if (chunk.some(value => Math.abs(value) > 0.012)) voiced++;
+            if (pending >= 25) transcribe();
+          };
+          stream.getAudioTracks().forEach(track => track.addEventListener('ended', () => {
+            if (!finishing) fail('توقف الميكروفون أثناء التسميع.');
+          }));
+          session.finish = () => {
+            finishing = true;
+            tap.port.onmessage = null;
+            mic.getTracks().forEach(track => track.stop());
+            setPhase('finishing');
+            finishReview();
+          };
+          onVisibility = () => { if (document.hidden && !finishing) session.finish?.(); };
+          document.addEventListener('visibilitychange', onVisibility);
+          window.clearTimeout(timer);
+          source.connect(tap);
+          setMessage('');
+          setPhase('listening');
+        } catch {
+          fail('تعذّر فتح الميكروفون. تحقق من إذن الميكروفون في المتصفح.');
+        }
+      }
+
+      engine.onmessage = ({ data }) => {
+        if (closed) return;
+        if (data.kind === 'error') {
+          fail('تعذّر تحليل الصوت على هذا الجهاز. يمكنك إكمال التصحيح يدويًا.');
           return;
         }
         if (data.kind !== 'transcript') return;
@@ -219,8 +214,7 @@ export function VoiceMushafSession({ range, rules, errors, onChange, onClose, su
         if (finishing) finishReview();
         else if (pending >= 25) transcribe();
       };
-      downloadTimeout();
-      engine.postMessage({});
+      await openMicrophone();
     } catch {
       fail('تعذّر تجهيز المصحف أو بدء التسميع الصوتي.');
     }
@@ -247,7 +241,7 @@ export function VoiceMushafSession({ range, rules, errors, onChange, onClose, su
     sessionControls={<section className="mushaf-voice-controls" aria-label="التسميع الصوتي">
       <div className="flex flex-wrap items-center gap-2">
         {phase === 'idle' && <Button onClick={() => void start()}>ابدأ التسميع الصوتي</Button>}
-        {phase === 'loading' && <span role="status">جارٍ تجهيز نموذج التلاوة والميكروفون…</span>}
+        {phase === 'loading' && <span role="status">جارٍ تجهيز التسميع… {preparationProgress !== undefined && `${preparationProgress} م.ب`}</span>}
         {phase === 'listening' && <><Button onClick={() => capture.current?.finish?.()}>إنهاء التسميع</Button><span role="status">الميكروفون يعمل · الكلمات المتعرّف عليها {revealed.size}</span></>}
         {phase === 'finishing' && <span role="status">جارٍ تحليل آخر مقطع…</span>}
         {phase === 'review' && <strong>المعتمد · {summarize(errors)}</strong>}

@@ -6,9 +6,10 @@ import {LearningSettingsModal} from '@/components/LearningSettingsModal';
 import {db} from '@/lib/db';
 import {dataKey} from '@/lib/local-encryption';
 import { VoiceMushafSession } from '@/components/VoiceMushafSession';
+import { prepareVoiceEngine, type VoicePreparation } from '@/lib/prepare-voice-engine';
 import {resolveRules,scoreSession,type LearningRules,type WordError,type TypeCounter} from '@/lib/learning-rules';
 import { notifyWriteSuccess } from '@/lib/write-feedback';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -391,6 +392,33 @@ export default function RecitationsPage() {
 }
 
 export function RecitationFormModal({ defaultCircleId, student, defaultType = 'MEMORIZATION', allowedTypes, onClose }: { defaultCircleId?: string; student?: Student; defaultType?: RecitationType; allowedTypes?: readonly RecitationType[]; onClose: () => void }) {
+  const voicePreparation = useRef<VoicePreparation>();
+  const [voiceDownload, setVoiceDownload] = useState<number>();
+  useEffect(() => {
+    if (!window.Worker || !navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return;
+    let active = true;
+    try {
+      const preparation = prepareVoiceEngine(mb => { if (active) setVoiceDownload(mb); });
+      voicePreparation.current = preparation;
+      void preparation.ready.then(
+        () => { if (active) setVoiceDownload(undefined); },
+        () => {
+          if (voicePreparation.current === preparation) voicePreparation.current = undefined;
+          if (active) setVoiceDownload(undefined);
+        },
+      );
+    } catch { /* Starting a voice session can retry preparation. */ }
+    return () => {
+      active = false;
+      voicePreparation.current?.stop();
+      voicePreparation.current = undefined;
+    };
+  }, []);
+  const takePreparedEngine = () => {
+    const preparation = voicePreparation.current;
+    voicePreparation.current = undefined;
+    return preparation;
+  };
   const queryClient = useQueryClient();
   const accountId=useAuthStore(s=>s.user?.id??'');
   const draftKey=accountId+':recitationDraft:'+defaultType+':'+(student?.id??defaultCircleId??'new');
@@ -657,6 +685,7 @@ export function RecitationFormModal({ defaultCircleId, student, defaultType = 'M
             <Button variant="secondary" onClick={() => setShowMushaf('manual')}>الأخطاء على المصحف ({wordErrors.length})</Button>
           </div>
           {(!form.studentId || !validVoiceRange) && <p className="mt-2 text-xs text-slate-600">اختر الطالب وحدّد بداية الآيات ونهايتها لتفعيل التسميع الصوتي.</p>}
+          {voiceDownload !== undefined && <p className="mt-2 text-xs text-slate-600">جارٍ تجهيز نموذج التسميع · {voiceDownload} م.ب</p>}
         </div>
         <div className="sm:col-span-2 rounded-xl bg-gold-50 px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -673,7 +702,7 @@ export function RecitationFormModal({ defaultCircleId, student, defaultType = 'M
       </div>
     </Modal>
     {showMushaf === 'manual' && <MushafReader rules={learning} errors={wordErrors} onChange={changeWordErrors} onClose={() => setShowMushaf(null)} range={mushafRange}/>}
-    {showMushaf === 'voice' && <VoiceMushafSession rules={learning} errors={wordErrors} onChange={changeWordErrors} onClose={() => setShowMushaf(null)} range={mushafRange} summarize={summarizeVoice}
+    {showMushaf === 'voice' && <VoiceMushafSession rules={learning} errors={wordErrors} onChange={changeWordErrors} onClose={() => setShowMushaf(null)} range={mushafRange} summarize={summarizeVoice} takePreparedEngine={takePreparedEngine} preparationProgress={voiceDownload}
       context={`${student?.fullName ?? students?.find(item => item.id === form.studentId)?.fullName ?? ''} · ${form.fromSurah} ${form.fromAyah} – ${form.toSurah} ${form.toAyah}`}/>}
     </>
   );

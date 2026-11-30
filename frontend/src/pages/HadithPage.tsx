@@ -73,7 +73,7 @@ export default function HadithPage() {
 
   return <div className="hadith-page" dir="rtl">
     <header><h1>الأحاديث النبوية</h1><p>أحاديث مختارة مع شرح مبسّط للمعنى</p>
-      {admin && <button type="button" className="btn-secondary mt-3" onClick={() => { setError(''); formDialog.current?.showModal(); }}>إضافة حديث</button>}
+      {admin && <button type="button" className="hadith-add" onClick={() => { setError(''); formDialog.current?.showModal(); }}>إضافة حديث</button>}
     </header>
     {status && <p role="status" className="mt-3">{status}</p>}
     <div className="layout">
@@ -82,7 +82,10 @@ export default function HadithPage() {
       </aside>
       <section className="result" aria-labelledby="hadith-heading">
         <h2 id="hadith-heading" ref={heading} tabIndex={-1} aria-live="polite">{group === 'all' ? 'الأحاديث المختارة' : groups[group]} ({number.format(matches.length)})</h2>
-        {added.isError && <p className="mb-3 text-sm" role="status">تعذّر جلب إضافات الإدارة حاليًا.</p>}
+        {added.isError && <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+          <p role="status">تعذّر جلب إضافات الإدارة حاليًا.</p>
+          <button type="button" className="btn-secondary" disabled={added.isFetching} onClick={() => void added.refetch()}>{added.isFetching ? 'جارٍ التحميل…' : 'إعادة المحاولة'}</button>
+        </div>}
         {!matches.length && <p>ما في أحاديث تطابق بحثك.</p>}
         {matches.slice(visiblePage * pageSize, (visiblePage + 1) * pageSize).map(item => <article className="hadith-card" key={item.id}>
           <h3>{item.title}</h3><blockquote className="quote">{item.quote}</blockquote>

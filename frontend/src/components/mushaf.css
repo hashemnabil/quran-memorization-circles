@@ -206,3 +206,22 @@
 @media(prefers-reduced-motion:reduce){
   .mushaf-sheet{animation:none}
 }
+.mushaf-voice-controls {
+  padding: .75rem 1rem;
+  border-bottom: 1px solid #cbd5e1;
+  max-height: 38dvh;
+  overflow-y: auto;
+}
+
+.mushaf-word.voice-suggested {
+  outline: 2px dashed #b45309;
+  outline-offset: -2px;
+}
+
+.mushaf-word.voice-suggested-mistake {
+  outline-color: #b91c1c;
+}
+
+.mushaf-word.voice-hidden > span {
+  visibility: hidden;
+}

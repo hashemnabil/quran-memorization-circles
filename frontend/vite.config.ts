@@ -29,6 +29,7 @@ function proxy(options: ProxyOptions = {}): ProxyOptions {
 }
 
 export default defineConfig({
+  worker: { format: 'es' },
   define: {
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(releaseVersion().version),
     'import.meta.env.VITE_APP_BUILD': JSON.stringify(process.env.ANDROID_VERSION_CODE || process.env.VERSION_CODE || process.env.GITHUB_SHA?.slice(0,12) || 'local'),
@@ -61,6 +62,7 @@ export default defineConfig({
       const adhanAssets = (Object.keys(adhanRecordings) as AdhanRecording[]).map(adhanRecordingUrl);
       const digest = createHash('sha256').update(template).update(JSON.stringify(assets));
       for (const recording of adhanAssets) digest.update(recording).update(readFileSync(path.join(__dirname, 'public', recording)));
+      digest.update(readFileSync(path.resolve(__dirname, 'public/voice-mic-worklet.js')));
       const worker = template.replace('__SHELL_CACHE_NAME__', `quran-circles-shell-${digest.digest('hex').slice(0, 20)}`)
         .replace('__PRECACHE_ASSETS__', JSON.stringify([...assets, '/theme-init.js', '/favicon.svg', '/manifest.webmanifest', '/brand-logo.png', '/prayer-mosque.jpg', '/icons/icon-192.png', '/icons/icon-512.png', '/onboarding/quran-mosque.jpg', '/onboarding/quran-study.jpg', '/onboarding/quran-detail.jpg', ...adhanAssets, '/sounds/calm.wav', '/sounds/electronic.wav', '/sounds/clear.wav', '/sounds/school.wav', '/sounds/soft.wav', '/sounds/bright.wav', '/sounds/pulse.wav']));
       this.emitFile({ type: 'asset', fileName: 'service-worker.js', source: worker });
@@ -76,7 +78,7 @@ export default defineConfig({
     },
   }],
   resolve: {
-    alias: { '@': path.resolve(__dirname, './src') },
+    alias: { '@': path.resolve(__dirname, './src'), 'onnxruntime-web/webgpu': 'onnxruntime-web/wasm' },
   },
   server: {
     port: 5173,

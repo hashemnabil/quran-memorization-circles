@@ -38,7 +38,7 @@ test('a queued credential write cannot defeat a later logout', async () => {
 });
 test('production CSP blocks inline scripts, objects and unsafe transport schemes while permitting configured API and sockets', () => {
   const csp = productionCsp('https://api.school.example/api', 'https://socket.school.example');
-  assert(csp.includes("script-src 'self';")); assert(csp.includes('wss://socket.school.example'));
-  assert(csp.includes("object-src 'none'")); assert(!csp.includes('unsafe-eval'));
+  assert(csp.includes("script-src 'self' 'wasm-unsafe-eval';")); assert(csp.includes('wss://socket.school.example'));
+  assert(csp.includes("object-src 'none'")); assert(!csp.includes("'unsafe-eval'"));
   assert.throws(() => productionCsp('javascript:alert(1)')); assert.throws(() => productionCsp('http://public.example'));
 });

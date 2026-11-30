@@ -115,7 +115,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (url.pathname.startsWith('/mushaf/') || url.pathname.startsWith('/assets/') || url.pathname.startsWith('/sounds/') || url.pathname === '/prayer-mosque.jpg' || url.pathname === '/manifest.webmanifest' || url.pathname === '/favicon.ico' || url.pathname.startsWith('/icons/')) {
+  if (url.pathname.startsWith('/mushaf/') || url.pathname.startsWith('/assets/') || url.pathname.startsWith('/sounds/') || url.pathname === '/voice-mic-worklet.js' || url.pathname === '/prayer-mosque.jpg' || url.pathname === '/manifest.webmanifest' || url.pathname === '/favicon.ico' || url.pathname.startsWith('/icons/')) {
     event.respondWith((async () => {
       // Vite can add Vary: Origin. Module-script requests carry Origin while
       // worker precache requests do not; immutable public assets are identical.

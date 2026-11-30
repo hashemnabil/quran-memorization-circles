@@ -13,6 +13,7 @@ import {
   IconSchool,
   IconCircleGroup,
   IconClipboard,
+  IconClock,
   IconDashboard,
   IconExchange,
   IconGraduation,
@@ -50,8 +51,17 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/', label: 'الرئيسية', icon: <IconDashboard size={19} />, roles: ALL },
       { to: '/student-ranking', label: 'ترتيب الطلاب', icon: <IconAward size={19} />, roles: ALL },
+    ],
+  },
+  {
+    title: 'العبادات',
+    items: [
       { to: '/mushaf', label: 'المصحف الشريف', icon: <IconBook size={19} />, roles: ALL },
-      
+      { to: '/adhkar', label: 'الأذكار', icon: <IconBook size={19} />, roles: ALL },
+      { to: '/prayer-times', label: 'الصلوات', icon: <IconClock size={19} />, roles: ALL },
+      { to: '/allah-names', label: 'أسماء الله الحسنى', icon: <IconBook size={19} />, roles: ALL },
+      { to: '/hadiths', label: 'الأحاديث النبوية', icon: <IconBook size={19} />, roles: ALL },
+      { to: '/tasbih', label: 'المسبحة', icon: <IconCircleGroup size={19} />, roles: ALL },
     ],
   },
   {
@@ -149,7 +159,8 @@ export const NAV_GROUPS: NavGroup[] = [
 ];
 NAV_GROUPS.push({ title: 'المشاركة', items: [{ to: '/donations', label: 'التبرعات', icon: <IconHeart size={19} />, roles: ALL }] });
 const SECTION_PATHS = [
-  ['الرئيسية', ['/','/student-ranking','/mushaf']],
+  ['الرئيسية', ['/','/student-ranking']],
+  ['العبادات', ['/mushaf','/adhkar','/prayer-times','/allah-names','/hadiths','/tasbih']],
   ['المتابعة اليومية', ['/attendance','/recitations','/exams','/staff/attendance','/teacher-duties']],
   ['الأذونات', ['/absence-permissions','/student-summons']],
   ['الطلاب والحلقات', ['/students','/students/achievements','/student-accounts','/circles','/courses','/transfers','/suspensions']],

@@ -1858,3 +1858,17 @@ model LearningPointsAudit {
  @@index([studentId,createdAt(sort:Desc)],map:"learning_audit_student")
  @@map("learning_points_audit")
 }
+
+model Hadith {
+  id        String   @id @default(uuid())
+  group     String
+  title     String   @db.VarChar(120)
+  quote     String
+  narrator  String   @db.VarChar(160)
+  source    String   @db.VarChar(200)
+  meaning   String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt, id])
+  @@map("hadiths")
+}

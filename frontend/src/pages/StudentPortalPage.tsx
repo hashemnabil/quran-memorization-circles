@@ -19,6 +19,7 @@ import { EVALUATION_LABELS } from '@/lib/labels';
 import type { Evaluation } from '@/types';
 import { passwordError as newPasswordError } from '@/lib/validation';
 import { rotateOfflineLoginPassword } from '@/lib/offline-login';
+import { StudentExamPath } from './exams/StudentExamPath';
 
 export default function StudentPortalPage() {
   const [now, setNow] = useState(Date.now);
@@ -68,7 +69,7 @@ export default function StudentPortalPage() {
   useEffect(() => {
     if (!data || !hash) return;
     const id = hash.slice(1);
-    if (!['student-plans', 'student-warnings', 'student-evaluations', 'student-attendance', 'student-recitations'].includes(id)) return;
+    if (!['student-plans', 'student-exams', 'student-warnings', 'student-evaluations', 'student-attendance', 'student-recitations'].includes(id)) return;
     const frame = requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}));
     return () => cancelAnimationFrame(frame);
   }, [data?.id, hash]);
@@ -113,6 +114,7 @@ export default function StudentPortalPage() {
         <p className="mt-2 text-sm">من {formatDateShort(data.activeSuspension.startDate)}{data.activeSuspension.endDate ? ` إلى ${formatDateShort(data.activeSuspension.endDate)}` : ' — إلى حين قرار الإدارة'}</p>
         {data.activeSuspension.remainingDays != null && <p>الأيام المتبقية: {data.activeSuspension.remainingDays}</p>}
       </Card>}
+      <section id="student-exams" className="scroll-mt-24"><StudentExamPath studentId={data.id} /></section>
       <Card title="مواعيد اختباراتي" className="mb-5">
         {history.isLoading ? <LoadingState rows={2} /> : history.isError ? <ErrorState message="تعذر تحميل مواعيد الاختبارات" onRetry={() => history.refetch()} /> :
           history.data?.exams?.some((exam: any) => exam.status === 'SCHEDULED') ?

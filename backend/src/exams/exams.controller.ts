@@ -13,6 +13,7 @@ import {
   UpdateExamDto,
   UpdateExamRequestNoteDto,
   UpdateExamMilestoneDto,
+  SetExamPathDto,
 } from './dto/exam.dto';
 import { ExamsService } from './exams.service';
 
@@ -105,12 +106,30 @@ export class ExamsController {
     return this.service.eligibility(user, studentId);
   }
 
+  @Patch('eligibility/:studentId/path')
+  @Roles(Role.ADMIN, Role.FOUNDER)
+  setExamPath(@CurrentUser() user: AuthUser, @Param('studentId') studentId: string, @Body() dto: SetExamPathDto) {
+    return this.service.setExamPath(user, studentId, dto);
+  }
+
+  @Get('request-committees')
+  @Roles(Role.STUDENT, Role.ADMIN, Role.FOUNDER, Role.TEACHER, Role.SUPERVISOR)
+  requestCommittees() {
+    return this.service.requestCommittees();
+  }
+
   // --- requests -----------------------------------------------------------
 
   @Get('requests')
   @ApiOperation({ summary: 'قائمة انتظار طلبات الاختبار' })
   findRequests(@CurrentUser() user: AuthUser, @Query() query: QueryExamRequestsDto) {
     return this.service.findRequests(user, query);
+  }
+
+  @Get('requests-summary')
+  @Roles(Role.ADMIN, Role.FOUNDER)
+  requestSummary(@CurrentUser() user: AuthUser) {
+    return this.service.requestSummary(user);
   }
 
   @Get('requests/:id')
@@ -123,6 +142,12 @@ export class ExamsController {
   @Roles(Role.ADMIN, Role.SUPERVISOR, Role.TEACHER)
   @ApiOperation({ summary: 'تقديم طلب اختبار لطالب' })
   requestExam(@CurrentUser() user: AuthUser, @Body() dto: CreateExamRequestDto) {
+    return this.service.requestExam(user, dto);
+  }
+
+  @Post('student-requests')
+  @Roles(Role.STUDENT)
+  studentRequest(@CurrentUser() user: AuthUser, @Body() dto: CreateExamRequestDto) {
     return this.service.requestExam(user, dto);
   }
 

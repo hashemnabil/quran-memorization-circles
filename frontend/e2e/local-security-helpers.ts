@@ -3,7 +3,6 @@ export const TEST_LOCAL_PIN = '936285';
 
 export async function fillLoginCredentials(page: Page, username: string, password: string) {
   await page.getByLabel('اسم المستخدم', { exact: true }).fill(username);
-  await page.getByRole('button', { name: 'التالي: كلمة المرور', exact: true }).click();
   await page.getByLabel('كلمة المرور', { exact: true }).fill(password);
 }
 
@@ -12,9 +11,9 @@ export async function fillLoginCredentials(page: Page, username: string, passwor
 // detached field or clicking a submit button that no longer exists.
 export async function unlockLocalGate(page: Page) {
   await page.waitForFunction(() => {
-    if (document.querySelector('.login-screen button[type="submit"]:disabled')) return false;
+    if (document.querySelector('.school-login-form[aria-busy="true"]')) return false;
     const screen = document.querySelector('.security-screen');
-    return screen ? !!screen.querySelector('form') : !!document.querySelector('.login-screen, .app-topbar');
+    return screen ? !!screen.querySelector('form') : !!document.querySelector('.school-login, .app-topbar');
   });
   const panel = page.locator('.security-panel');
   if (!await panel.isVisible()) return;

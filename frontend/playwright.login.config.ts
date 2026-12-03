@@ -2,8 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: 'login-keyboard.spec.ts',
-  use: { baseURL: 'http://127.0.0.1:4197', channel: 'chrome', serviceWorkers: 'block' },
+  testMatch: ['login-keyboard.spec.ts', 'school-experience.spec.ts'],
+  use: { baseURL: 'http://127.0.0.1:4197', channel: process.env.CI ? undefined : 'chrome', serviceWorkers: 'block' },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile', use: { ...devices['Pixel 7'] } },

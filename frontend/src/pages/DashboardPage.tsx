@@ -142,12 +142,19 @@ export default function DashboardPage() {
   }
 
   const greeting = dashboardGreeting(user.fullName, user.role);
+  const metrics = [
+    { label: 'طلاب المدرسة', value: data.schoolStats?.students ?? data.counts?.students },
+    { label: 'حلقات المدرسة', value: data.schoolStats?.circles ?? data.counts?.circles },
+    { label: 'المحفظون', value: data.counts?.teachers },
+    { label: 'الدورات النشطة', value: data.counts?.courses },
+    { label: 'اختبارات قادمة', value: data.upcomingExamsCount ?? data.upcomingExams?.length },
+    { label: 'طلبات اختبار معلقة', value: data.pending?.examRequests ?? data.counts?.pendingExamRequests },
+  ].filter(metric => metric.value != null);
 
   return (
     <>
-      <header className="mb-3 flex flex-wrap items-end justify-between gap-3 border-b border-emerald-900/10 pb-3" dir="rtl">
+      <header className="school-dashboard-heading mb-4 flex flex-wrap items-end justify-between gap-3" dir="rtl">
         <div className="min-w-0">
-          <p className="mb-1 text-[11px] font-bold text-emerald-700">الرئيسية</p>
           <h1 className="text-xl font-extrabold leading-snug text-slate-800 sm:text-2xl">{greeting}</h1>
           <p className="mt-1 text-xs leading-5 text-slate-500 sm:text-sm">{dashboardEncouragement(user.id)}</p>
         </div>
@@ -157,22 +164,12 @@ export default function DashboardPage() {
       </header>
 
       <div className="dashboard-home-hero mb-3 grid items-start gap-3 xl:grid-cols-[minmax(0,1.15fr)_minmax(360px,.85fr)]">
-      <section className="overflow-hidden rounded-2xl border border-emerald-100 bg-gradient-to-l from-emerald-50 via-white to-white p-3 shadow-sm sm:p-4" aria-label="ملخص المدرسة">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div><p className="text-[11px] font-bold text-emerald-700">مدرستنا بالأرقام</p><h2 className="mt-0.5 text-lg font-extrabold text-slate-800">مجتمع القرآن الكريم</h2></div>
-          <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">إحصائيات المدرسة</span>
-        </div>
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="flex items-center gap-2.5 rounded-xl border border-emerald-100 bg-white p-3 shadow-sm">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><IconGraduation size={20}/></span>
-            <div><p className="text-[11px] font-semibold text-slate-500">عدد الطلاب</p><strong className="numeric text-xl font-black text-slate-800">{data.schoolStats?.students ?? data.counts?.students ?? '—'}</strong></div>
-          </div>
-          <div className="flex items-center gap-2.5 rounded-xl border border-sky-100 bg-white p-3 shadow-sm">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-sky-50 text-sky-700"><IconCircleGroup size={20}/></span>
-            <div><p className="text-[11px] font-semibold text-slate-500">عدد الحلقات</p><strong className="numeric text-xl font-black text-slate-800">{data.schoolStats?.circles ?? data.counts?.circles ?? '—'}</strong></div>
-          </div>
-        </div>
-      </section>
+      {metrics.length > 0 && <section aria-labelledby="school-metrics-heading">
+        <h2 id="school-metrics-heading" className="mb-2 text-lg font-extrabold">إحصائيات المدرسة</h2>
+        <dl className="school-metrics">{metrics.map(metric => <div key={metric.label}>
+          <dt>{metric.label}</dt><dd className="numeric">{metric.value}</dd>
+        </div>)}</dl>
+      </section>}
       <PrayerCard />
       </div>
       <section className="dashboard-honor-grid mb-3 grid items-start gap-3 xl:grid-cols-2" aria-label="لوحات الشرف">
@@ -184,15 +181,12 @@ export default function DashboardPage() {
       <section className="mb-6">
         <div className="mb-3 flex items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-primary-700">مساحة العمل</p>
             <h2 className="mt-1 text-lg font-extrabold text-slate-800">وصول سريع لأهم الأقسام</h2>
           </div>
-          <span className="hidden text-xs text-slate-400 sm:block">اختصارات حسب صلاحيات حسابك</span>
         </div>
         <QuickAccess role={data.role} />
       </section>
 
-      {['ADMIN','SUPERVISOR','TEACHER','EXAM_COMMITTEE'].includes(data.role)&&<section aria-label="إحصائيات المدرسة" className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">{[{label:'الحلقات',value:data.counts?.circles,path:'/circles'},{label:'الطلاب',value:data.counts?.students,path:'/students'},{label:'الدورات',value:data.counts?.courses,path:'/courses'},{label:'الاختبارات',value:data.counts?.exams,path:'/exams'},{label:'طلاب طلبوا اختبارًا',value:data.counts?.examApplicants,path:'/exams'}].map(item=><StatCard key={item.label} label={item.label} value={item.value??0}/>)}</section>}
       {data.role === 'ADMIN' && <AdminDashboard data={data} />}
       {data.role === 'SUPERVISOR' && <SupervisorDashboard data={data} />}
       {data.role === 'TEACHER' && <TeacherDashboard data={data} />}

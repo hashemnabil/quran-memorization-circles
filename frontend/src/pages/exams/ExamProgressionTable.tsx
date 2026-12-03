@@ -9,6 +9,7 @@ import { formatDateShort } from '@/lib/format';
 import type { Exam, ExamEligibility } from '@/types';
 import { combinedPlan, type CombinedStage } from '@/lib/combined-plan';
 import { calculateExamGrade } from '@/lib/exam-scoring';
+import { examPathLabels } from './exam-path-labels';
 
 type ExamRow = Exam & { updatedAt?:string; createdAt?:string; scheduledAt: string; examiner?: { fullName: string } | null; gradedBy?: { fullName: string } | null };
 type MilestoneRecord = { id: string; sectionId: string; status: 'NOT_REQUESTED' | 'REQUESTED' | 'SCHEDULED' | 'COMPLETED'; score: number | null; requestedAt: string | null; examDate: string | null; examinerName: string | null; section: { id: string; code: string; name: string; order: number } };
@@ -43,6 +44,33 @@ export function ExamProgressionTable({ eligibility, exams, loading, studentId, c
   const [filter,setFilter]=useState('all');
   const [search,setSearch]=useState('');
   const [editing, setEditing] = useState<string | null>(null);
+  const [decision, setDecision] = useState<{ mode: 'ALLOW' | 'PASS' | 'RESET'; stageCode?: string }>();
+  const [decisionError, setDecisionError] = useState('');
+  const path = eligibility?.path ?? [];
+  const decisionIndex = path.findIndex(row => row.code === decision?.stageCode);
+  const skipped = decisionIndex < 0 ? [] : path.slice(0, decisionIndex).filter(row => !row.hasResult);
+  const saveDecision = useMutation({
+    mutationFn: async () => {
+      if (!navigator.onLine) throw new Error('يلزم الاتصال بالإنترنت لتعديل المسار');
+      return api.patch(`/exams/eligibility/${studentId}/path`, {
+        ...decision, skippedCodes: skipped.map(row => row.code),
+        expectedRevision: eligibility?.pathDecision?.updatedAt ?? 'none',
+      });
+    },
+    onSuccess: async () => {
+      setDecision(undefined);
+      toast.success('تم تحديث مسار الاختبارات');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['exams'] }),
+        queryClient.invalidateQueries({ queryKey: ['students', studentId] }),
+      ]);
+    },
+    onError: error => setDecisionError(apiError(error, error instanceof Error ? error.message : 'تعذر تحديث المسار')),
+  });
+  const openDecision = (mode: 'ALLOW' | 'PASS' | 'RESET', stageCode?: string) => {
+    setDecisionError('');
+    setDecision({ mode, stageCode });
+  };
   const [draft, setDraft] = useState<{ status: string; score: string; requestedAt: string; examDate: string; examinerName: string }>({ status: 'NOT_REQUESTED', score: '', requestedAt: '', examDate: '', examinerName: '' });
   const [useBreakdown,setUseBreakdown]=useState(false);
   const [gradingDraft,setGradingDraft]=useState({mistakes:0,alerts:0,tajweed:10});
@@ -132,7 +160,9 @@ export function ExamProgressionTable({ eligibility, exams, loading, studentId, c
         : previousRequiredPassed && Boolean(section?.eligible);
       // The next row is available only when this row has actually been passed.
       previousRequiredPassed = passed;
-      return { ...item, section, related, record, request, passed, pending, requested, unlocked: currentUnlocked };
+      const pathStatus = eligibility?.pathDecision ? eligibility.path?.find(row => row.code === item.key)?.status : undefined;
+      return { ...item, section, related, record, request, passed, pending, requested, pathStatus,
+        unlocked: pathStatus ? pathStatus === 'AVAILABLE' : currentUnlocked };
     });
   }, [eligibility, exams, records, requests]);
 
@@ -153,6 +183,10 @@ export function ExamProgressionTable({ eligibility, exams, loading, studentId, c
   if(recordsQuery.isError||requestsQuery.isError)return <ErrorState message="تعذر تحميل سجل الاختبارات والطلبات" onRetry={()=>{void recordsQuery.refetch();void requestsQuery.refetch();}}/>;
   return <>
     <Card title={onlyCombined?'اختبارات المجمّعة':'تسلسل اختبارات الأحزاب والأجزاء والمجمّعة'} subtitle="يظهر زر طلب الاختبار عند استيفاء المتطلبات وعدم وجود طلب قائم." padded={false}>
+      {canEditMilestones && eligibility?.pathDecision && <div className="exam-next-stage mx-4 mt-4">
+        <div><span>قرار المسار الحالي</span><h3>{path.find(row => row.code === eligibility.pathDecision?.stageCode)?.name}</h3></div>
+        <Button variant="secondary" onClick={() => openDecision('RESET')}>استعادة المسار الطبيعي</Button>
+      </div>}
       <div className="space-y-4 border-b border-slate-100 p-4 sm:p-5">
         <div className="flex flex-wrap gap-2">
           {[{key:'all',label:'الكل',count:programmeRows.length},...(canRequest?[{key:'available',label:'متاح للطلب',count:available}]:[]),{key:'active',label:'طلبات قائمة',count:active},{key:'completed',label:'تم الاختبار',count:completedCount}].map(item=><button type="button" key={item.key} aria-pressed={filter===item.key} onClick={()=>setFilter(item.key)} className={`flex min-h-10 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${filter===item.key?'border-primary-600 bg-primary-50 text-primary-800':'border-slate-200 text-slate-500 hover:bg-slate-50'}`}>{item.label}<span className="numeric rounded-md bg-white/70 px-1.5 py-0.5">{item.count}</span></button>)}
@@ -168,7 +202,8 @@ export function ExamProgressionTable({ eligibility, exams, loading, studentId, c
               const grouped=(row.related?.sections?.length??0)>1;
               const score=record?record.score:row.section?.score??(grouped&&!row.stage?null:row.related?.score);
               const completed=row.related?.status==='COMPLETED'||row.related?.status==='ABSENT'||(!row.related&&record?.status==='COMPLETED');
-              const status=row.passed?'مجتاز':completed?'لم يجتز':row.pending?'مجدول':row.requested?'بانتظار المراجعة':row.unlocked?'متاح للطلب':'بانتظار المتطلبات';
+              const status=row.pathStatus && ['ADMIN_PASSED', 'SKIPPED'].includes(row.pathStatus) ? examPathLabels[row.pathStatus]
+                : row.passed?'مجتاز':completed?'لم يجتز':row.pending?'مجدول':row.requested?'بانتظار المراجعة':row.unlocked?'متاح للطلب':'بانتظار المتطلبات';
               return <tr key={row.key} className={canSubmit(row)?'bg-emerald-50/40':'hover:bg-slate-50/60'}>
                 <td className="min-w-48"><span className="mb-1 block text-[10px] font-semibold text-slate-400">{row.stage?'مجمّعة':row.kind==='HIZB'?'حزب':'جزء'}</span><span className="font-bold text-slate-800">{row.label}</span></td>
                 <td><Badge className={row.passed?'bg-emerald-100 text-emerald-800':completed?'bg-red-50 text-red-700':row.pending||row.requested?'bg-blue-50 text-blue-700':row.unlocked?'bg-amber-50 text-amber-800':'bg-slate-100 text-slate-500'}>{status}</Badge></td>
@@ -177,6 +212,10 @@ export function ExamProgressionTable({ eligibility, exams, loading, studentId, c
                 <td className="text-xs text-slate-500">{record?.examinerName||row.related?.examiner?.fullName||row.related?.gradedBy?.fullName||'—'}</td>
                 {(canRequest||canEditMilestones)&&<td><div className="flex flex-wrap justify-end gap-2">
                   {canSubmit(row)&&<Button size="sm" loading={submitSectionRequest.isPending} onClick={()=>submitSectionRequest.mutate(row.stage?.code||row.section!.id)}>طلب اختبار</Button>}
+                  {canEditMilestones && !row.passed && path.some(stage => stage.code === row.key && stage.status !== 'PASSED') && <>
+                    <Button size="sm" variant="secondary" onClick={() => openDecision('ALLOW', row.key)}>السماح بالتقديم</Button>
+                    <Button size="sm" variant="secondary" onClick={() => openDecision('PASS', row.key)}>مجتاز إدارياً</Button>
+                  </>}
                   {canEditMilestones&&<Button size="sm" variant="secondary" onClick={()=>{setEditing(row.key);setUseBreakdown(row.related?.grading?.tajweed!=null);setGradingDraft({mistakes:row.related?.grading?.mistakes??row.related?.mistakes??0,alerts:row.related?.grading?.alerts??0,tajweed:row.related?.grading?.tajweed??10});setDraft({status:record?.status??(row.pending?'SCHEDULED':completed?'COMPLETED':row.requested?'REQUESTED':'NOT_REQUESTED'),score:score==null?'':String(score),requestedAt:(record?.requestedAt??'').slice(0,10),examDate:(record?.examDate??row.related?.scheduledAt??'').slice(0,10),examinerName:record?.examinerName??row.related?.examiner?.fullName??''});}}>تعديل</Button>}
                 </div></td>}
               </tr>;
@@ -186,6 +225,22 @@ export function ExamProgressionTable({ eligibility, exams, loading, studentId, c
       </div>
       {!visibleRows.length&&<EmptyState title={filter==='available'?'لا توجد اختبارات متاحة للطلب حاليًا':'لا توجد مقررات مطابقة'} message={filter==='available'?'تظهر الاختبارات هنا بعد اجتياز المتطلبات السابقة.':'جرّب تغيير البحث أو التصفية.'}/>}
     </Card>
+    {decision && <Modal open title="تأكيد تعديل مسار الطالب" onClose={() => { if (!saveDecision.isPending) setDecision(undefined); }}>
+      <div className="space-y-4">
+        <p className="font-bold">{decision.mode === 'RESET' ? 'استعادة المسار الطبيعي' :
+          `${decision.mode === 'PASS' ? 'اعتماد الاجتياز الإداري' : 'السماح بالتقديم'} · ${path[decisionIndex]?.name}`}</p>
+        {skipped.length > 0 && <div>
+          <p>ستصبح الاختبارات التالية متجاوزة إدارياً:</p>
+          <ul className="exam-path-confirmation">{skipped.map(row => <li key={row.code}>{row.name}</li>)}</ul>
+        </div>}
+        <p className="text-sm text-slate-600">تُلغى الطلبات المعلقة التي تتعارض مع المسار الجديد. تبقى النتائج السابقة محفوظة.</p>
+        {decisionError && <p role="alert" className="text-red-700">{decisionError}</p>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" disabled={saveDecision.isPending} onClick={() => setDecision(undefined)}>إلغاء</Button>
+          <Button loading={saveDecision.isPending} onClick={() => saveDecision.mutate()}>تأكيد القرار</Button>
+        </div>
+      </div>
+    </Modal>}
     {editingRow&&<Modal open title={`تعديل سجل ${editingRow.label}`} onClose={()=>{if(!saveRecord.isPending)setEditing(null);}} size="md">
       <form className="space-y-4" onSubmit={event=>{event.preventDefault();if(validScore)saveRecord.mutate(editingRow.stage?.code||editingRow.section?.id||editingRow.record?.sectionId||editingRow.key);}}>
         <Select label="حالة الاختبار" value={draft.status} onChange={event=>setDraft({...draft,status:event.target.value})}><option value="NOT_REQUESTED">لم يُطلب اختبار</option><option value="REQUESTED">طُلب اختبار</option><option value="SCHEDULED">مجدول / قيد الاختبار</option><option value="COMPLETED">تم الاختبار</option></Select>

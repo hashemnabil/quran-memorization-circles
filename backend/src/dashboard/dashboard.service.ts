@@ -146,6 +146,7 @@ export class DashboardService {
       pendingExamRequests,
       upcomingExams,
       openTickets,
+      courses,
     ] = await Promise.all([
       this.prisma.student.count({ where: { deletedAt: null } }),
       this.prisma.student.count({ where: { deletedAt: null, status: StudentStatus.ACTIVE } }),
@@ -165,6 +166,7 @@ export class DashboardService {
       this.prisma.supportTicket.count({
         where: { deletedAt: null, status: { in: ['OPEN', 'IN_PROGRESS'] } },
       }),
+      this.prisma.course.count({ where: { isActive: true } }),
     ]);
 
     const [attendanceToday, evaluationBreakdown, activity, nextExams, topCircles] = await Promise.all([
@@ -216,6 +218,7 @@ export class DashboardService {
         supervisors,
         circles,
         activeCircles,
+        courses,
       },
       pending: {
         transfers: pendingTransfers,

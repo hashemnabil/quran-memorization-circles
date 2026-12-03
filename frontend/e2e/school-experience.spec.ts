@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { fillLoginCredentials, gotoWithLocalUnlock, unlockLocalGate } from './local-security-helpers';
 
@@ -77,7 +78,9 @@ test('login restores its theme and keeps each step in the same position', async 
   await expect(page.getByRole('link', { name: 'المساهمة', exact: true })).toHaveAttribute('href', '/contribute');
   await expect(page.getByRole('checkbox', { name: 'تذكير', exact: true })).toBeChecked();
   await expect(page.getByRole('group', { name: 'مظهر التطبيق' })).toHaveCount(0);
-  await expect(login).toHaveCSS('background-image', /school-3\.webp/);
+  const background = login.locator('.school-login-photo');
+  await expect(background).toHaveCSS('position', 'fixed');
+  expect(await background.getAttribute('src')).toEqual(bundledSchoolPhoto(3));
   await expect(login.getByRole('img', { name: 'شعار المدرسة' })).toHaveAttribute('src', '/onboarding/school-emblem-transparent.png');
   const remember = page.getByRole('checkbox', { name: 'تذكير', exact: true });
   await page.evaluate(() => localStorage.setItem('qc.savedUsername', 'old-account'));
@@ -202,15 +205,29 @@ test('administrators preview skipped stages and keep the Mushaf in the app shell
 });
 
 
+function bundledSchoolPhoto(number: number) {
+  const file = new URL('../src/assets/onboarding/school-' + number + '.webp', import.meta.url);
+  return 'data:image/webp;base64,' + readFileSync(file).toString('base64');
+}
+
 test('new visitors can swipe through the seven school photos and skip the introduction', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
+  const imageRequests: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (request.resourceType() === 'image' && /^\/onboarding\/school-\d+\.webp$/.test(path)) {
+      imageRequests.push(path);
+    }
+  });
+  await page.route('**/onboarding/*.webp', route => route.abort());
   await page.goto('/login');
   const intro = page.getByRole('main', { name: 'التعريف بالتطبيق' });
   const photo = intro.locator('.school-welcome-photo img');
   await expect(intro).toBeVisible();
   await expect(intro.getByRole('group', { name: 'خطوات الترحيب' }).getByRole('button')).toHaveCount(7);
-  await expect(photo).toHaveAttribute('src', '/onboarding/school-7.webp');
+  expect(await photo.getAttribute('src')).toEqual(bundledSchoolPhoto(7));
+  await expect(photo).toHaveCSS('animation-name', 'none');
 
   await intro.evaluate(element => {
     for (const [type, clientX] of [['touchstart', 25], ['touchend', 125]] as const) {
@@ -225,7 +242,7 @@ test('new visitors can swipe through the seven school photos and skip the introd
   const images = [6, 1, 2, 5, 4, 3];
   for (const [index, image] of images.entries()) {
     if (index > 0) await intro.getByRole('button', { name: 'التالي', exact: true }).click();
-    await expect(photo).toHaveAttribute('src', '/onboarding/school-' + image + '.webp');
+    expect(await photo.getAttribute('src')).toEqual(bundledSchoolPhoto(image));
     await expect.poll(() => photo.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   }
 
@@ -234,4 +251,5 @@ test('new visitors can swipe through the seven school photos and skip the introd
   expect(await page.evaluate(() => localStorage.getItem('qc.onboarding.completed'))).toBe('1');
   await page.reload();
   await expect(intro).toHaveCount(0);
+  expect(imageRequests).toEqual([]);
 });

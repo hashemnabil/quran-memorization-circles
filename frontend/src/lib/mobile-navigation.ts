@@ -4,7 +4,7 @@ const within = (path: string, route: string) => path === route || path.startsWit
 
 export function activeMobileSection(pathname: string, userId?: string): MobileSection | undefined {
   const path = pathname.replace(/\/+$/, '') || '/';
-  if (path === '/') return 'home';
+  if (path === '/' || path === '/student') return 'home';
   if (within(path, '/profile/settings') || within(path, '/settings')) return 'settings';
   if (within(path, '/community/school')) return 'school';
   if (within(path, '/profile') || within(path, '/community/users/me') ||

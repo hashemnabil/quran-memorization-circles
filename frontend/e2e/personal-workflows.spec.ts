@@ -124,6 +124,8 @@ test('the prayer schedule shows the next prayer and keeps prayer assets availabl
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await expect.poll(() => page.evaluate(async () => !!await caches.match('/prayer-mosque.jpg'))).toBe(true);
   await page.screenshot({ path: info.outputPath('prayer-times.png'), fullPage: true });
+  // Wait for the full offline shell, including the actual bundled adhan recording, to finish caching.
+  await expect.poll(() => page.evaluate(async () => !!await caches.match('/sounds/adhan-nasser-alqatami.ogg'))).toBe(true);
   await context.setOffline(true);
   expect(await page.evaluate(async () => (await fetch('/prayer-mosque.jpg')).ok)).toBe(true);
   expect(await page.evaluate(async () => {

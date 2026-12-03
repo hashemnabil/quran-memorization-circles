@@ -75,7 +75,9 @@ test('student achievements open as a separate page from the study profile and fi
   const openAchievements = page.getByRole('link', { name: 'فتح صفحة إنجازاتي', exact: true });
   await expect(openAchievements).toBeVisible();
   await expect(openAchievements).toHaveAttribute('href', '/student/achievements');
-  await openAchievements.click();
+  // The route transition can detach the link as soon as the click is dispatched.
+  // Bypass Playwright's stability wait, then verify the destination as usual.
+  await openAchievements.click({ force: true });
   await expect(page).toHaveURL(/\/student\/achievements$/);
   await expect(page.locator('g[data-surah]')).toHaveCount(114);
   await expect(page.locator('#student-recitations')).toHaveCount(0);

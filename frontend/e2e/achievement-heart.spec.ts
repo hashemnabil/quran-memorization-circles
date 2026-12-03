@@ -69,8 +69,12 @@ test('student achievements open as a separate page from the study profile and fi
   });
   await gotoWithLocalUnlock(page, '/student');
   await expect(page.locator('g[data-surah]')).toHaveCount(0);
-  const openAchievements = page.getByRole('button', { name: 'فتح صفحة إنجازاتي', exact: true });
+  // The student achievements action is a normal route link, not a transient
+  // button handler. Ensure the authenticated screen is unlocked before clicking.
+  await expect(page.locator('[data-security-blocked]')).toHaveCount(0);
+  const openAchievements = page.getByRole('link', { name: 'فتح صفحة إنجازاتي', exact: true });
   await expect(openAchievements).toBeVisible();
+  await expect(openAchievements).toHaveAttribute('href', '/student/achievements');
   await openAchievements.click();
   await expect(page).toHaveURL(/\/student\/achievements$/);
   await expect(page.locator('g[data-surah]')).toHaveCount(114);

@@ -33,9 +33,10 @@ export function resolveExamPath(
     if (passed.has(row.code)) status = 'PASSED';
     else if (index === start && decision?.mode === 'PASS') status = 'ADMIN_PASSED';
     else if (index < start) status = completed.has(row.code) ? 'CLOSED' : 'SKIPPED';
+    else if (decision && !prerequisitesMet) status = 'CLOSED';
     else if (pending.has(row.code)) status = 'PENDING';
     else status = prerequisitesMet ? 'AVAILABLE' : 'CLOSED';
-    if (index >= start && row.isRequired && status !== 'PASSED' && status !== 'ADMIN_PASSED') {
+    if (index >= start && (row.isRequired || decision !== null) && status !== 'PASSED' && status !== 'ADMIN_PASSED') {
       prerequisitesMet = false;
     }
     return { ...row, status, hasResult: completed.has(row.code) || passed.has(row.code) };

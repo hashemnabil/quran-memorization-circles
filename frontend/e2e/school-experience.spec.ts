@@ -74,9 +74,16 @@ test('login restores its theme and keeps each step in the same position', async 
   const username = page.locator('#video-login-username');
   const password = page.locator('#video-login-password');
   await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: /التبرع.*دعم مسيرة/ })).toHaveAttribute('href', '/contribute');
-  await expect(page.getByRole('checkbox', { name: 'تذكرني', exact: true })).toBeChecked();
+  await expect(page.getByRole('link', { name: 'المساهمة', exact: true })).toHaveAttribute('href', '/contribute');
+  await expect(page.getByRole('checkbox', { name: 'تذكير', exact: true })).toBeChecked();
   await expect(page.getByRole('group', { name: 'مظهر التطبيق' })).toHaveCount(0);
+  await expect(login).toHaveCSS('background-image', /school-3\.webp/);
+  await expect(login.getByRole('img', { name: 'شعار المدرسة' })).toHaveAttribute('src', '/onboarding/school-emblem-transparent.png');
+  const remember = page.getByRole('checkbox', { name: 'تذكير', exact: true });
+  await page.evaluate(() => localStorage.setItem('qc.savedUsername', 'old-account'));
+  await remember.uncheck();
+  expect(await page.evaluate(() => localStorage.getItem('qc.savedUsername'))).toBeNull();
+  await remember.check();
   await expect(username).toBeVisible();
   await expect(password).toBeHidden();
   await page.screenshot({ path: info.outputPath('login-light.png'), fullPage: true });
@@ -99,7 +106,7 @@ test('login restores its theme and keeps each step in the same position', async 
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(root).toHaveAttribute('data-theme', 'dark');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('link', { name: /التبرع.*دعم مسيرة/ }).click();
+  await page.getByRole('link', { name: 'المساهمة', exact: true }).click();
   await expect(page).toHaveURL(/\/contribute$/);
 });
 
@@ -192,4 +199,39 @@ test('administrators preview skipped stages and keep the Mushaf in the app shell
   await page.getByLabel('رقم الجزء', { exact: true }).fill('٣٠');
   await page.getByRole('button', { name: /الجزء 30/ }).click();
   await expect(reader.getByRole('article', { name: 'صفحة 582' })).toBeVisible();
+});
+
+
+test('new visitors can swipe through the seven school photos and skip the introduction', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/**', route => route.fulfill({ json: {} }));
+  await page.goto('/login');
+  const intro = page.getByRole('main', { name: 'التعريف بالتطبيق' });
+  const photo = intro.locator('.school-welcome-photo img');
+  await expect(intro).toBeVisible();
+  await expect(intro.getByRole('group', { name: 'خطوات الترحيب' }).getByRole('button')).toHaveCount(7);
+  await expect(photo).toHaveAttribute('src', '/onboarding/school-7.webp');
+
+  await intro.evaluate(element => {
+    for (const [type, clientX] of [['touchstart', 25], ['touchend', 125]] as const) {
+      const touch = new Touch({ identifier: 1, target: element, clientX, clientY: 200 });
+      element.dispatchEvent(new TouchEvent(type, {
+        bubbles: true,
+        touches: type === 'touchstart' ? [touch] : [],
+        changedTouches: [touch],
+      }));
+    }
+  });
+  const images = [6, 1, 2, 5, 4, 3];
+  for (const [index, image] of images.entries()) {
+    if (index > 0) await intro.getByRole('button', { name: 'التالي', exact: true }).click();
+    await expect(photo).toHaveAttribute('src', '/onboarding/school-' + image + '.webp');
+    await expect.poll(() => photo.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  }
+
+  await intro.getByRole('button', { name: 'تخطي', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('qc.onboarding.completed'))).toBe('1');
+  await page.reload();
+  await expect(intro).toHaveCount(0);
 });

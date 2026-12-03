@@ -71,11 +71,15 @@ export default defineConfig({
       voiceAssets.push('/voice-mic-worklet.js', ...Object.keys(bundle)
         .filter(name => /^assets\/ort-wasm.*\.(?:mjs|wasm)$/.test(name)).map(name => `/${name}`));
       const adhanAssets = (Object.keys(adhanRecordings) as AdhanRecording[]).map(adhanRecordingUrl);
+      const onboardingAssets = [
+        ...Array.from({ length: 7 }, (_, index) => '/onboarding/school-' + (index + 1) + '.webp'),
+        '/onboarding/school-emblem-transparent.png',
+      ];
       const digest = createHash('sha256').update(template).update(JSON.stringify([...assets, ...voiceAssets]));
-      for (const recording of adhanAssets) digest.update(recording).update(readFileSync(path.join(__dirname, 'public', recording)));
+      for (const recording of [...adhanAssets, ...onboardingAssets]) digest.update(recording).update(readFileSync(path.join(__dirname, 'public', recording)));
       digest.update(readFileSync(path.resolve(__dirname, 'public/voice-mic-worklet.js')));
       const worker = template.replace('__SHELL_CACHE_NAME__', `quran-circles-shell-${digest.digest('hex').slice(0, 20)}`)
-        .replace('__PRECACHE_ASSETS__', JSON.stringify([...assets, ...voiceAssets, '/theme-init.js', '/favicon.svg', '/manifest.webmanifest', '/brand-logo.png', '/prayer-mosque.jpg', '/icons/icon-192.png', '/icons/icon-512.png', '/onboarding/quran-mosque.jpg', '/onboarding/quran-study.jpg', '/onboarding/quran-detail.jpg', ...adhanAssets, '/sounds/calm.wav', '/sounds/electronic.wav', '/sounds/clear.wav', '/sounds/school.wav', '/sounds/soft.wav', '/sounds/bright.wav', '/sounds/pulse.wav']));
+        .replace('__PRECACHE_ASSETS__', JSON.stringify([...assets, ...voiceAssets, '/theme-init.js', '/favicon.svg', '/manifest.webmanifest', '/brand-logo.png', '/prayer-mosque.jpg', '/icons/icon-192.png', '/icons/icon-512.png', ...onboardingAssets, ...adhanAssets, '/sounds/calm.wav', '/sounds/electronic.wav', '/sounds/clear.wav', '/sounds/school.wav', '/sounds/soft.wav', '/sounds/bright.wav', '/sounds/pulse.wav']));
       this.emitFile({ type: 'asset', fileName: 'service-worker.js', source: worker });
       const siteUrl = (process.env.VITE_SITE_URL || 'https://quran-frontend-sknr.onrender.com').replace(/\/$/, '');
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\nSitemap: ${siteUrl}/sitemap.xml\n` });

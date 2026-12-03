@@ -9,18 +9,17 @@ import toast from 'react-hot-toast';
 import { api, apiError } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import { Button, Input, Modal, Textarea } from '@/components/ui';
-import { IconAlert, IconChevronLeft, IconEye, IconHeart, IconLifeBuoy } from '@/components/ui/Icons';
+import { IconAlert, IconChevronLeft, IconEye, IconHeart, IconInfo, IconLifeBuoy, IconUser } from '@/components/ui/Icons';
 import { phoneError, PHONE_HINT } from '@/lib/validation';
 import type { AuthUser, SchoolSettings } from '@/types';
 import { savePendingSupport } from '@/lib/offline/pendingSupport';
-import { BRANDING_CACHE_KEY, DEFAULT_SCHOOL_LOGO, cachedSchoolBranding } from '@/config/branding';
+import { BRANDING_CACHE_KEY, DEFAULT_SCHOOL_LOGO } from '@/config/branding';
 
 const DONATION_CACHE_KEY = 'qc.publicDonationInfo';
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [cachedBranding] = useState(cachedSchoolBranding);
   const [passwordRequestOpen, setPasswordRequestOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(() => new URLSearchParams(window.location.search).get('support') === '1');
 
@@ -49,24 +48,21 @@ export default function LoginPage() {
     <main className="school-login" dir="rtl">
       <div className="school-login-shell">
         <header className="school-login-brand">
-          <img src={settings?.logoUrl || cachedBranding.logoUrl || DEFAULT_SCHOOL_LOGO} alt="شعار المدرسة" width={80} height={80}
-            onError={event => { if (!event.currentTarget.src.endsWith(DEFAULT_SCHOOL_LOGO)) event.currentTarget.src = DEFAULT_SCHOOL_LOGO; }} />
+          <img src="/onboarding/school-emblem-transparent.png" alt="شعار المدرسة" width={120} height={120} />
           <h1>مدرسة عبدالله بن عمر</h1>
           <p>رحلتك مع القرآن.. خطوة كل يوم</p>
         </header>
         <section className="school-login-content" aria-label="تسجيل الدخول">
+          <h2 className="school-login-title"><IconUser size={20} aria-hidden="true" /> تسجيل الدخول</h2>
           <CredentialsStep onAuthenticated={onAuthenticated} />
           <button type="button" className="school-login-reset" onClick={() => setPasswordRequestOpen(true)}>طلب تغيير كلمة المرور</button>
-          <Link to="/contribute" className="school-login-donation">
-            <span className="school-login-donation-icon" aria-hidden="true"><IconHeart size={21} /></span>
-            <span><strong>التبرع</strong><small>ساهم في دعم مسيرة تعليم القرآن الكريم</small></span>
-            <IconChevronLeft size={18} />
-          </Link>
-          <nav className="school-login-links" aria-label="روابط المدرسة">
-            <button type="button" onClick={() => setSupportOpen(true)}><IconLifeBuoy size={17} /> الدعم الفني</button>
-            <Link to="/about">عن البرنامج</Link>
-          </nav>
         </section>
+        <div className="school-login-ornament" aria-hidden="true"><span /></div>
+        <nav className="school-login-links" aria-label="روابط المدرسة">
+          <button type="button" onClick={() => setSupportOpen(true)}><IconLifeBuoy size={20} aria-hidden="true" /> الدعم الفني</button>
+          <Link to="/contribute"><IconHeart size={20} aria-hidden="true" /> المساهمة</Link>
+          <Link to="/about"><IconInfo size={20} aria-hidden="true" /> عن التطبيق</Link>
+        </nav>
       </div>
       <SupportModal open={supportOpen} onClose={() => setSupportOpen(false)} />
       {passwordRequestOpen && <PasswordRequestModal open onClose={() => setPasswordRequestOpen(false)} />}
@@ -85,7 +81,7 @@ function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser
   const [step, setStep] = useState<'username' | 'password'>('username');
   const [displayUsername, setDisplayUsername] = useState('');
   const [savedUsername] = useState(() => {
-    try { return localStorage.getItem('qc.savedUsername') || ''; } catch { return ''; }
+    try { return rememberUsername ? localStorage.getItem('qc.savedUsername') || '' : ''; } catch { return ''; }
   });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<{ field?: 'username' | 'password'; message: string }>();
@@ -124,6 +120,14 @@ function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser
       loginInFlight.current = false;
       setLoading(false);
     }
+  };
+
+  const updateRememberUsername = (checked: boolean) => {
+    setRememberUsername(checked);
+    try {
+      localStorage.setItem('qc.rememberUsername', checked ? '1' : '0');
+      if (!checked) localStorage.removeItem('qc.savedUsername');
+    } catch { /* Username storage is optional. */ }
   };
 
   const showUsername = () => {
@@ -183,15 +187,17 @@ function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser
           {step === 'password' && <button type="button" className="school-login-reveal"
             aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'} aria-pressed={showPassword}
             onClick={() => { setShowPassword(value => !value); passwordRef.current?.focus(); }}><IconEye size={19} /></button>}
-          <Button type="submit" className="school-login-action" loading={loading}
-            aria-label={step === 'username' ? 'التالي: كلمة المرور' : 'دخول'}><IconChevronLeft size={22} /></Button>
         </div>
       </div>
       {error?.field && <p id="login-error" className="school-login-error" role="alert">{error.message}</p>}
       {error && !error.field && <Alert>{error.message}</Alert>}
+      <Button type="submit" className="school-login-action school-login-submit" loading={loading}
+        aria-label={step === 'username' ? 'التالي: كلمة المرور' : 'دخول'}>
+        {step === 'username' ? 'التالي' : 'تسجيل الدخول'}
+      </Button>
       <label className="school-login-remember">
-        <input type="checkbox" checked={rememberUsername} onChange={event => setRememberUsername(event.target.checked)} />
-        تذكرني
+        <input type="checkbox" checked={rememberUsername} disabled={loading} onChange={event => updateRememberUsername(event.target.checked)} />
+        تذكير
       </label>
     </form>
   );

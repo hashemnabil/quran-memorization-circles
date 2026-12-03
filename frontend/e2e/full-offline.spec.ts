@@ -486,7 +486,7 @@ test('returning website users reach login without repeating onboarding', async (
 test('public privacy page and support dialog work with keyboard focus contained and restored', async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({ json: { name: 'School' } }));
   await gotoWithLocalUnlock(page,'/login');
-  await page.getByRole('link', { name: 'عن البرنامج', exact: true }).click();
+  await page.getByRole('link', { name: 'عن التطبيق', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'قسم الإدارة', exact: true })).toBeVisible();
   await page.screenshot({ path: 'test-results/about-program-desktop.png', fullPage: true, animations: 'disabled' });
   await page.getByRole('link', { name: 'سياسة الخصوصية', exact: true }).click();
@@ -544,25 +544,32 @@ test('first launch introduces the app once and persists completion', async ({ pa
   await page.route('**/api/**', route => route.fulfill({ json: { name: 'حلقات التحفيظ' } }));
   await page.goto('/login');
   const splash = page.getByRole('status', { name: 'بدء التطبيق', exact: true });
-  await expect(page.getByRole('heading', { name: 'مرحباً بك في مدرسة عبدالله بن عمر' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'أهلاً بك في مدرسة عبدالله بن عمر' })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('qc.onboarding.completed'))).toBe(null);
   await page.evaluate(() => Promise.all(Array.from(document.images).map(image => image.decode().catch(() => undefined))));
   await page.screenshot({ path: 'test-results/native-intro.png', animations: 'disabled' });
-  await page.getByRole('button', { name: 'متابعة', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'تابع حلقاتك القرآنية' })).toBeVisible();
+  await page.getByRole('button', { name: 'التالي', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'مع القرآن نرتقي' })).toBeVisible();
   await page.screenshot({ path: 'test-results/native-intro-2.png', animations: 'disabled' });
-  await page.getByRole('button', { name: 'متابعة', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'تابع تقدمك وإنجازاتك' })).toBeVisible();
-  await page.getByRole('button', { name: 'متابعة', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'ابقَ على تواصل' })).toBeVisible();
-  await page.getByRole('button', { name: 'متابعة', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'ابدأ رحلتك مع القرآن' })).toBeVisible();
+  await page.getByRole('button', { name: 'التالي', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'نصنع جيلاً بالقرآن' })).toBeVisible();
+  await page.getByRole('button', { name: 'التالي', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'كل خطوة إنجاز' })).toBeVisible();
+  await page.getByRole('button', { name: 'التالي', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'مدرستك بين يديك' })).toBeVisible();
+  await page.getByRole('button', { name: 'السابق', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'كل خطوة إنجاز' })).toBeVisible();
+  await page.getByRole('button', { name: 'التالي', exact: true }).click();
+  await page.getByRole('button', { name: 'التالي', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'القرآن منهج حياة' })).toBeVisible();
+  await page.getByRole('button', { name: 'التالي', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'ابدأ رحلتك معنا' })).toBeVisible();
   await page.getByRole('button', { name: 'ابدأ الآن', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
   await page.reload(); await unlockLocalGate(page);
   await expect(splash).not.toBeVisible();
   await expect(page.getByRole('main', { name: 'التعريف بالتطبيق', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
 });
 
 test('password recovery collects account identity and queues a request offline', async ({ page, context }) => {

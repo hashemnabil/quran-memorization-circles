@@ -1,15 +1,16 @@
 ﻿import { useRef, useState, type TouchEvent } from 'react';
 import { IconChevronLeft } from '@/components/ui/Icons';
+import { schoolPhoto } from '@/config/school-photos';
 import './FirstUseOnboarding.css';
 
 const slides = [
-  { image: '/onboarding/school-7.webp', title: 'أهلاً بك في مدرسة عبدالله بن عمر', text: 'رحلتك مع القرآن الكريم تبدأ من هنا، نحو الحفظ والإتقان والتميز.', animation: 'zoom-in' },
-  { image: '/onboarding/school-6.webp', title: 'مع القرآن نرتقي', text: 'تابع حلقاتك القرآنية وخطط الحفظ والمراجعة، وواصل رحلتك خطوة بخطوة.', animation: 'pan' },
-  { image: '/onboarding/school-1.webp', title: 'نصنع جيلاً بالقرآن', text: 'بيئة قرآنية وتربوية تجمع بين العلم والأخلاق والصحبة الصالحة.', animation: 'reveal' },
-  { image: '/onboarding/school-2.webp', title: 'كل خطوة إنجاز', text: 'تابع تقدمك في الحفظ والمراجعة والاختبارات، وحقق أهدافك القرآنية.', animation: 'zoom-out' },
-  { image: '/onboarding/school-5.webp', title: 'مدرستك بين يديك', text: 'تابع أخبار المدرسة والحلقات والأنشطة والإنجازات، وابقَ على تواصل دائم.', animation: 'parallax' },
-  { image: '/onboarding/school-4.webp', title: 'القرآن منهج حياة', text: 'نغرس قيم القرآن الكريم والسنة النبوية في نفوس طلابنا، ونرتقي بهم نحو التميز.', animation: 'focus' },
-  { image: '/onboarding/school-3.webp', title: 'ابدأ رحلتك معنا', text: 'رحلتك مع القرآن.. خطوة كل يوم.', animation: 'rise' },
+  { image: schoolPhoto(7), title: 'أهلاً بك في مدرسة عبدالله بن عمر', text: 'رحلتك مع القرآن الكريم تبدأ من هنا، نحو الحفظ والإتقان والتميز.' },
+  { image: schoolPhoto(6), title: 'مع القرآن نرتقي', text: 'تابع حلقاتك القرآنية وخطط الحفظ والمراجعة، وواصل رحلتك خطوة بخطوة.' },
+  { image: schoolPhoto(1), title: 'نصنع جيلاً بالقرآن', text: 'بيئة قرآنية وتربوية تجمع بين العلم والأخلاق والصحبة الصالحة.' },
+  { image: schoolPhoto(2), title: 'كل خطوة إنجاز', text: 'تابع تقدمك في الحفظ والمراجعة والاختبارات، وحقق أهدافك القرآنية.' },
+  { image: schoolPhoto(5), title: 'مدرستك بين يديك', text: 'تابع أخبار المدرسة والحلقات والأنشطة والإنجازات، وابقَ على تواصل دائم.' },
+  { image: schoolPhoto(4), title: 'القرآن منهج حياة', text: 'نغرس قيم القرآن الكريم والسنة النبوية في نفوس طلابنا، ونرتقي بهم نحو التميز.' },
+  { image: schoolPhoto(3), title: 'ابدأ رحلتك معنا', text: 'رحلتك مع القرآن.. خطوة كل يوم.' },
 ];
 
 export default function FirstUseOnboarding({ onComplete }: { onComplete: () => void }) {
@@ -41,10 +42,9 @@ export default function FirstUseOnboarding({ onComplete }: { onComplete: () => v
   return (
     <main dir="rtl" aria-label="التعريف بالتطبيق" className="school-welcome"
       onTouchStart={startSwipe} onTouchEnd={endSwipe} onTouchCancel={() => { pointer.current = undefined; }}>
-      <div className="school-welcome-photo" key={slide.image} aria-hidden="true">
-        <img src={slide.image} alt="" fetchPriority="high" data-motion={slide.animation} />
+      <div className="school-welcome-photo" aria-hidden="true">
+        <img src={slide.image} alt="" />
       </div>
-      {next && <img key={next.image} src={next.image} alt="" hidden fetchPriority="low" />}
       <div className="school-welcome-layout">
         <header>
           <img src="/onboarding/school-emblem-transparent.png" alt="شعار المدرسة" width={76} height={76} />
@@ -59,7 +59,7 @@ export default function FirstUseOnboarding({ onComplete }: { onComplete: () => v
         <footer>
           <div className="school-welcome-progress" role="group" aria-label="خطوات الترحيب">
             {slides.map((item, step) => (
-              <button type="button" key={item.image} aria-label={'عرض الخطوة ' + (step + 1)}
+              <button type="button" key={item.title} aria-label={'عرض الخطوة ' + (step + 1)}
                 aria-current={step === index ? 'step' : undefined} onClick={() => setIndex(step)}><span /></button>
             ))}
           </div>

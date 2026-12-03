@@ -71,10 +71,7 @@ export default defineConfig({
       voiceAssets.push('/voice-mic-worklet.js', ...Object.keys(bundle)
         .filter(name => /^assets\/ort-wasm.*\.(?:mjs|wasm)$/.test(name)).map(name => `/${name}`));
       const adhanAssets = (Object.keys(adhanRecordings) as AdhanRecording[]).map(adhanRecordingUrl);
-      const onboardingAssets = [
-        ...Array.from({ length: 7 }, (_, index) => '/onboarding/school-' + (index + 1) + '.webp'),
-        '/onboarding/school-emblem-transparent.png',
-      ];
+      const onboardingAssets = ['/onboarding/school-emblem-transparent.png'];
       const digest = createHash('sha256').update(template).update(JSON.stringify([...assets, ...voiceAssets]));
       for (const recording of [...adhanAssets, ...onboardingAssets]) digest.update(recording).update(readFileSync(path.join(__dirname, 'public', recording)));
       digest.update(readFileSync(path.resolve(__dirname, 'public/voice-mic-worklet.js')));

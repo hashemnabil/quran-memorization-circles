@@ -64,3 +64,38 @@
   .school-login-brand { margin-bottom: .85rem; }
   .school-login-brand img { width: 3.25rem; height: 3.25rem; }
 }
+
+/* Local, offline-ready geometric backdrop and accessible glass panel. */
+.school-login {
+  background: radial-gradient(ellipse at 12% 15%, #247b8038, transparent 48%),
+    radial-gradient(ellipse at 88% 85%, #d5ba9259, transparent 48%), var(--canvas);
+  position: relative; isolation: isolate;
+}
+.school-login::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: repeating-conic-gradient(from 45deg, transparent 0 24%, #b99a6530 24% 25%) center / 48px 48px;
+  mask-image: radial-gradient(ellipse at center, transparent 15%, #000 95%);
+}
+.school-login-shell {
+  width: min(100%, 29rem); padding: clamp(1.15rem, 4vw, 2.25rem);
+  border: 1px solid color-mix(in srgb, var(--sand) 55%, transparent);
+  border-radius: 1.75rem; background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(18px); box-shadow: 0 18px 65px #123b4024;
+}
+.school-login-brand img { width: 96px; height: 96px; }
+.school-login-content { display: grid; gap: .75rem; }
+.school-login-form { gap: .75rem; }
+.school-login-entry { gap: .5rem; align-items: center; }
+.school-login-entry .input { flex: 1; min-width: 0; width: 0; padding: 0 .9rem; text-align: start; }
+.school-login-entry #video-login-username { padding-left: .9rem; }
+.school-login-entry #video-login-password { padding-left: 3rem; }
+.school-login-action.btn { position: static; flex: 0 0 3.25rem; height: 3.25rem; border-radius: .9rem; }
+.school-login-reveal { inset-inline-end: 4rem; }
+.school-login-entry .input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--surface) inset;
+  -webkit-text-fill-color: var(--ink); caret-color: var(--ink);
+}
+.school-login-reset { justify-self: start; }
+.school-login-donation { padding: .9rem; }
+@media (max-width: 360px) { .school-login-shell { padding: 1rem; } }
+@media (max-height: 36rem) { .school-login-brand img { width: 64px; height: 64px; } }

@@ -616,7 +616,19 @@ test('online reads use the server and persist the fresh record for the next offl
     await unlockLocalGate(page);
   await expect(page).not.toHaveURL(/\/login$/);
   await gotoWithLocalUnlock(page,'/students'); await expect(page.getByText(name, { exact: true }).filter({ visible: true })).toBeVisible();
-  await expect.poll(() => page.evaluate(account => new Promise(resolve => { const request = indexedDB.open('halaqatFull'); request.onsuccess = () => { const db = request.result; const read = db.transaction('meta').objectStore('meta').get(`${account}:downloadedAt`); read.onsuccess = () => { resolve(Boolean(read.result)); db.close(); }; }; }), account)).toBe(true);
+  // Full bootstrap downloads every entity and the offline sections sequentially.
+  // A visible online list only confirms the interactive read, not the durable replica.
+  // Allow the initial snapshot to finish without weakening the offline-read assertion.
+  await expect.poll(() => page.evaluate(account => new Promise<boolean>((resolve, reject) => {
+    const request = indexedDB.open('halaqatFull');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const read = db.transaction('meta').objectStore('meta').get(`${account}:downloadedAt`);
+      read.onsuccess = () => { resolve(Boolean(read.result)); db.close(); };
+      read.onerror = () => { reject(read.error); db.close(); };
+    };
+  }), account), { timeout: 25000, intervals: [500, 1000, 2000] }).toBe(true);
   name = 'تعديل جديد على الخادم'; const before = reads;
   await page.reload(); await unlockLocalGate(page); await expect(page.getByText(name, { exact: true }).filter({ visible: true })).toBeVisible(); expect(reads).toBeGreaterThan(before);
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });

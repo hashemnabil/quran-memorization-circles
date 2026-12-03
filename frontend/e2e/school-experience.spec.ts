@@ -215,7 +215,10 @@ test('new visitors can swipe through the seven school photos and skip the introd
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
   const imageRequests: string[] = [];
   page.on('request', request => {
-    if (new URL(request.url()).pathname.match(/\/onboarding\/school-\d+\.webp$/)) imageRequests.push(request.url());
+    const path = new URL(request.url()).pathname;
+    if (request.resourceType() === 'image' && /^\/onboarding\/school-\d+\.webp$/.test(path)) {
+      imageRequests.push(path);
+    }
   });
   await page.route('**/onboarding/*.webp', route => route.abort());
   await page.goto('/login');
@@ -224,6 +227,7 @@ test('new visitors can swipe through the seven school photos and skip the introd
   await expect(intro).toBeVisible();
   await expect(intro.getByRole('group', { name: 'خطوات الترحيب' }).getByRole('button')).toHaveCount(7);
   expect(await photo.getAttribute('src')).toEqual(bundledSchoolPhoto(7));
+  await expect(photo).toHaveCSS('animation-name', 'none');
 
   await intro.evaluate(element => {
     for (const [type, clientX] of [['touchstart', 25], ['touchend', 125]] as const) {

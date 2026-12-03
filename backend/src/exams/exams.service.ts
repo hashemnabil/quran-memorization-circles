@@ -818,7 +818,7 @@ export class ExamsService {
             order: pendingSection.order,
           }
         : null,
-      isComplete: passedIds.size === sections.length,
+      isComplete: decision ? path.slice(path.findIndex(row => row.code === decision.stageCode)).every(row => row.status === 'PASSED' || row.status === 'ADMIN_PASSED') : passedIds.size === sections.length,
       progression,
       path,
       pathDecision,

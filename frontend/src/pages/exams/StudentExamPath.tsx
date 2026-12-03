@@ -30,7 +30,7 @@ export function StudentExamPath({ studentId }: { studentId: string }) {
   });
   const path = eligibility.data?.path;
   const available = path?.find(row => row.status === 'AVAILABLE');
-  const section = eligibility.data?.progression.find(row => row.code === available?.code);
+  const section = eligibility.data?.progression?.find(row => row.code === available?.code);
   const selected = committees.data?.find(row => row.id === selectedId);
   const submit = useMutation({
     mutationFn: async () => {
@@ -72,7 +72,7 @@ export function StudentExamPath({ studentId }: { studentId: string }) {
       <h3>طلباتي</h3>
       {requests.isPending ? <LoadingState rows={2} /> : requests.isError ?
         <ErrorState message="تعذر تحميل الطلبات" onRetry={() => requests.refetch()} /> :
-        requests.data?.data.length ? <ul className="exam-path-list">
+        requests.data?.data?.length ? <ul className="exam-path-list">
           {requests.data.data.map(row => <li key={row.id}><div>
             <strong>{path?.find(stage => stage.code === row.combinedStage)?.name ?? row.section.name}</strong>
             <p>{row.preferredCommittee ? `لجنة ${row.preferredCommittee.number} · ` : ''}{formatDateShort(row.createdAt)}</p>

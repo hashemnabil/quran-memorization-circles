@@ -143,12 +143,12 @@ export default function DashboardPage() {
 
   const greeting = dashboardGreeting(user.fullName, user.role);
   const metrics = [
-    { label: 'طلاب المدرسة', value: data.schoolStats?.students ?? data.counts?.students },
-    { label: 'حلقات المدرسة', value: data.schoolStats?.circles ?? data.counts?.circles },
-    { label: 'المحفظون', value: data.counts?.teachers },
-    { label: 'الدورات النشطة', value: data.counts?.courses },
-    { label: 'اختبارات قادمة', value: data.upcomingExamsCount ?? data.upcomingExams?.length },
-    { label: 'طلبات اختبار معلقة', value: data.pending?.examRequests ?? data.counts?.pendingExamRequests },
+    { label: 'طلاب المدرسة', icon: IconGraduation, value: data.schoolStats?.students ?? data.counts?.students },
+    { label: 'حلقات المدرسة', icon: IconCircleGroup, value: data.schoolStats?.circles ?? data.counts?.circles },
+    { label: 'المحفظون', icon: IconUsers, value: data.counts?.teachers },
+    { label: 'الدورات النشطة', icon: IconBook, value: data.counts?.courses },
+    { label: 'اختبارات قادمة', icon: IconCalendar, value: data.upcomingExamsCount ?? data.upcomingExams?.length },
+    { label: 'طلبات اختبار معلقة', icon: IconClipboard, value: data.pending?.examRequests ?? data.counts?.pendingExamRequests },
   ].filter(metric => metric.value != null);
 
   return (
@@ -167,7 +167,7 @@ export default function DashboardPage() {
       {metrics.length > 0 && <section aria-labelledby="school-metrics-heading">
         <h2 id="school-metrics-heading" className="mb-2 text-lg font-extrabold">إحصائيات المدرسة</h2>
         <dl className="school-metrics">{metrics.map(metric => <div key={metric.label}>
-          <dt>{metric.label}</dt><dd className="numeric">{metric.value}</dd>
+          <span className="school-metric-icon" aria-hidden="true"><metric.icon size={18} /></span><dt>{metric.label}</dt><dd className="numeric">{metric.value}</dd>
         </div>)}</dl>
       </section>}
       <PrayerCard />

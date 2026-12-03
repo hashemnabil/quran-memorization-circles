@@ -129,7 +129,7 @@ test('founder audio selection plays the cached recording from the web sound libr
     HTMLMediaElement.prototype.play = function () { const source = this.src; return play.call(this).then(() => { (window as any).__playedCuratedAudio = source.startsWith('blob:'); }); };
   });
   await page.route('**/api/founder-assets', route => route.fulfill({ json: [{ id: 'adhan-sample', title: 'أذان المكتبة', kind: 'ADHAN_SOUND', mime: 'audio/ogg' }] }));
-  await page.route('**/api/founder-assets/adhan-sample/content', route => route.fulfill({ path: 'public/sounds/adhan.ogg', contentType: 'audio/ogg' }));
+  await page.route('**/api/founder-assets/adhan-sample/content', route => route.fulfill({ path: 'public/sounds/adhan-nasser-alqatami.ogg', contentType: 'audio/ogg' }));
   await gotoWithLocalUnlock(page, '/prayer-times/reminders');
   // The adhan library is integrated into the recording selector.
   const recording = page.getByRole('combobox', { name: 'تسجيل الأذان' });

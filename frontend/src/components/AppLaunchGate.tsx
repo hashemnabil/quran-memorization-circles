@@ -47,7 +47,7 @@ function NativeLaunchGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced) { setShowSplash(false); return; }
-    const duration = Capacitor.isNativePlatform() ? 900 : 560;
+    const duration = Capacitor.isNativePlatform() ? 380 : 260;
     const fade = window.setTimeout(() => setLeaving(true), duration - 120);
     const finish = window.setTimeout(() => setShowSplash(false), duration);
     return () => { window.clearTimeout(fade); window.clearTimeout(finish); };
@@ -65,10 +65,8 @@ function NativeLaunchGate({ children }: { children: ReactNode }) {
       {showSplash && (
         <div dir="rtl" role="status" aria-label="بدء التطبيق" className={`app-launch ${leaving ? 'is-leaving' : ''}`}>
           <div className="app-launch__emblem" aria-hidden="true">
-            <span className="app-launch__ring" /><span className="app-launch__ring app-launch__ring--outer" />
             <div className="app-launch__logo">{logo && !logoFailed ? <img src={logo} alt="" onError={() => setLogoFailed(true)} /> : <img src={DEFAULT_SCHOOL_LOGO} alt="" />}</div>
           </div>
-          <span className="app-launch__rule" aria-hidden="true" />
           <p className="app-launch__name">{branding.name || DEFAULT_SCHOOL_NAME}</p>
         </div>
       )}

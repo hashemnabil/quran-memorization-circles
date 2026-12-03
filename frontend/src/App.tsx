@@ -111,7 +111,7 @@ export default function App() {
   useEffect(() => startHeartbeat(), []);
 
   return (
-    <AppLaunchGate><ThemeProvider />
+    <><ThemeProvider /><AppLaunchGate>
       <NativeBackNavigation />
       <NativeDeepLinks />
       <AppSecurityGate><PopupAnnouncements /><CuratedWebAudio /><Suspense fallback={<LoadingState />}>
@@ -226,6 +226,6 @@ export default function App() {
       </Route>
       </Routes>
       </Suspense></AppSecurityGate>
-    </AppLaunchGate>
+    </AppLaunchGate></>
   );
 }

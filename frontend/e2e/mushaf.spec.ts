@@ -79,7 +79,7 @@ test('standalone mushaf is available from navigation for students and supports p
     return route.fulfill({ json: [] });
   });
   await gotoWithLocalUnlock(page, '/mushaf');
-  const reader = page.getByRole('dialog', { name: 'المصحف الشريف' });
+  const reader = page.getByRole('region', { name: 'المصحف الشريف' });
   await expect(reader).toBeVisible();
   await expect(reader.getByRole('article', { name: 'صفحة 1' })).toBeVisible();
   await expect(reader.getByRole('button', { name: 'تفاصيل الأخطاء' })).toHaveCount(0);
@@ -93,11 +93,11 @@ test('standalone mushaf is available from navigation for students and supports p
     element.dispatchEvent(new TouchEvent('touchend', { bubbles: true, changedTouches: [new Touch({ identifier: 2, target: element, clientX: 90, clientY: 356 })] }));
   });
   await expect(reader.getByRole('article', { name: 'صفحة 1' })).toBeVisible();
-  await expect(reader.getByRole('button', { name: /التالية|السابقة/ })).toHaveCount(0);
+  await expect(reader.getByRole('button', { name: /التالية|السابقة/ })).toHaveCount(2);
   await page.reload();
   await unlockLocalGate(page);
-  const restored = page.getByRole('dialog', { name: 'المصحف الشريف' });
+  const restored = page.getByRole('region', { name: 'المصحف الشريف' });
   await expect(restored.getByRole('article', { name: 'صفحة 1' })).toBeVisible();
-  await restored.getByRole('button', { name: 'العودة للرئيسية' }).click();
-  await expect(page).toHaveURL(url => url.pathname === '/');
+  await page.getByRole('button', { name: 'الرجوع للصفحة السابقة' }).click();
+  await expect(page).toHaveURL(url => url.pathname === '/student');
 });

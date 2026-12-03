@@ -26,8 +26,8 @@ async function excel(filename: string, headers: string[], rows: string[][]) {
   const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   await saveDeviceFile(blob, filename + '.xlsx');
 }
-const localDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-const dayName = (date: string) => date ? new Intl.DateTimeFormat('ar', { weekday: 'long', timeZone: 'Asia/Riyadh' }).format(new Date(date + 'T12:00:00+03:00')) : '';
+const localDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Gaza', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const dayName = (date: string) => date ? new Intl.DateTimeFormat('ar', { weekday: 'long', timeZone: 'Asia/Gaza' }).format(new Date(date + 'T12:00:00Z')) : '';
 const initialMedia = { date: localDate(), day: dayName(localDate()), activity: '', idea: '', content: '' };
 export function MediaSchedulePage() {
   const qc = useQueryClient();

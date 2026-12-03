@@ -32,13 +32,13 @@ test('public popup records actual display, closes without blocking login and doe
   await page.getByRole('button', { name: 'إغلاق والمتابعة' }).click();
   await expect(page.getByLabel('اسم المستخدم', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'إعلان الاختبار العام' })).not.toBeVisible();
 });
 test('expired and role-private announcements cannot render on login even in a malformed public response', async ({ page }) => {
   await setup(page, [popup({ expiresAt: '2020-01-02' }), popup({ id: 'private', title: 'رسالة المحفظين الخاصة', audience: ['TEACHER'] })]);
   await gotoWithLocalUnlock(page, '/login');
-  await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
   await expect(page.getByText('رسالة المحفظين الخاصة')).not.toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });

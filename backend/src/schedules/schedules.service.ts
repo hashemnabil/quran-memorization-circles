@@ -3,8 +3,9 @@ import { Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuthUser } from '../common/decorators';
+import { SCHOOL_TIME_ZONE } from '../common/school-time';
 
-const TZ = 'Asia/Riyadh';
+const TZ = SCHOOL_TIME_ZONE;
 function dateOnly(input: unknown): Date {
   if (typeof input !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input)) throw new BadRequestException('التاريخ يجب أن يكون YYYY-MM-DD');
   const date = new Date(input + 'T00:00:00.000Z');

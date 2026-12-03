@@ -1,4 +1,5 @@
-import '@/styles/video-login.css';
+import '@/styles/school-login.css';
+import { flushSync } from 'react-dom';
 import axios from 'axios';
 import PasswordRequestModal from '@/components/PasswordRequestModal';
 import React, { FormEvent, useEffect, useRef, useState } from 'react';
@@ -8,11 +9,11 @@ import toast from 'react-hot-toast';
 import { api, apiError } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import { Button, Input, Modal, Textarea } from '@/components/ui';
-import { IconAlert, IconEye, IconLifeBuoy, IconUser, IconLock } from '@/components/ui/Icons';
-import { phoneError, PHONE_HINT, USERNAME_HINT } from '@/lib/validation';
+import { IconAlert, IconChevronLeft, IconEye, IconHeart, IconLifeBuoy } from '@/components/ui/Icons';
+import { phoneError, PHONE_HINT } from '@/lib/validation';
 import type { AuthUser, SchoolSettings } from '@/types';
 import { savePendingSupport } from '@/lib/offline/pendingSupport';
-import { BRANDING_CACHE_KEY, DEFAULT_SCHOOL_NAME, DEFAULT_SCHOOL_LOGO, cachedSchoolBranding, schoolName } from '@/config/branding';
+import { BRANDING_CACHE_KEY, DEFAULT_SCHOOL_LOGO, cachedSchoolBranding } from '@/config/branding';
 
 const DONATION_CACHE_KEY = 'qc.publicDonationInfo';
 
@@ -45,25 +46,31 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="login-screen video-login-screen" dir="rtl">
-      <div className="login-panel">
-        <header className="login-brand flex flex-col items-center text-center">
-          <span className="login-brand-mark"><img src={settings?.logoUrl || cachedBranding.logoUrl || DEFAULT_SCHOOL_LOGO} alt="شعار المدرسة" width={144} height={144} onError={event => { if (!event.currentTarget.src.endsWith(DEFAULT_SCHOOL_LOGO)) event.currentTarget.src = DEFAULT_SCHOOL_LOGO; }} className="h-full w-full object-contain" /></span>
-          <h1 className="login-school-name" style={{ display: 'block', color: '#1e4937', fontSize: 'clamp(20px, 4.5vw, 28px)', fontWeight: 900, lineHeight: 1.6, opacity: 1, visibility: 'visible' }}>{schoolName(settings?.name || cachedBranding.name || DEFAULT_SCHOOL_NAME)}</h1>
-          <p className="login-brand-caption">رحلتك مع القرآن، خطوة كل يوم</p>
+    <main className="school-login" dir="rtl">
+      <div className="school-login-shell">
+        <header className="school-login-brand">
+          <img src={settings?.logoUrl || cachedBranding.logoUrl || DEFAULT_SCHOOL_LOGO} alt="شعار المدرسة" width={80} height={80}
+            onError={event => { if (!event.currentTarget.src.endsWith(DEFAULT_SCHOOL_LOGO)) event.currentTarget.src = DEFAULT_SCHOOL_LOGO; }} />
+          <h1>مدرسة عبدالله بن عمر</h1>
+          <p>رحلتك مع القرآن.. خطوة كل يوم</p>
         </header>
-        <p className="login-intro">أهلًا بعودتك، سجّل دخولك لمتابعة رحلتك مع القرآن الكريم.</p>
-        <CredentialsStep onAuthenticated={onAuthenticated} />
-        <div className="login-secondary-actions">
-        <button type="button" onClick={() => setPasswordRequestOpen(true)} className="mt-3 min-h-11 w-full rounded-xl text-sm font-bold text-primary-700 hover:bg-primary-50">طلب تغيير كلمة المرور</button>
-        <button type="button" onClick={() => setSupportOpen(true)} className="mt-6 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-slate-500 transition hover:bg-slate-50 hover:text-primary-800"><IconLifeBuoy size={18} />الدعم الفني</button>
-        <Link to="/about" className="mt-2 block py-2 text-center text-xs font-semibold text-slate-500 hover:text-primary-800">معلومات عن البرنامج</Link>
-        </div>
-        <Link to="/contribute" aria-label="المساهمة والتبرع" className="login-donation"><span className="login-donation-icon" aria-hidden="true">♡</span><span><strong>ساهم في رحلة تعليم القرآن</strong><small>المساهمة والتبرع للمدرسة</small></span><span aria-hidden="true">←</span></Link>
+        <section className="school-login-content" aria-label="تسجيل الدخول">
+          <CredentialsStep onAuthenticated={onAuthenticated} />
+          <button type="button" className="school-login-reset" onClick={() => setPasswordRequestOpen(true)}>طلب تغيير كلمة المرور</button>
+          <Link to="/contribute" className="school-login-donation">
+            <span className="school-login-donation-icon" aria-hidden="true"><IconHeart size={21} /></span>
+            <span><strong>التبرع</strong><small>ساهم في دعم مسيرة تعليم القرآن الكريم</small></span>
+            <IconChevronLeft size={18} />
+          </Link>
+          <nav className="school-login-links" aria-label="روابط المدرسة">
+            <button type="button" onClick={() => setSupportOpen(true)}><IconLifeBuoy size={17} /> الدعم الفني</button>
+            <Link to="/about">عن البرنامج</Link>
+          </nav>
+        </section>
       </div>
       <SupportModal open={supportOpen} onClose={() => setSupportOpen(false)} />
       {passwordRequestOpen && <PasswordRequestModal open onClose={() => setPasswordRequestOpen(false)} />}
-    </div>
+    </main>
   );
 }
 
@@ -72,53 +79,36 @@ function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser
   const [rememberUsername, setRememberUsername] = useState(() => {
     try { return localStorage.getItem('qc.rememberUsername') !== '0'; } catch { return true; }
   });
-  const [username, setUsername] = useState(() => {
+  const usernameRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const loginInFlight = useRef(false);
+  const [step, setStep] = useState<'username' | 'password'>('username');
+  const [displayUsername, setDisplayUsername] = useState('');
+  const [savedUsername] = useState(() => {
     try { return localStorage.getItem('qc.savedUsername') || ''; } catch { return ''; }
   });
-  const [password, setPassword] = useState('');
-  const [activeStep, setActiveStep] = useState<'username' | 'password'>('username');
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ field?: 'username' | 'password'; message: string }>();
   const [loading, setLoading] = useState(false);
-  const loginInFlight = useRef(false);
 
-  const advanceToPassword = () => {
-    if (!username.trim()) {
-      setError('أدخل اسم المستخدم أولًا');
-      return;
-    }
-    setError('');
-    setActiveStep('password');
-  };
-
-  const handleCredentialKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.nativeEvent.isComposing || (e.key !== 'Enter' && e.key !== 'Next')) return;
-    if (activeStep === 'username' || e.repeat) {
-      e.preventDefault();
-      if (activeStep === 'username' && !e.repeat) advanceToPassword();
-    }
-  };
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (loginInFlight.current) return;
-    // Some on-screen keyboards submit the form directly without a keydown.
-    if (activeStep === 'username') {
-      advanceToPassword();
-      return;
-    }
-    const normalizedUsername = username.trim().toLowerCase();
+  const loginWithFields = async () => {
+    if (loginInFlight.current || !usernameRef.current || !passwordRef.current) return;
+    const normalizedUsername = usernameRef.current.value.trim().toLowerCase();
+    const password = passwordRef.current.value;
     if (!normalizedUsername) {
-      setActiveStep('username');
-      setError('أدخل اسم المستخدم أولًا');
+      flushSync(() => setStep('username'));
+      setError({ field: 'username', message: 'أدخل اسم المستخدم أولًا' });
+      usernameRef.current.focus();
       return;
     }
     if (!password) {
-      setError('أدخل كلمة المرور');
+      setError({ field: 'password', message: 'أدخل كلمة المرور' });
+      passwordRef.current.focus();
       return;
     }
+
     loginInFlight.current = true;
-    setError('');
+    setError(undefined);
     setLoading(true);
     try {
       const user = await login(normalizedUsername, password);
@@ -126,48 +116,84 @@ function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser
         if (rememberUsername) localStorage.setItem('qc.savedUsername', normalizedUsername);
         else localStorage.removeItem('qc.savedUsername');
         localStorage.setItem('qc.rememberUsername', rememberUsername ? '1' : '0');
-      } catch { /* optional */ }
+      } catch { /* Username storage is optional. */ }
       onAuthenticated(user);
     } catch (err) {
-      setError(apiError(err, 'تعذر تسجيل الدخول'));
+      setError({ message: apiError(err, 'تعذر تسجيل الدخول') });
     } finally {
       loginInFlight.current = false;
       setLoading(false);
     }
   };
 
+  const showUsername = () => {
+    setError(undefined);
+    flushSync(() => setStep('username'));
+    usernameRef.current?.focus();
+  };
+
+  const advance = () => {
+    const username = usernameRef.current?.value.trim();
+    if (!username) {
+      setError({ field: 'username', message: 'أدخل اسم المستخدم أولًا' });
+      usernameRef.current?.focus();
+      return;
+    }
+    setError(undefined);
+    setDisplayUsername(username);
+    flushSync(() => setStep('password'));
+    passwordRef.current?.focus();
+  };
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (step === 'username' || document.activeElement === usernameRef.current) {
+      advance();
+      return;
+    }
+    void loginWithFields();
+  };
+
+  const keyAction = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || (event.key !== 'Enter' && event.key !== 'Next')) return;
+    event.preventDefault();
+    if (!event.repeat) event.currentTarget.form?.requestSubmit();
+  };
+
   return (
-    <>
-      <h2 className="video-login-title text-center text-lg font-extrabold">تسجيل الدخول</h2>
-      <form onSubmit={submit} className="video-login-form" noValidate>
-        {error && <Alert>{error}</Alert>}
-        <div className="video-pill-stage">
-          <div className="video-pill video-pill-sequential">
-            <span className="video-pill-icon" aria-hidden="true">{activeStep === 'username' ? <IconUser size={20} /> : <IconLock size={20} />}</span>
-            <div className="video-pill-entry">
-              {activeStep === 'username' ? (
-                <>
-                  <label htmlFor="video-login-username">اسم المستخدم</label>
-                  <input key="username" id="video-login-username" autoFocus type="text" autoComplete="username" enterKeyHint="next" dir="ltr" value={username} onChange={e => { setUsername(e.target.value); setError(''); }} placeholder="اسم المستخدم أو رقم الطالب" onKeyDown={handleCredentialKeyDown} />
-                </>
-              ) : (
-                <>
-                  <label htmlFor="video-login-password">كلمة المرور</label>
-                  <input key="password" id="video-login-password" autoFocus type={showPassword ? 'text' : 'password'} autoComplete="current-password" enterKeyHint="done" dir="ltr" value={password} onChange={e => { setPassword(e.target.value); setError(''); }} placeholder="••••••••" onKeyDown={handleCredentialKeyDown} />
-                </>
-              )}
-            </div>
-            {activeStep === 'password' && <button className="video-pill-eye" type="button" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'} aria-pressed={showPassword}><IconEye size={17} /></button>}
-            <button className="video-pill-next" type={activeStep === 'password' ? 'submit' : 'button'} disabled={loading} aria-label={activeStep === 'password' ? 'دخول' : 'التالي: كلمة المرور'} onClick={activeStep === 'username' ? advanceToPassword : undefined}><span aria-hidden="true">{loading ? '…' : '❯'}</span></button>
-          </div>
-          {activeStep === 'password' && <button className="video-pill-back" type="button" onClick={() => setActiveStep('username')}>تعديل اسم المستخدم</button>}
+    <form onSubmit={submit} className="school-login-form" noValidate aria-busy={loading}>
+      <div className="school-login-step">
+        {step === 'username'
+          ? <label htmlFor="video-login-username">اسم المستخدم</label>
+          : <div className="school-login-identity">
+            <label htmlFor="video-login-password">كلمة المرور</label>
+            <button type="button" className="school-login-edit" onClick={showUsername} disabled={loading} aria-label="تعديل اسم المستخدم">
+              <bdi>{displayUsername}</bdi><span>تعديل</span>
+            </button>
+          </div>}
+        <div className="school-login-entry">
+          <input id="video-login-username" ref={usernameRef} className="input" type="text"
+            hidden={step !== 'username'} autoComplete="username" autoCapitalize="none" spellCheck={false} enterKeyHint="next" dir="ltr"
+            defaultValue={savedUsername} onChange={() => setError(undefined)} onKeyDown={keyAction}
+            aria-invalid={error?.field === 'username'} aria-describedby={error?.field === 'username' ? 'login-error' : undefined} />
+          <input id="video-login-password" ref={passwordRef} className="input" type={showPassword ? 'text' : 'password'}
+            hidden={step !== 'password'} autoComplete="current-password" enterKeyHint="done" dir="ltr"
+            onChange={() => setError(undefined)} onKeyDown={keyAction}
+            aria-invalid={error?.field === 'password'} aria-describedby={error?.field === 'password' ? 'login-error' : undefined} />
+          {step === 'password' && <button type="button" className="school-login-reveal"
+            aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'} aria-pressed={showPassword}
+            onClick={() => { setShowPassword(value => !value); passwordRef.current?.focus(); }}><IconEye size={19} /></button>}
+          <Button type="submit" className="school-login-action" loading={loading}
+            aria-label={step === 'username' ? 'التالي: كلمة المرور' : 'دخول'}><IconChevronLeft size={22} /></Button>
         </div>
-        <label className="video-remember flex cursor-pointer items-center gap-2">
-          <input type="checkbox" checked={rememberUsername} onChange={e => setRememberUsername(e.target.checked)} className="h-4 w-4 accent-emerald-700" />
-          تذكّر اسم المستخدم على هذا الجهاز
-        </label>
-      </form>
-    </>
+      </div>
+      {error?.field && <p id="login-error" className="school-login-error" role="alert">{error.message}</p>}
+      {error && !error.field && <Alert>{error.message}</Alert>}
+      <label className="school-login-remember">
+        <input type="checkbox" checked={rememberUsername} onChange={event => setRememberUsername(event.target.checked)} />
+        تذكرني
+      </label>
+    </form>
   );
 }
 

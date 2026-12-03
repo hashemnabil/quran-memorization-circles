@@ -47,6 +47,7 @@
   border: 1px solid #ffffff70;
   border-radius: .85rem;
   background: #0b3439bd;
+  color: inherit;
   font-weight: 700;
 }
 .school-welcome-actions button:last-child {

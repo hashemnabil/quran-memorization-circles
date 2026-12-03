@@ -48,7 +48,7 @@ export default function FirstUseOnboarding({ onComplete }: { onComplete: () => v
       <div className="school-welcome-layout">
         <header>
           <img src="/onboarding/school-emblem-transparent.png" alt="شعار المدرسة" width={76} height={76} />
-          <button type="button" onClick={finish}>تخطي</button>
+          <button type="button" className="school-onboarding-skip" onClick={finish}>تخطي</button>
         </header>
         <section aria-live="polite">
           <div key={index} className="school-welcome-copy">

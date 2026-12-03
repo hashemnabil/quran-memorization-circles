@@ -46,6 +46,7 @@ test('student achievements open as a separate page from the study profile and fi
   const user = { id: '00000000-0000-4000-8000-000000000081', username: 'student-heart', fullName: 'طالب الإنجازات', role: 'STUDENT', isActive: true, mustChangePassword: false };
   const student = { id: '00000000-0000-4000-8000-000000000082', fullName: user.fullName, code: 'ST-82', status: 'ACTIVE', memorizedParts: 0, totalPoints: 0, surahAchievements: [] };
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(user => {
     localStorage.setItem('qc.onboarding.completed', '1');
     localStorage.setItem('qc.accessToken', 'test-token');
@@ -68,7 +69,9 @@ test('student achievements open as a separate page from the study profile and fi
   });
   await gotoWithLocalUnlock(page, '/student');
   await expect(page.locator('g[data-surah]')).toHaveCount(0);
-  await page.getByRole('button', { name: 'فتح صفحة إنجازاتي', exact: true }).click();
+  const openAchievements = page.getByRole('button', { name: 'فتح صفحة إنجازاتي', exact: true });
+  await expect(openAchievements).toBeVisible();
+  await openAchievements.click();
   await expect(page).toHaveURL(/\/student\/achievements$/);
   await expect(page.locator('g[data-surah]')).toHaveCount(114);
   await expect(page.locator('#student-recitations')).toHaveCount(0);

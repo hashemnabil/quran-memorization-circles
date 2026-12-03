@@ -32,6 +32,7 @@ import {
   juzFromHizb,
 } from '../common/quran';
 import { paginate } from '../common/dto/pagination.dto';
+import { SCHOOL_TIME_ZONE } from '../common/school-time';
 import {
   CreateExamRequestDto,
   CreateSectionDto,
@@ -344,7 +345,7 @@ export class ExamsService {
 
   private formatDateArabic(date: Date): string {
     return date.toLocaleString('ar-EG', {
-      timeZone: 'Asia/Riyadh',
+      timeZone: SCHOOL_TIME_ZONE,
       dateStyle: 'full',
       timeStyle: 'short',
     });

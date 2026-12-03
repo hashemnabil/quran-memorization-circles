@@ -10,6 +10,12 @@
   --muted: #526969;
   --line: #dedcd4;
   --control-line: #798e8e;
+  --mobile-nav-solid: #ffffff;
+  --mobile-nav-glass: rgb(255 255 255 / 86%);
+  --mobile-nav-border: #ded2bf;
+  --mobile-nav-muted: #526969;
+  --mobile-nav-selected-bg: var(--petrol-deep);
+  --mobile-nav-selected-text: #fff;
   --brand-ink: #1c696e;
   --brand-soft: #e2efee;
   --emerald: var(--brand-ink);
@@ -35,6 +41,12 @@
   --muted: #a6b8b9;
   --line: #34494e;
   --control-line: #71878b;
+  --mobile-nav-solid: #20383d;
+  --mobile-nav-glass: rgb(32 56 61 / 88%);
+  --mobile-nav-border: #496065;
+  --mobile-nav-muted: #a6b8b9;
+  --mobile-nav-selected-bg: var(--sand);
+  --mobile-nav-selected-text: var(--petrol-deep);
   --brand-ink: #a0dedc;
   --brand-soft: #25474c;
   --gold-ink: var(--sand);
@@ -49,18 +61,41 @@ body { font-family: var(--font-school); }
 .app-shell, .app-shell .app-workspace { background: var(--canvas); color: var(--ink); }
 .app-shell .sidebar-shell { background: var(--petrol-deep); }
 .app-shell .sidebar-nav-item::before { background: var(--sand); }
-.app-shell .app-topbar, .app-shell .mobile-navigation { background: var(--surface); border-color: var(--line); color: var(--ink); }
-.app-shell .mobile-navigation-item { color: var(--muted); }
-.app-shell .mobile-navigation-active { color: var(--brand-ink); background: var(--brand-soft); }
-.app-shell .mobile-navigation-pill { background: var(--brand-soft); }
+.app-shell .app-topbar { background: var(--surface); border-color: var(--line); color: var(--ink); }
+.app-shell .school-mobile-navigation { display: none; }
+@media (max-width: 1023px) {
+  .app-shell .school-mobile-navigation {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .125rem;
+    position: fixed; z-index: 35; bottom: calc(.45rem + env(safe-area-inset-bottom, 0px));
+    left: max(.5rem, env(safe-area-inset-left, 0px)); right: max(.5rem, env(safe-area-inset-right, 0px));
+    width: auto; max-width: 34rem; margin-inline: auto; padding: .25rem;
+    border: 1px solid var(--mobile-nav-border); border-radius: 1.15rem; background: var(--mobile-nav-solid);
+    color: var(--mobile-nav-muted); box-shadow: var(--shadow-panel);
+  }
+  .school-mobile-navigation > a {
+    min-width: 0; min-height: 3.05rem; display: grid; place-items: center; align-content: center; gap: .12rem;
+    border-radius: .8rem; padding: .25rem .125rem; color: var(--mobile-nav-muted); text-align: center;
+    font-size: clamp(.65rem, 2.8vw, .77rem); font-weight: 800; line-height: 1.15;
+  }
+  .school-mobile-navigation > a[aria-current='page'] { background: var(--mobile-nav-selected-bg); color: var(--mobile-nav-selected-text); }
+  .school-mobile-navigation > a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  @supports (backdrop-filter: blur(8px)) {
+    .app-shell .school-mobile-navigation { background: var(--mobile-nav-glass); backdrop-filter: blur(8px); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .school-mobile-navigation > a { transition: background .18s, color .18s, transform .18s; }
+    .school-mobile-navigation > a:active { transform: scale(.94); }
+  }
+}
 .card, .table-wrap, .app-dialog { border-radius: var(--radius-panel); border-color: var(--line); }
 .app-workspace .card, .table-wrap, .app-dialog { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-panel); }
 .app-workspace .card > header, .table thead th { background: var(--surface-soft); color: var(--ink); border-color: var(--line); }
 .app-workspace .table tbody tr:nth-child(even) { background: var(--surface-soft); }
 .app-workspace .table tbody tr:hover { background: var(--brand-soft); }
 .input, .field, .app-shell .input, [data-theme='dark'] .input, [data-theme='dark'] .field {
-  color: var(--ink); background: var(--surface); border-color: var(--control-line); border-radius: var(--radius-control);
+  color: var(--ink); background-color: var(--surface); border-color: var(--control-line); border-radius: var(--radius-control);
 }
+select.input, [data-theme='dark'] select.input { background-repeat: no-repeat; }
 .input::placeholder, .field::placeholder, [data-theme='dark'] .input::placeholder, [data-theme='dark'] .field::placeholder { color: var(--muted); }
 .btn { border-radius: var(--radius-control); }
 .btn-primary { background: var(--petrol); color: white; }
@@ -86,6 +121,7 @@ body { font-family: var(--font-school); }
 .exam-queue-summary > div { border: 1px solid var(--line); padding: .75rem; border-radius: var(--radius-control); background: var(--surface); }
 .exam-queue-summary dt { color: var(--muted); font-size: .875rem; }
 .exam-queue-summary dd { color: var(--ink); font-size: 1.45rem; font-weight: 800; }
+.exam-queue-summary + .exam-request-controls { margin-top: 1rem; }
 .exam-queue-table input[type='checkbox'] { margin-inline-end: .5rem; accent-color: var(--petrol); }
 @media (max-width: 42rem) {
   .exam-queue-table, .exam-queue-table tbody { display: block; min-width: 0; }
@@ -177,7 +213,17 @@ body { font-family: var(--font-school); }
 [data-theme='dark'] .mushaf-reading-mode .mushaf-paper { background: var(--surface); color: var(--ink); border-color: var(--line); }
 [data-theme='dark'] .mushaf-reading-mode .mushaf-word { color: var(--ink); }
 [data-theme='dark'] .mushaf-reading-mode :is(.mushaf-page-heading, .mushaf-decoration, .mushaf-paper-footer) { color: var(--gold-ink); }
-[data-theme='dark'] .mushaf-reading-mode .mushaf-panel { background: var(--surface); color: var(--ink); }
+.mushaf-reading-mode :is(.mushaf-panel, .mushaf-sheet, .mushaf-details) {
+  background: var(--surface); color: var(--ink); border-color: var(--line);
+}
+.mushaf-reading-mode :is(.mushaf-panel-input, .mushaf-jump input, .mushaf-panel-list > button, .mushaf-panel > header button) {
+  background: var(--surface-soft); color: var(--ink); border-color: var(--control-line);
+}
+.mushaf-reading-mode .mushaf-panel-list > button:is(:hover, :focus-visible) { background: var(--brand-soft); }
+.mushaf-reading-mode .mushaf-panel-list small { color: var(--muted); }
+.mushaf-reading-mode :is(.mushaf-panel-tabs button.active, .mushaf-jump button, .mushaf-search-button) {
+  background: var(--petrol); color: white; border-color: var(--petrol);
+}
 [data-theme='dark'] :is([class~='bg-slate-50'], [class~='bg-slate-100'], [class~='bg-slate-200']) { background-color: var(--surface-soft); }
 [data-theme='dark'] :is([class~='text-slate-900'], [class~='text-slate-800'], [class~='text-slate-700']) { color: var(--ink); }
 [data-theme='dark'] :is([class~='text-slate-600'], [class~='text-slate-500'], [class~='text-slate-400']) { color: var(--muted); }

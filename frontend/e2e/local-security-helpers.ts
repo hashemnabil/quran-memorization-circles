@@ -3,6 +3,7 @@ export const TEST_LOCAL_PIN = '936285';
 
 export async function fillLoginCredentials(page: Page, username: string, password: string) {
   await page.getByLabel('اسم المستخدم', { exact: true }).fill(username);
+  await page.getByRole('button', { name: 'التالي: كلمة المرور' }).click();
   await page.getByLabel('كلمة المرور', { exact: true }).fill(password);
 }
 

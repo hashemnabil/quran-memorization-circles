@@ -1,7 +1,8 @@
 import { CalculationMethod, Coordinates, Madhab, PrayerTimes } from 'adhan';
 import { defaultAdhanRecording, resolveAdhanSource, type AdhanSource } from './adhan-recordings';
 
-export const GAZA_ZONE = 'Asia/Gaza';
+import { GAZA_ZONE } from './school-time';
+export { GAZA_ZONE } from './school-time';
 export const PRAYERS = [
   { id: 'fajr', label: 'الفجر', icon: '☾' },
   { id: 'sunrise', label: 'الشروق', icon: '☀' },

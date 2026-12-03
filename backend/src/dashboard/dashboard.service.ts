@@ -5,6 +5,7 @@ import { AccessControlService } from '../common/services/access-control.service'
 import { SuspensionsService } from '../suspensions/suspensions.service';
 import { AuthUser } from '../common/decorators';
 import { PaginationDto, paginate } from '../common/dto/pagination.dto';
+import { schoolCalendarDate } from '../common/school-time';
 
 @Injectable()
 export class DashboardService {
@@ -547,19 +548,17 @@ export class DashboardService {
     return paginate(rows, total, query.page, query.limit);
   }
 
-  private today() {
-    const d = new Date();
-    return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  }
+  private today() { return schoolCalendarDate(); }
 
   private daysAgo(n: number) {
-    const d = new Date();
-    d.setDate(d.getDate() - n);
-    return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const d = this.today();
+    d.setUTCDate(d.getUTCDate() - n);
+    return d;
   }
 
   private startOfMonth() {
-    const d = new Date();
-    return new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1));
+    const d = this.today();
+    d.setUTCDate(1);
+    return d;
   }
 }

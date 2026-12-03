@@ -25,12 +25,11 @@ import {
   PageHeader,
   Pagination,
   Select,
-  StatCard,
   Tabs,
   Textarea,
   useConfirm,
 } from '@/components/ui';
-import { IconAward, IconCalendar, IconCheck, IconClock, IconPlus, IconX } from '@/components/ui/Icons';
+import { IconAward, IconCalendar, IconCheck, IconPlus, IconX } from '@/components/ui/Icons';
 import {
   EVALUATION_COLORS,
   EVALUATION_LABELS,
@@ -42,6 +41,7 @@ import {
   scoreEvaluation,
 } from '@/lib/labels';
 import { formatDateShort, formatDateTime, toInputDateTime } from '@/lib/format';
+import { gazaDateTimeToIso } from '@/lib/school-time';
 import type { Exam, ExamEligibility, ExamRequest, PaginatedResponse, Student } from '@/types';
 import { ExamProgressionTable } from './ExamProgressionTable';
 import { exportLocalPdf } from '@/lib/local-pdf';
@@ -129,12 +129,12 @@ export default function ExamsPage() {
 
       <NotificationRecord />
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="طلبات بالانتظار" value={stats.data?.pendingRequests ?? 0} icon={<IconClock size={20} />} tone="amber" />
-        <StatCard label="اختبارات مجدولة" value={stats.data?.scheduled ?? 0} icon={<IconCalendar size={20} />} tone="sky" />
-        <StatCard label="اختبارات مكتملة" value={stats.data?.completed ?? 0} icon={<IconCheck size={20} />} tone="primary" />
-        <StatCard label="نسبة النجاح" value={`${stats.data?.passRate ?? 0}%`} icon={<IconAward size={20} />} tone="emerald" />
-      </div>
+      {tab !== 'requests' && stats.data && <dl className="school-metrics mb-4" aria-label="إحصائيات الاختبارات">
+        <div><dt>طلبات بالانتظار</dt><dd>{stats.data.pendingRequests ?? '—'}</dd></div>
+        <div><dt>اختبارات مجدولة</dt><dd>{stats.data.scheduled ?? '—'}</dd></div>
+        <div><dt>اختبارات مكتملة</dt><dd>{stats.data.completed ?? '—'}</dd></div>
+        <div><dt>نسبة النجاح</dt><dd>{stats.data.passRate == null ? '—' : `${stats.data.passRate}%`}</dd></div>
+      </dl>}
 
       <Tabs
         tabs={[
@@ -289,7 +289,7 @@ function RequestsTab({ canManage, assignmentCommittee }: { canManage: boolean; a
           ['rejected', 'المرفوضة'], ['completed', 'المكتملة']] as const).map(([key, label]) =>
           <div key={key}><dt>{label}</dt><dd className="numeric">{summary.data[key]}</dd></div>)}
       </dl>}
-      <Card className="mb-5">
+      <Card className="exam-request-controls mb-5">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Input label="الطالب أو المحفظ أو الحلقة" value={search} disabled={selectingAll} onChange={event => { setSearch(event.target.value); clearSelection(); }} />
           {canManage && <Select label="اللجنة" value={committeeId} disabled={selectingAll} onChange={event => { setCommitteeId(event.target.value); clearSelection(); }}>
@@ -671,7 +671,7 @@ function ScheduleModal({ requests, onClose, onReviewed, initialCommitteeId }: { 
       <div className="space-y-3">
         {!bulk && <p className="text-sm text-slate-500">المطلوب: {describeRequest(request)}</p>}
         {!!failures.length && <ul role="alert" className="text-sm text-red-700">{failures.map((issue, index) => <li key={index}>{issue}</li>)}</ul>}
-        <Select label="اللجنة" required value={committeeId} onChange={e=>{setCommitteeId(e.target.value);setExaminerId('');}}><option value="">اختر اللجنة</option>{committees.data?.map(row=><option key={row.id} value={row.id}>لجنة {row.number} · {row.heldAt.slice(0,10)} · {row.location}</option>)}</Select>
+        <Select label="اللجنة" required value={committeeId} onChange={e=>{setCommitteeId(e.target.value);setExaminerId('');}}><option value="">اختر اللجنة</option>{committees.data?.map(row=><option key={row.id} value={row.id}>لجنة {row.number} · {formatDateShort(row.heldAt)} · {row.location}</option>)}</Select>
         {committeeId&&<p className="text-xs text-slate-500">موعد الاختبار ومكانه حسب بيانات اللجنة المختارة.</p>}
         <Select label="الممتحن" value={examinerId} onChange={(e) => setExaminerId(e.target.value)}>
           <option value="">اختر محفّظًا</option>
@@ -740,7 +740,7 @@ function EditExamModal({ exam, onClose }: { exam: Exam; onClose: () => void }) {
   const mutation = useMutation({
     mutationFn: () =>
       api.patch(`/exams/${exam.id}`, {
-        scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : undefined,
+        scheduledAt: scheduledAt ? gazaDateTimeToIso(scheduledAt, exam.scheduledAt) : undefined,
         examinerId: examinerId && examinerId !== exam.examiner?.id ? examinerId : undefined,
         location: location || undefined,
       }),
@@ -769,7 +769,7 @@ function EditExamModal({ exam, onClose }: { exam: Exam; onClose: () => void }) {
       }
     >
       <div className="space-y-3">
-        <Input label="موعد الاختبار" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
+        <Input label="موعد الاختبار بتوقيت غزة" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
         <Select label="الممتحن" value={examinerId} onChange={(e) => setExaminerId(e.target.value)}>
           <option value="">اختر محفّظًا</option>
           {committees.data?.find(row=>row.id===committeeId)?.members.map(member=>member.userId && <option key={member.userId} value={member.userId}>{member.name}</option>)}

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, Card, ErrorState, LoadingState, Modal, Select } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { formatDateShort } from '@/lib/format';
+import { formatGazaAppointment } from '@/lib/school-time';
 import type { ExamEligibility, ExamRequest } from '@/types';
 import { examPathLabels, examRequestLabels } from './exam-path-labels';
 
@@ -96,9 +97,7 @@ export function StudentExamPath({ studentId }: { studentId: string }) {
           </Select>}
         {committees.data?.length === 0 && <p>لا توجد لجان قادمة متاحة.</p>}
         {selected && <dl className="exam-committee-details">
-          <div><dt>الموعد</dt><dd>{new Date(selected.heldAt).toLocaleString('ar', {
-            dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Riyadh',
-          })} بتوقيت الرياض</dd></div>
+          <div><dt>الموعد</dt><dd>{formatGazaAppointment(selected.heldAt)}</dd></div>
           <div><dt>المكان</dt><dd>{selected.location}</dd></div>
           <div><dt>الممتحنون</dt><dd>{selected.members.map(member => member.name).join('، ') || 'يحدد عند اعتماد الطلب'}</dd></div>
         </dl>}

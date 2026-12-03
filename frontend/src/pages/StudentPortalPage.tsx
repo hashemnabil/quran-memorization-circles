@@ -13,6 +13,7 @@ import { useAuthStore } from '@/store/auth';
 import { Button, Card, ErrorState, Input, LoadingState, PageHeader, ProgressBar, StatCard } from '@/components/ui';
 import { IconAward, IconBook, IconClipboard } from '@/components/ui/Icons';
 import { formatDateShort, formatParts } from '@/lib/format';
+import { formatGazaAppointment } from '@/lib/school-time';
 import StudentQuestionnaire from '@/components/StudentQuestionnaire';
 import { StudentPhoto } from '@/components/StudentPhoto';
 import { EVALUATION_LABELS } from '@/lib/labels';
@@ -122,7 +123,7 @@ export default function StudentPortalPage() {
             .sort((a: any, b: any) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt)).map((exam: any) =>
               <article key={exam.id} className="rounded-xl border border-primary-100 bg-primary-50/50 p-4">
                 <strong>{exam.sections?.map((entry: any) => entry.section?.name).filter(Boolean).join('، ') || exam.section?.name || 'اختبار قادم'}</strong>
-                <p className="mt-2 text-sm">{new Date(exam.scheduledAt).toLocaleString('ar', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Riyadh' })} (توقيت الرياض)</p>
+                <p className="mt-2 text-sm">{formatGazaAppointment(exam.scheduledAt)}</p>
                 <p className="mt-2 font-semibold text-primary-700">{Date.parse(exam.scheduledAt) > now
                   ? `متبقي على الاختبار ${Math.floor((Date.parse(exam.scheduledAt) - now) / 86400000)} يوم و${Math.floor((Date.parse(exam.scheduledAt) - now) / 3600000) % 24} ساعة و${Math.floor((Date.parse(exam.scheduledAt) - now) / 60000) % 60} دقيقة`
                   : 'حان موعد الاختبار؛ راجع المحفظ لتأكيد الموعد والنتيجة'}</p>

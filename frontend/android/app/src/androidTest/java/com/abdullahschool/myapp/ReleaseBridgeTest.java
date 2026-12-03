@@ -99,7 +99,8 @@ public class ReleaseBridgeTest {
             evaluate(instrumentation, activity, "const username=document.getElementById('video-login-username');username.value='keyboard-smoke';username.focus()");
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER);
             awaitWebValue(instrumentation, activity, "document.activeElement.id", "\"video-login-password\"");
-            evaluate(instrumentation, activity, "document.getElementById('video-login-username').focus()");
+            evaluate(instrumentation, activity, "document.querySelector('.school-login-edit').click()");
+            awaitWebValue(instrumentation, activity, "document.activeElement.id", "\"video-login-username\"");
             editorAction(instrumentation, activity, EditorInfo.IME_ACTION_NEXT);
             awaitWebValue(instrumentation, activity, "document.activeElement.id", "\"video-login-password\"");
             assertEquals("null", evaluate(instrumentation, activity, "document.querySelector('.school-login-form [role=alert]')?.textContent"));

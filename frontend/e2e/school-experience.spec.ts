@@ -27,6 +27,9 @@ async function signIn(page: Page, role: 'STUDENT' | 'ADMIN', write: (path: strin
     if (pathName === '/auth/me') return respond(user);
     if (pathName === '/settings/public') return respond({ name: 'مدرسة عبدالله بن عمر', logoUrl: '/brand-logo.png' });
     if (pathName === '/profile-reviews/me') return respond({ profile: {}, review: null, verified: true });
+    if (pathName === '/community/feed' || pathName === '/community/stories') return respond([]);
+    if (pathName.startsWith('/community/users/')) return respond({ ...user, postCount: 0, followersCount: 0 });
+    if (pathName === '/community/school') return respond({ name: 'مدرسة عبدالله بن عمر', stats: {} });
     if (pathName === '/students/me') return respond(student);
     if (pathName === '/students/me/history') return respond({ exams: [], recitations: [], attendance: [], evaluations: [], behaviors: [] });
     if (pathName === '/students') return respond({ data: [student], meta: { ...meta, total: 1 } });
@@ -60,7 +63,7 @@ async function signIn(page: Page, role: 'STUDENT' | 'ADMIN', write: (path: strin
   await unlockLocalGate(page);
 }
 
-test('login respects system mode and keeps both controls on screen', async ({ page }, info) => {
+test('login restores its theme and keeps each step in the same position', async ({ page }, info) => {
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
   await gotoWithLocalUnlock(page, '/login');
@@ -68,19 +71,66 @@ test('login respects system mode and keeps both controls on screen', async ({ pa
   const login = page.locator('.school-login');
   await expect(root).toHaveAttribute('data-theme', 'light');
   await expect(login).toHaveCSS('background-color', 'rgb(245, 241, 232)');
-  await expect(page.locator('#video-login-username')).toBeVisible();
-  await expect(page.locator('#video-login-password')).toBeVisible();
+  const username = page.locator('#video-login-username');
+  const password = page.locator('#video-login-password');
+  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: /التبرع.*دعم مسيرة/ })).toHaveAttribute('href', '/contribute');
+  await expect(page.getByRole('checkbox', { name: 'تذكرني', exact: true })).toBeChecked();
+  await expect(page.getByRole('group', { name: 'مظهر التطبيق' })).toHaveCount(0);
+  await expect(username).toBeVisible();
+  await expect(password).toBeHidden();
   await page.screenshot({ path: info.outputPath('login-light.png'), fullPage: true });
-  await page.getByRole('button', { name: 'ليلي', exact: true }).click();
-  await expect(login).toHaveCSS('background-color', 'rgb(16, 28, 32)');
+  await page.evaluate(() => localStorage.setItem('qc.theme', 'dark'));
   await page.reload();
   await expect(root).toHaveAttribute('data-theme', 'dark');
+  await expect(login).toHaveCSS('background-color', 'rgb(16, 28, 32)');
   await page.screenshot({ path: info.outputPath('login-dark.png'), fullPage: true });
-  await page.getByRole('button', { name: 'حسب الجهاز', exact: true }).click();
+  await username.fill('school-test');
+  const oldBounds = await username.boundingBox();
+  await page.getByRole('button', { name: 'التالي: كلمة المرور' }).click();
+  await expect(password).toBeFocused();
+  await expect(username).toBeHidden();
+  const newBounds = await password.boundingBox();
+  expect(newBounds).toEqual(oldBounds);
+  await page.screenshot({ path: info.outputPath('login-password-dark.png'), fullPage: true });
+  await page.evaluate(() => localStorage.removeItem('qc.theme'));
+  await page.reload();
   await expect(root).toHaveAttribute('data-theme', 'light');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(root).toHaveAttribute('data-theme', 'dark');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('link', { name: /التبرع.*دعم مسيرة/ }).click();
+  await expect(page).toHaveURL(/\/contribute$/);
+});
+
+test('mobile dock highlights a single matching section after clicks, refresh and navigation', async ({ page }, info) => {
+  test.skip(info.project.name === 'desktop', 'Bottom dock is a mobile and tablet control');
+  await signIn(page, 'STUDENT', () => {});
+  const dock = page.getByRole('navigation', { name: 'التنقل الرئيسي للجوال' });
+  const current = dock.locator('[aria-current="page"]');
+  await expect(current).toHaveCount(1);
+  await expect(current).toHaveText('الرئيسية');
+  await expect(current).toHaveCSS('background-color', 'rgb(18, 59, 64)');
+  await page.screenshot({ path: info.outputPath('mobile-dock-light.png'), animations: 'disabled' });
+  for (const label of ['المنشورات', 'المدرسة', 'ملفي الشخصي', 'الإعدادات']) {
+    await dock.getByRole('link', { name: label, exact: true }).click();
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveText(label);
+  }
+  await page.goBack();
+  await expect(current).toHaveText('ملفي الشخصي');
+  await page.reload();
+  await unlockLocalGate(page);
+  await expect(current).toHaveText('ملفي الشخصي');
+  await page.evaluate(() => localStorage.setItem('qc.theme', 'dark'));
+  await page.goto('/profile/settings/notifications/sound');
+  await unlockLocalGate(page);
+  await expect(current).toHaveText('الإعدادات');
+  await expect(current).toHaveCSS('background-color', 'rgb(213, 186, 146)');
+  await page.screenshot({ path: info.outputPath('mobile-dock-dark.png'), animations: 'disabled' });
+  await page.goto('/mushaf');
+  await unlockLocalGate(page);
+  await expect(current).toHaveCount(0);
 });
 
 test('student selects a committee and sees the request tracked', async ({ page }, info) => {
@@ -89,10 +139,13 @@ test('student selects a committee and sees the request tracked', async ({ page }
   await page.getByRole('link', { name: /الاختبارات.*الحزب 60/ }).first().click();
   await page.getByRole('button', { name: 'طلب اختبار', exact: true }).click();
   const modal = page.getByRole('dialog', { name: 'طلب اختبار' });
-  await modal.getByRole('combobox', { name: 'رقم اللجنة' }).selectOption(committee.id);
+  const committeeNumber = modal.getByRole('combobox', { name: 'رقم اللجنة' });
+  await committeeNumber.selectOption(committee.id);
+  await expect(committeeNumber).toHaveCSS('background-repeat', 'no-repeat');
   await expect(modal.getByText(committee.location)).toBeVisible();
   await expect(modal.getByText(committee.members[0].name)).toBeVisible();
-  await page.screenshot({ path: info.outputPath('student-request.png') });
+  await expect(modal.getByText(/بتوقيت غزة/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath('student-request.png'), animations: 'disabled' });
   await modal.getByRole('button', { name: 'تأكيد الطلب' }).click();
   await expect(page.getByText('بانتظار المراجعة', { exact: true })).toBeVisible();
   expect(writes).toEqual([{ studentId: student.id, preferredCommitteeId: committee.id, sectionIds: [progression[0].id] }]);
@@ -111,7 +164,7 @@ test('administrators preview skipped stages and keep the Mushaf in the app shell
   const modal = page.getByRole('dialog', { name: 'تأكيد تعديل مسار الطالب' });
   await expect(modal.getByText('الحزب 60', { exact: true })).toBeVisible();
   await expect(modal.getByText('الحزب 59', { exact: true })).toBeVisible();
-  await page.screenshot({ path: info.outputPath('administrative-exam-path.png') });
+  await page.screenshot({ path: info.outputPath('administrative-exam-path.png'), animations: 'disabled' });
   await modal.getByRole('button', { name: 'تأكيد القرار' }).click();
   await expect(page.getByText('متجاوز إدارياً', { exact: true })).toHaveCount(2);
   expect(writes).toEqual([{ mode: 'PASS', stageCode: 'JUZ-30', skippedCodes: ['HIZB-60', 'HIZB-59'], expectedRevision: 'none' }]);

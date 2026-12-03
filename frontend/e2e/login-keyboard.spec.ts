@@ -19,8 +19,7 @@ test('username keyboard actions only advance, even when a password is already fi
 
   await username.fill('   ');
   await username.press('Enter');
-  await expect(password).toBeFocused();
-  await password.press('Enter');
+  await expect(password).toBeHidden();
   await expect(alert).toHaveText('أدخل اسم المستخدم أولًا');
   await expect(username).toBeFocused();
   await username.fill(' TEST-USER ');
@@ -31,10 +30,11 @@ test('username keyboard actions only advance, even when a password is already fi
   await expect(alert).toHaveText('أدخل كلمة المرور');
 
   await password.fill(' test-$-password ');
-  await username.focus();
+  await page.getByRole('button', { name: 'تعديل اسم المستخدم' }).click();
+  await expect(username).toBeFocused();
   await username.dispatchEvent('keydown', { key: 'Next', bubbles: true, cancelable: true });
   await expect(password).toBeFocused();
-  await username.focus();
+  await page.getByRole('button', { name: 'تعديل اسم المستخدم' }).click();
   // Some keyboards fall through to implicit submission.
   await username.evaluate(input => (input as HTMLInputElement).form!.requestSubmit());
   await expect(password).toBeFocused();
@@ -61,7 +61,7 @@ test('the submit button sends one request and transport errors take precedence o
   const password = page.locator('#video-login-password');
   await expect(password).toBeFocused();
   await password.fill('test-password');
-  const submit = page.locator('.school-login-form > button');
+  const submit = page.locator('.school-login-action');
   await submit.click();
   await expect(submit).toBeDisabled();
   await password.press('Enter');
@@ -93,4 +93,5 @@ test('valid credentials complete sign-in through the keyboard', async ({ page })
   await password.fill('test-password');
   await password.press('Enter');
   await expect(page).not.toHaveURL(/\/login(?:\?|$)/);
+  expect(await page.evaluate(() => localStorage.getItem('qc.savedUsername'))).toBe(user.username);
 });

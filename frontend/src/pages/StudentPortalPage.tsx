@@ -5,7 +5,7 @@ import PrayerCard from '@/components/PrayerCard';
 import HonorRoll, { CircleHonorRoll } from '@/components/HonorRoll';
 import MemorizationPlans from '@/components/MemorizationPlans';
 import DailyOverview from '@/components/DailyOverview';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { api, apiError } from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -107,7 +107,7 @@ export default function StudentPortalPage() {
       <div className="mb-5"><StudentPhoto studentId={data.id} fullName={data.fullName} photoUrl={data.photoUrl} size={80} editable onChanged={() => { void refetch(); }} /></div>
       <StudentQuestionnaire key={data.id} profile={data} />
       </>
-      <Card title="إنجازاتي القرآنية" className="mb-5"><p className="mb-3 text-sm text-slate-500">تابع قلبك القرآني ومراحل الحفظ والمراجعة والتثبيت في صفحة إنجازاتك.</p><Button variant="secondary" onClick={() => navigate("/student/achievements")}>فتح صفحة إنجازاتي</Button></Card>
+      <Card title="إنجازاتي القرآنية" className="mb-5"><p className="mb-3 text-sm text-slate-500">تابع قلبك القرآني ومراحل الحفظ والمراجعة والتثبيت في صفحة إنجازاتك.</p><Link to="/student/achievements" className="btn-secondary inline-flex min-h-11 items-center justify-center px-4">فتح صفحة إنجازاتي</Link></Card>
       <><DailyOverview/>
       <section id="student-plans" className="scroll-mt-24"><MemorizationPlans studentId={data.id}/></section>
       {data.activeSuspension && <Card title="قرار الإيقاف أو التحويل" className="mb-5">

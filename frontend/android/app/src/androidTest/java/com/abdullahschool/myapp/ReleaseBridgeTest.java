@@ -91,7 +91,9 @@ public class ReleaseBridgeTest {
             instrumentation.getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         try {
             awaitWebValue(instrumentation, activity, "document.readyState", "\"complete\"");
-            evaluate(instrumentation, activity, "localStorage.setItem('qc.onboarding.completed','1');location.replace('/login')");
+            awaitWebValue(instrumentation, activity,
+                "!!document.querySelector('.school-onboarding-skip') || !!document.getElementById('video-login-username')", "true");
+            evaluate(instrumentation, activity, "document.querySelector('.school-onboarding-skip')?.click()");
             awaitWebValue(instrumentation, activity, "!!document.getElementById('video-login-username')", "true");
             instrumentation.runOnMainSync(() -> activity.getBridge().getWebView().requestFocus());
             evaluate(instrumentation, activity, "const username=document.getElementById('video-login-username');username.value='keyboard-smoke';username.focus()");

@@ -195,11 +195,12 @@ function RequestsTab({ canManage, assignmentCommittee }: { canManage: boolean; a
   const [scheduling, setScheduling] = useState<ExamRequest[]>([]);
   const [rejecting, setRejecting] = useState<ExamRequest[]>([]);
   const [details, setDetails] = useState<ExamRequest | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<ExamRequest[]>([]);
   const [search, setSearch] = useState('');
   const [committeeId, setCommitteeId] = useState('');
   const [examType, setExamType] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [selectingAll, setSelectingAll] = useState(false);
   const searchText = useDebounce(search);
   const params = { status: status || undefined, search: searchText || undefined,
     committeeId: committeeId || undefined, examType: examType || undefined };
@@ -222,8 +223,24 @@ function RequestsTab({ canManage, assignmentCommittee }: { canManage: boolean; a
       ).data,
   });
   const pending = data?.data.filter(row => row.status === 'PENDING') ?? [];
-  const selectedRequests = pending.filter(row => selected.includes(row.id));
+  const selectedIds = new Set(selected.map(row => row.id));
+  const allOnPageSelected = pending.length > 0 && pending.every(row => selectedIds.has(row.id));
   const clearSelection = () => { setSelected([]); setPage(1); };
+  const selectAllPending = async () => {
+    setSelectingAll(true);
+    try {
+      const matches: ExamRequest[] = [];
+      for (let selectionPage = 1; ; selectionPage++) {
+        const result = (await api.get<PaginatedResponse<ExamRequest>>('/exams/requests', {
+          params: { ...params, status: 'PENDING', page: selectionPage, limit: 100 },
+        })).data;
+        matches.push(...result.data);
+        if (selectionPage >= result.meta.totalPages) break;
+      }
+      setSelected(matches);
+    } catch (error) { toast.error(apiError(error, 'تعذر تحديد الطلبات')); }
+    finally { setSelectingAll(false); }
+  };
   const saveExport = async (pdf: boolean) => {
     setExporting(true);
     try {
@@ -274,18 +291,19 @@ function RequestsTab({ canManage, assignmentCommittee }: { canManage: boolean; a
       </dl>}
       <Card className="mb-5">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Input label="الطالب أو المحفظ أو الحلقة" value={search} onChange={event => { setSearch(event.target.value); clearSelection(); }} />
-          {canManage && <Select label="اللجنة" value={committeeId} onChange={event => { setCommitteeId(event.target.value); clearSelection(); }}>
+          <Input label="الطالب أو المحفظ أو الحلقة" value={search} disabled={selectingAll} onChange={event => { setSearch(event.target.value); clearSelection(); }} />
+          {canManage && <Select label="اللجنة" value={committeeId} disabled={selectingAll} onChange={event => { setCommitteeId(event.target.value); clearSelection(); }}>
             <option value="">كل اللجان</option>
             {committees.data?.map(row => <option key={row.id} value={row.id}>{row.number}</option>)}
           </Select>}
-          <Select label="نوع الاختبار" value={examType} onChange={event => { setExamType(event.target.value); clearSelection(); }}>
+          <Select label="نوع الاختبار" value={examType} disabled={selectingAll} onChange={event => { setExamType(event.target.value); clearSelection(); }}>
             <option value="">كل الأنواع</option><option value="HIZB">حزب</option>
             <option value="JUZ">جزء</option><option value="COMBINED">مجتمعة</option>
           </Select>
           <Select
             label="الحالة"
             value={status}
+            disabled={selectingAll}
             onChange={(e) => {
               setStatus(e.target.value);
               clearSelection();
@@ -302,12 +320,15 @@ function RequestsTab({ canManage, assignmentCommittee }: { canManage: boolean; a
         {canManage && <div className="mt-4 flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" disabled={exporting} onClick={() => void saveExport(false)}>تصدير Excel</Button>
           <Button size="sm" variant="secondary" disabled={exporting} onClick={() => void saveExport(true)}>تصدير PDF</Button>
-          {!!pending.length && <Button size="sm" variant="secondary" onClick={() =>
-            setSelected(selectedRequests.length === pending.length ? [] : pending.map(row => row.id))
-          }>{selectedRequests.length === pending.length ? 'إلغاء تحديد الصفحة' : 'تحديد طلبات الصفحة'}</Button>}
-          {!!selectedRequests.length && <>
-            <Button size="sm" onClick={() => setScheduling(selectedRequests)}>قبول وجدولة ({selectedRequests.length})</Button>
-            <Button size="sm" variant="danger" onClick={() => setRejecting(selectedRequests)}>رفض ({selectedRequests.length})</Button>
+          {!!pending.length && <Button size="sm" variant="secondary" disabled={selectingAll} onClick={() => {
+            const current = new Set(pending.map(row => row.id));
+            setSelected(rows => [...rows.filter(row => !current.has(row.id)), ...(allOnPageSelected ? [] : pending)]);
+          }}>{allOnPageSelected ? 'إلغاء تحديد الصفحة' : 'تحديد طلبات الصفحة'}</Button>}
+          {status === 'PENDING' && (data?.meta.total ?? 0) > pending.length && <Button size="sm" variant="secondary"
+            loading={selectingAll} onClick={() => void selectAllPending()}>تحديد كل الطلبات المطابقة</Button>}
+          {!!selected.length && <>
+            <Button size="sm" disabled={selectingAll} onClick={() => setScheduling(selected)}>قبول وجدولة ({selected.length})</Button>
+            <Button size="sm" variant="danger" disabled={selectingAll} onClick={() => setRejecting(selected)}>رفض ({selected.length})</Button>
           </>}
         </div>}
       </Card>
@@ -342,8 +363,8 @@ function RequestsTab({ canManage, assignmentCommittee }: { canManage: boolean; a
                     <tr key={r.id}>
                       <td>
                         {canManage && r.status === 'PENDING' && <input type="checkbox"
-                          aria-label={`تحديد طلب ${r.student.fullName}`} checked={selected.includes(r.id)}
-                          onChange={event => setSelected(ids => event.target.checked ? [...ids, r.id] : ids.filter(id => id !== r.id))} />}
+                          aria-label={`تحديد طلب ${r.student.fullName}`} checked={selectedIds.has(r.id)} disabled={selectingAll}
+                          onChange={event => setSelected(rows => event.target.checked ? [...rows, r] : rows.filter(row => row.id !== r.id))} />}
                         <ExamStudentName student={r.student} />
                         <span className="block text-[11px] text-slate-400">{r.student.circle?.name ?? '—'}</span>
                       </td>
@@ -387,13 +408,13 @@ function RequestsTab({ canManage, assignmentCommittee }: { canManage: boolean; a
                 </tbody>
               </table>
             </div>
-            <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} onChange={value => { setPage(value); setSelected([]); }} />
+            <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} onChange={setPage} />
           </>
         )}
       </Card>
 
-      {!!scheduling.length && <ScheduleModal requests={scheduling} initialCommitteeId={assignmentCommittee} onClose={() => setScheduling([])} />}
-      {!!rejecting.length && <RejectModal requests={rejecting} onClose={() => setRejecting([])} />}
+      {!!scheduling.length && <ScheduleModal requests={scheduling} initialCommitteeId={assignmentCommittee} onClose={() => setScheduling([])} onReviewed={() => setSelected([])} />}
+      {!!rejecting.length && <RejectModal requests={rejecting} onClose={() => setRejecting([])} onReviewed={() => setSelected([])} />}
       {details && <Modal open title="تفاصيل طلب الاختبار" onClose={() => setDetails(null)}>
         <dl className="exam-committee-details">
           <div><dt>الطالب وسجله</dt><dd><ExamStudentName student={details.student} /></dd></div>
@@ -589,14 +610,15 @@ function ExamsTab({ mode, canManage }: { mode: 'scheduled' | 'history'; canManag
 
 async function reviewRequestBatch(requests: ExamRequest[], action: (request: ExamRequest) => Promise<unknown>) {
   const failed: string[] = [];
+  const results: unknown[] = [];
   for (const request of requests) {
-    try { await action(request); }
+    try { results.push(await action(request)); }
     catch (error) { failed.push(`${request.student.fullName}: ${apiError(error)}`); }
   }
-  return failed;
+  return { failed, results };
 }
 
-function ScheduleModal({ requests, onClose, initialCommitteeId }: { requests: ExamRequest[]; onClose: () => void; initialCommitteeId?: string }) {
+function ScheduleModal({ requests, onClose, onReviewed, initialCommitteeId }: { requests: ExamRequest[]; onClose: () => void; onReviewed: () => void; initialCommitteeId?: string }) {
   const queryClient = useQueryClient();
   const request = requests[0];
   const bulk = requests.length > 1;
@@ -610,7 +632,7 @@ function ScheduleModal({ requests, onClose, initialCommitteeId }: { requests: Ex
   const scheduledAt = committee?.heldAt;
   const location = committee?.location ?? '';
   const mutation = useMutation({
-    mutationFn: async (): Promise<unknown> => {
+    mutationFn: async () => {
       const schedule = (row: ExamRequest) => api.post(`/exams/requests/${row.id}/schedule`, {
         committeeId,
         scheduledAt,
@@ -618,14 +640,13 @@ function ScheduleModal({ requests, onClose, initialCommitteeId }: { requests: Ex
         location: location || undefined,
         notes: notes || undefined,
       });
-      return bulk ? reviewRequestBatch(requests, schedule) : schedule(request);
+      return bulk ? reviewRequestBatch(requests, schedule) : { failed: [], results: [await schedule(request)] };
     },
-    onSuccess: (_offlineWriteResult) => {
+    onSuccess: ({ failed, results }) => {
       queryClient.invalidateQueries({ queryKey: ['exams'] });
-      if (Array.isArray(_offlineWriteResult)) {
-        if (_offlineWriteResult.length) { setFailures(_offlineWriteResult); return; }
-        toast.success('تمت معالجة الطلبات المحددة');
-      } else notifyWriteSuccess(_offlineWriteResult, 'تمت جدولة الاختبار');
+      onReviewed();
+      if (results.length) notifyWriteSuccess(results, bulk ? `تمت جدولة ${results.length} من الطلبات المحددة` : 'تمت جدولة الاختبار');
+      if (failed.length) { setFailures(failed); return; }
       onClose();
     },
     onError: (error) => toast.error(apiError(error)),
@@ -663,7 +684,7 @@ function ScheduleModal({ requests, onClose, initialCommitteeId }: { requests: Ex
   );
 }
 
-function RejectModal({ requests, onClose }: { requests: ExamRequest[]; onClose: () => void }) {
+function RejectModal({ requests, onClose, onReviewed }: { requests: ExamRequest[]; onClose: () => void; onReviewed: () => void }) {
   const queryClient = useQueryClient();
   const request = requests[0];
   const bulk = requests.length > 1;
@@ -671,16 +692,15 @@ function RejectModal({ requests, onClose }: { requests: ExamRequest[]; onClose: 
   const [failures, setFailures] = useState<string[]>([]);
 
   const mutation = useMutation({
-    mutationFn: async (): Promise<unknown> => {
+    mutationFn: async () => {
       const reject = (row: ExamRequest) => api.patch(`/exams/requests/${row.id}/reject`, { reviewNote: reviewNote || undefined });
-      return bulk ? reviewRequestBatch(requests, reject) : reject(request);
+      return bulk ? reviewRequestBatch(requests, reject) : { failed: [], results: [await reject(request)] };
     },
-    onSuccess: (_offlineWriteResult) => {
+    onSuccess: ({ failed, results }) => {
       queryClient.invalidateQueries({ queryKey: ['exams'] });
-      if (Array.isArray(_offlineWriteResult)) {
-        if (_offlineWriteResult.length) { setFailures(_offlineWriteResult); return; }
-        toast.success('تمت معالجة الطلبات المحددة');
-      } else notifyWriteSuccess(_offlineWriteResult, 'تم رفض الطلب');
+      onReviewed();
+      if (results.length) notifyWriteSuccess(results, bulk ? `تم رفض ${results.length} من الطلبات المحددة` : 'تم رفض الطلب');
+      if (failed.length) { setFailures(failed); return; }
       onClose();
     },
     onError: (error) => toast.error(apiError(error)),

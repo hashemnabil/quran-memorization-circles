@@ -182,7 +182,7 @@ export function ExamProgressionTable({ eligibility, exams, loading, studentId, c
   if (loading || recordsQuery.isPending || requestsQuery.isPending) return <LoadingState rows={5} />;
   if(recordsQuery.isError||requestsQuery.isError)return <ErrorState message="تعذر تحميل سجل الاختبارات والطلبات" onRetry={()=>{void recordsQuery.refetch();void requestsQuery.refetch();}}/>;
   return <>
-    <Card title={onlyCombined?'اختبارات المجمّعة':'تسلسل اختبارات الأحزاب والأجزاء والمجمّعة'} subtitle="يظهر زر طلب الاختبار عند استيفاء المتطلبات وعدم وجود طلب قائم." padded={false}>
+    <Card title={onlyCombined?'اختبارات المجتمعة':'تسلسل اختبارات الأحزاب والأجزاء والمجتمعة'} padded={false}>
       {canEditMilestones && eligibility?.pathDecision && <div className="exam-next-stage mx-4 mt-4">
         <div><span>قرار المسار الحالي</span><h3>{path.find(row => row.code === eligibility.pathDecision?.stageCode)?.name}</h3></div>
         <Button variant="secondary" onClick={() => openDecision('RESET')}>استعادة المسار الطبيعي</Button>
@@ -191,7 +191,7 @@ export function ExamProgressionTable({ eligibility, exams, loading, studentId, c
         <div className="flex flex-wrap gap-2">
           {[{key:'all',label:'الكل',count:programmeRows.length},...(canRequest?[{key:'available',label:'متاح للطلب',count:available}]:[]),{key:'active',label:'طلبات قائمة',count:active},{key:'completed',label:'تم الاختبار',count:completedCount}].map(item=><button type="button" key={item.key} aria-pressed={filter===item.key} onClick={()=>setFilter(item.key)} className={`flex min-h-10 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${filter===item.key?'border-primary-600 bg-primary-50 text-primary-800':'border-slate-200 text-slate-500 hover:bg-slate-50'}`}>{item.label}<span className="numeric rounded-md bg-white/70 px-1.5 py-0.5">{item.count}</span></button>)}
         </div>
-        <div className="sm:max-w-sm"><Input label="بحث في المقررات" placeholder="حزب، جزء، أو مجمّعة…" value={search} onChange={event=>setSearch(event.target.value)}/></div>
+        <div className="sm:max-w-sm"><Input label="بحث في المقررات" placeholder="حزب، جزء، أو مجتمعة" value={search} onChange={event=>setSearch(event.target.value)}/></div>
       </div>
       <div className="table-wrap border-0 shadow-none">
         <table className="table min-w-[680px]">
@@ -205,7 +205,7 @@ export function ExamProgressionTable({ eligibility, exams, loading, studentId, c
               const status=row.pathStatus && ['ADMIN_PASSED', 'SKIPPED'].includes(row.pathStatus) ? examPathLabels[row.pathStatus]
                 : row.passed?'مجتاز':completed?'لم يجتز':row.pending?'مجدول':row.requested?'بانتظار المراجعة':row.unlocked?'متاح للطلب':'بانتظار المتطلبات';
               return <tr key={row.key} className={canSubmit(row)?'bg-emerald-50/40':'hover:bg-slate-50/60'}>
-                <td className="min-w-48"><span className="mb-1 block text-[10px] font-semibold text-slate-400">{row.stage?'مجمّعة':row.kind==='HIZB'?'حزب':'جزء'}</span><span className="font-bold text-slate-800">{row.label}</span></td>
+                <td className="min-w-48"><span className="font-bold text-slate-800">{row.label}</span></td>
                 <td><Badge className={row.passed?'bg-emerald-100 text-emerald-800':completed?'bg-red-50 text-red-700':row.pending||row.requested?'bg-blue-50 text-blue-700':row.unlocked?'bg-amber-50 text-amber-800':'bg-slate-100 text-slate-500'}>{status}</Badge></td>
                 <td className="numeric font-bold">{score??'—'}</td>
                 <td className="numeric whitespace-nowrap text-xs text-slate-500">{record?.examDate?formatDateShort(record.examDate):row.related?.scheduledAt&&row.related.status!=='CANCELLED'?formatDateShort(row.related.scheduledAt):record?.requestedAt?formatDateShort(record.requestedAt):'—'}</td>

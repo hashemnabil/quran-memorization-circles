@@ -131,4 +131,11 @@ test('administrators preview skipped stages and keep the Mushaf in the app shell
   await expect(page.getByRole('dialog', { name: 'المصحف الشريف' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(reader).toBeVisible();
+  await reader.getByRole('button', { name: 'الصفحة التالية' }).click();
+  await expect(reader.getByRole('article', { name: 'صفحة 2' })).toBeVisible();
+  await reader.getByRole('button', { name: 'فهرس المصحف' }).click();
+  await page.getByRole('button', { name: 'الجزء', exact: true }).click();
+  await page.getByLabel('رقم الجزء', { exact: true }).fill('٣٠');
+  await page.getByRole('button', { name: /الجزء 30/ }).click();
+  await expect(reader.getByRole('article', { name: 'صفحة 582' })).toBeVisible();
 });

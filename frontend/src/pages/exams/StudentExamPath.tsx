@@ -45,7 +45,10 @@ export function StudentExamPath({ studentId }: { studentId: string }) {
       setSelectedId('');
       await client.invalidateQueries({ queryKey: ['exams'] });
     },
-    onError: cause => setError(apiError(cause, cause instanceof Error ? cause.message : 'تعذر تقديم الطلب')),
+    onError: cause => {
+      setError(apiError(cause, cause instanceof Error ? cause.message : 'تعذر تقديم الطلب'));
+      void client.invalidateQueries({ queryKey: ['exams', 'student-requests', studentId] });
+    },
     onSettled: () => { sending.current = false; },
   });
 

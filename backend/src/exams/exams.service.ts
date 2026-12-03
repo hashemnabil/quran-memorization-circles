@@ -1024,23 +1024,31 @@ export class ExamsService {
     });
     const label = this.requestLabel(request);
 
-    await this.notifications.notifyRoles([Role.ADMIN], {
+    const inboxLink = actor.role === Role.STUDENT ? '/student#student-exams' : `/exams/requests/${request.id}`;
+    const sideEffects = await Promise.allSettled([
+      this.notifications.notifyRoles([Role.ADMIN], {
       type: NotificationType.EXAM_REQUEST,
       title: 'طلب اختبار جديد',
       body: `طلب اختبار الطالب ${student.fullName} في ${label}`,
       link: `/exams/requests/${request.id}`,
-    });
-
-    await this.activity.log({
+      }),
+      this.activity.log({
       userId: actor.id,
       action: 'EXAM_REQUEST',
       summary: `طلب اختبار الطالب ${student.fullName} في ${label}`,
       entityType: 'ExamRequest',
       entityId: request.id,
-    });
-
-    await this.notifications.notify({ userId: actor.id, type: NotificationType.EXAM_REQUEST, title: 'تم تقديم الطلب', body: 'الطلب بانتظار المراجعة', link: `/exams/requests/${request.id}` });
-    if (request.studentId) await this.notifications.notifyStudent(request.studentId, { type: NotificationType.EXAM_REQUEST, title: 'تم تقديم طلب بخصوصك', body: 'الطلب بانتظار المراجعة', data: { requestId: request.id } });
+      }),
+      this.notifications.notify({ userId: actor.id, type: NotificationType.EXAM_REQUEST,
+        title: 'تم تقديم الطلب', body: 'الطلب بانتظار المراجعة', link: inboxLink }),
+      ...(actor.role !== Role.STUDENT ? [this.notifications.notifyStudent(request.studentId, {
+        type: NotificationType.EXAM_REQUEST, title: 'تم تقديم طلب بخصوصك',
+        body: 'الطلب بانتظار المراجعة', link: '/student#student-exams', data: { requestId: request.id },
+      })] : []),
+    ]);
+    if (sideEffects.some(result => result.status === 'rejected')) {
+      this.logger.warn(`Exam request ${request.id} saved, but a follow-up operation failed`);
+    }
     return request;
   }
 
@@ -1119,8 +1127,8 @@ export class ExamsService {
       { preferredCommitteeId: query.committeeId }, { exam: { committeeId: query.committeeId } },
     ] });
     if (query.examType) filters.push(query.examType === 'COMBINED'
-      ? { combinedStage: { not: null } }
-      : { combinedStage: null, section: { kind: query.examType } });
+      ? { OR: [{ combinedStage: { not: null } }, { requestedCombined: { not: null } }] }
+      : { combinedStage: null, requestedCombined: null, section: { kind: query.examType } });
 
     const where: Prisma.ExamRequestWhereInput = {
       student: {

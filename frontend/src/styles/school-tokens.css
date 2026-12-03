@@ -104,6 +104,47 @@ body { font-family: var(--font-school); }
 .student-practice-links svg { grid-row: span 2; color: var(--brand-ink); }
 .student-practice-links span { color: var(--muted); font-size: .875rem; }
 .school-dashboard-heading { border-bottom: 1px solid var(--line); padding-bottom: 1rem; }
+.school-public { min-height: 100dvh; padding: clamp(1rem, 4vw, 3rem); background: var(--canvas); color: var(--ink); }
+.school-public--center { display: grid; place-items: center; }
+.school-public--center .school-public-panel { width: min(100%, 30rem); }
+.school-public-panel { border: 1px solid var(--line); border-radius: var(--radius-panel);
+  padding: clamp(1rem, 4vw, 2rem); background: var(--surface); box-shadow: var(--shadow-panel); }
+.school-public-form-heading { display: flex; gap: .75rem; align-items: center; margin-bottom: 1.25rem; }
+.school-public-form-heading img { border-radius: .75rem; background: #fff; padding: .25rem; object-fit: contain; }
+.school-public-form-heading h1 { font-size: 1.35rem; font-weight: 800; }
+.school-public-form-heading p { color: var(--muted); }
+.school-public-back { display: inline-flex; align-items: center; min-height: 2.75rem; margin-top: .75rem; color: var(--brand-ink); font-weight: 700; }
+.school-public-document { border-block-start: 1px solid var(--line); }
+.school-public-document section { padding-block: 1.25rem; border-block-end: 1px solid var(--line); }
+.school-public-document h2 { font-size: 1.18rem; font-weight: 800; margin-bottom: .375rem; }
+.school-public-document p { color: var(--muted); line-height: 1.9; }
+.welcome-screen.school-onboarding { min-height: 100dvh; background: var(--canvas); color: var(--ink);
+  margin-inline: auto; max-width: 40rem; padding-inline: clamp(1.125rem, 5vw, 2.25rem); }
+.school-onboarding .welcome-photo { position: relative; inset: auto; order: 1; z-index: auto;
+  border-radius: var(--radius-panel); overflow: clip; height: clamp(9rem, 34dvh, 20rem); margin-top: 1rem; }
+.school-onboarding .welcome-photo img { height: 100%; object-position: center; }
+.school-onboarding .welcome-photo::after { display: none; }
+.school-onboarding .welcome-content { order: 2; margin: 0; padding-top: 1.25rem; }
+.school-onboarding .welcome-content h1 { font-size: clamp(1.5rem, 5vw, 2rem); }
+.school-onboarding .welcome-content p { color: var(--muted); }
+.school-onboarding footer { order: 3; margin-top: auto; max-width: none; }
+.school-onboarding-skip { min-height: 2.75rem; color: var(--brand-ink); padding-inline: .75rem; }
+.school-onboarding-steps { display: flex; gap: .25rem; margin-bottom: .5rem; }
+.school-onboarding-steps button { display: grid; min-width: 2.25rem; min-height: 2.75rem; place-items: center; }
+.school-onboarding-steps span { width: .65rem; height: .35rem; background: var(--control-line); border-radius: 1rem; }
+.school-onboarding-steps [aria-current='step'] span { width: 1.75rem; background: var(--brand-ink); }
+.security-screen { background: var(--canvas); }
+.security-panel { border-color: var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow-panel); }
+.security-panel > p { color: var(--muted); }
+.school-public-banner { background: var(--petrol-deep); color: var(--ivory);
+  border-radius: var(--radius-panel); padding: clamp(1.25rem, 4vw, 2.5rem); overflow: clip; }
+.school-guide-section { scroll-margin-top: 1rem; padding-top: 1.5rem; }
+.school-guide-section h2 { margin-bottom: .5rem; font-size: 1.3rem; font-weight: 800; }
+.school-guide-section dl { border-block-start: 1px solid var(--line); }
+.school-guide-section dl > div { display: grid; gap: .35rem 1.25rem; padding-block: .85rem; border-block-end: 1px solid var(--line); }
+.school-guide-section dt { color: var(--brand-ink); font-weight: 800; }
+.school-guide-section dd { color: var(--muted); line-height: 1.8; }
+@media (min-width: 48rem) { .school-guide-section dl > div { grid-template-columns: 11rem minmax(0, 1fr); } }
 .school-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); border: 1px solid var(--line);
   border-radius: var(--radius-panel); background: var(--surface); gap: 1px; overflow: clip; }
 .school-metrics > div { padding: .75rem 1rem; border-inline-end: 1px solid var(--line); }
@@ -123,12 +164,15 @@ body { font-family: var(--font-school); }
 .mushaf-overlay.mushaf-reading-mode.mushaf-embedded {
   position: relative; inset: auto; z-index: auto; height: auto; min-height: 0;
   overflow: visible; border: 1px solid var(--line); border-radius: var(--radius-panel);
+  grid-template-rows: auto 4px auto auto;
   padding-bottom: 1rem; background: var(--surface); color: var(--ink);
 }
 .mushaf-reading-mode.mushaf-embedded .mushaf-toolbar { position: static; }
+.mushaf-overlay.mushaf-reading-mode { background: var(--canvas); color: var(--ink); }
 .mushaf-reading-mode.mushaf-embedded .mushaf-main { height: auto; }
 .mushaf-reading-mode.mushaf-embedded .mushaf-paper { height: auto; }
 .mushaf-reading-mode.mushaf-embedded .mushaf-line { min-height: 1.65em; }
+.mushaf-embedded-pages { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; padding: .5rem 1rem 0; }
 .mushaf-reading-mode .mushaf-toolbar { background: var(--petrol-deep); }
 [data-theme='dark'] .mushaf-reading-mode .mushaf-paper { background: var(--surface); color: var(--ink); border-color: var(--line); }
 [data-theme='dark'] .mushaf-reading-mode .mushaf-word { color: var(--ink); }

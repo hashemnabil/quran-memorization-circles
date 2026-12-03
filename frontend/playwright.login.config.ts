@@ -7,6 +7,7 @@ export default defineConfig({
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
+    { name: 'tablet', use: { viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true } },
   ],
   webServer: {
     command: 'npm run dev -- --host 127.0.0.1 --port 4197 --strictPort',

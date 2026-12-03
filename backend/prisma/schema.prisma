@@ -877,7 +877,7 @@ enum ExamPathDecisionMode {
 }
 
 model ExamPathOverride {
-  studentId String @id
+  studentId String @id @map("id")
   stageCode String
   mode ExamPathDecisionMode
   updatedAt DateTime @updatedAt

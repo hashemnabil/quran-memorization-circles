@@ -852,15 +852,20 @@ export class ExamsService {
       const available = new Set(next.path.filter(row => row.status === 'AVAILABLE').map(row => row.code));
       const openRequests = await tx.examRequest.findMany({
         where: { studentId, status: { in: [ExamRequestStatus.PENDING, ExamRequestStatus.SCHEDULED] } },
-        select: { id: true, status: true, combinedStage: true, section: { select: { code: true } } },
+        select: { id: true, status: true, combinedStage: true, section: { select: { code: true } },
+          sections: { select: { section: { select: { code: true } } } } },
       });
-      const affected = openRequests.filter(row => !available.has(row.combinedStage ?? row.section.code));
       const scheduled = await tx.exam.findMany({
         where: { studentId, status: ExamStatus.SCHEDULED },
-        select: { combinedStage: true, section: { select: { code: true } } },
+        select: { combinedStage: true, section: { select: { code: true } },
+          sections: { select: { section: { select: { code: true } } } } },
       });
+      const conflictsWithPath = (row: typeof scheduled[number]) => row.combinedStage
+        ? !available.has(row.combinedStage)
+        : [row.section, ...row.sections.map(entry => entry.section)].some(section => !available.has(section.code));
+      const affected = openRequests.filter(conflictsWithPath);
       if (affected.some(row => row.status === ExamRequestStatus.SCHEDULED) ||
-          scheduled.some(exam => !available.has(exam.combinedStage ?? exam.section.code))) {
+          scheduled.some(conflictsWithPath)) {
         throw new ConflictException('يوجد اختبار مجدول يتعارض مع المسار الجديد. عالج جدولته أولاً');
       }
       const cancelledIds = affected.map(row => row.id);
@@ -932,7 +937,7 @@ export class ExamsService {
   }
 
   private async validateAllSectionsEligibility(
-    studentId: string, sections: Array<{ id: string; order: number; code: string }>, actor: AuthUser,
+    sections: Array<{ id: string; order: number; code: string }>, actor: AuthUser,
     state: EligibilityResult,
   ) {
     try {
@@ -1008,7 +1013,7 @@ export class ExamsService {
         throw new BadRequestException('اختر الاختبار المتاح للتقديم');
       }
       const sections = await this.fetchActiveSections(sectionIds, tx);
-      if (!dto.combinedStage) await this.validateAllSectionsEligibility(dto.studentId, sections, actor, state);
+      if (!dto.combinedStage) await this.validateAllSectionsEligibility(sections, actor, state);
       return tx.examRequest.create({
         data: {
           studentId: dto.studentId,
@@ -1043,7 +1048,7 @@ export class ExamsService {
         title: 'تم تقديم الطلب', body: 'الطلب بانتظار المراجعة', link: inboxLink }),
       ...(actor.role !== Role.STUDENT ? [this.notifications.notifyStudent(request.studentId, {
         type: NotificationType.EXAM_REQUEST, title: 'تم تقديم طلب بخصوصك',
-        body: 'الطلب بانتظار المراجعة', link: '/student#student-exams', data: { requestId: request.id },
+        body: 'الطلب بانتظار المراجعة', data: { requestId: request.id },
       })] : []),
     ]);
     if (sideEffects.some(result => result.status === 'rejected')) {

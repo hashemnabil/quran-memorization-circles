@@ -18,6 +18,9 @@ jobs:
         ports: ['5432:5432']
         options: --health-cmd="pg_isready -U postgres -d quran_test" --health-interval=5s --health-timeout=5s --health-retries=10
     env:
+      NODE_ENV: test
+      JWT_ACCESS_SECRET: test-only-key-for-school-experience-ci-123456789
+      CORS_ORIGINS: http://127.0.0.1:4197
       DATABASE_URL: postgresql://postgres@localhost:5432/quran_test?schema=public
       DIRECT_URL: postgresql://postgres@localhost:5432/quran_test?schema=public
     defaults:
@@ -34,6 +37,7 @@ jobs:
       - run: npm run build
       - run: npm run prisma:deploy
       - run: node --test -r ts-node/register src/exams/administrative-path.test.ts src/exams/administrative-path.service.test.ts src/exams/administrative-path.integration.test.ts
+      - run: npm run test:api-integration
   browser:
     runs-on: ubuntu-latest
     defaults:
@@ -54,3 +58,5 @@ jobs:
         with:
           name: school-experience-browser
           path: frontend/test-results/
+      - run: npm run test:full-offline
+        if: always()

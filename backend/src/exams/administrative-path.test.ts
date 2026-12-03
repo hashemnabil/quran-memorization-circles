@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { orderedExamPath, resolveExamPath } from './administrative-path';
+import { combinedPlan } from './combined-plan';
 
 const sections = ['HIZB-60', 'HIZB-59', 'JUZ-30', 'HIZB-58', 'HIZB-57', 'JUZ-29',
   'HIZB-56', 'HIZB-55', 'JUZ-28', 'HIZB-54']
@@ -31,4 +32,16 @@ test('combined phases keep established order and a pending stage keeps the next 
   const rows = resolveExamPath(ordered, { stageCode: ordered[internal].code, mode: 'PASS' }, empty, empty,
     new Set([ordered[internal + 1].code]));
   assert.deepEqual(rows.slice(internal, internal + 3).map(row => row.status), ['ADMIN_PASSED', 'PENDING', 'CLOSED']);
+});
+
+test('the complete combined programme keeps the approved internal and external pairs', () => {
+  const stages = combinedPlan().filter(stage => stage.code.startsWith('COMBINED-'));
+  assert.deepEqual(stages.filter(stage => stage.phase === 'INTERNAL').map(stage => Number(stage.code.split('-')[1])),
+    [3, 5, 3, 5, 10, 3, 5, 3, 5, 20, 3, 5, 5, 30]);
+  for (let index = 0; index < stages.length; index += 2) {
+    assert.equal(stages[index + 1].phase, 'EXTERNAL');
+    assert.equal(stages[index + 1].prerequisite, stages[index].code);
+    assert.equal(stages[index + 1].fromJuz, stages[index].fromJuz);
+    assert.equal(stages[index + 1].toJuz, stages[index].toJuz);
+  }
 });

@@ -16,10 +16,10 @@ function setup(scheduled = false) {
   const tx = {
     $queryRaw: async () => { calls.lock = true; },
     examRequest: {
-      findMany: async () => [{ id: 'old-request', status: 'PENDING', section: { code: 'HIZB-60' } }],
+      findMany: async () => [{ id: 'old-request', status: 'PENDING', section: { code: 'HIZB-60' }, sections: [] }],
       updateMany: async (value: unknown) => { calls.cancel = value; },
     },
-    exam: { findMany: async () => scheduled ? [{ section: { code: 'HIZB-60' } }] : [] },
+    exam: { findMany: async () => scheduled ? [{ section: { code: 'HIZB-60' }, sections: [] }] : [] },
     examPathOverride: { upsert: async (value: unknown) => { calls.override = value; } },
     activityLog: { create: async (value: unknown) => { calls.audit = value; } },
   };

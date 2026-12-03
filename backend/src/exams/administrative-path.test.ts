@@ -45,3 +45,14 @@ test('the complete combined programme keeps the approved internal and external p
     assert.equal(stages[index + 1].toJuz, stages[index].toJuz);
   }
 });
+
+test('ALLOW and PASS expose exactly one stage even for optional sections', () => {
+  const path = sections.map(row => ({ ...row, isRequired: false }));
+  const decision = { stageCode: 'HIZB-57', mode: 'ALLOW' as const };
+  const allowed = resolveExamPath(path, decision, empty, empty, new Set(['JUZ-29']));
+  assert.deepEqual(allowed.filter(row => row.status === 'AVAILABLE').map(row => row.code), ['HIZB-57']);
+  assert.equal(allowed.find(row => row.code === 'JUZ-29')?.status, 'CLOSED');
+  const passed = resolveExamPath(path, { ...decision, mode: 'PASS' }, empty, empty, empty);
+  assert.deepEqual(passed.filter(row => row.status === 'AVAILABLE').map(row => row.code), ['JUZ-29']);
+  assert.equal(resolveExamPath(path, decision, empty, empty, empty)[4].status, 'AVAILABLE');
+});

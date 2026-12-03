@@ -104,7 +104,8 @@ test('login restores its theme and keeps each step in the same position', async 
 });
 
 test('mobile dock highlights a single matching section after clicks, refresh and navigation', async ({ page }, info) => {
-  test.skip(info.project.name === 'desktop', 'Bottom dock is a mobile and tablet control');
+  // The chromium project starts at desktop width; exercise this navigation at a real mobile viewport.
+  await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, 'STUDENT', () => {});
   const dock = page.getByRole('navigation', { name: 'التنقل الرئيسي للجوال' });
   const current = dock.locator('[aria-current="page"]');

@@ -80,7 +80,22 @@ test('login restores its theme and keeps each step in the same position', async 
   const background = login.locator('.school-login-photo');
   const narrowLogin = await page.evaluate(() => matchMedia('(max-width: 760px)').matches);
   await expect(background).toHaveCSS('object-fit', narrowLogin ? 'contain' : 'cover');
-  if (!narrowLogin) {
+  const layout = await login.evaluate(screen => {
+    const photo = screen.querySelector('.school-login-visual')!;
+    const card = screen.querySelector('.school-login-shell')!.getBoundingClientRect();
+    const bounds = screen.getBoundingClientRect();
+    const overlay = getComputedStyle(photo, '::after');
+    return {
+      centerOffset: Math.abs(card.left + card.width / 2 - bounds.left - bounds.width / 2),
+      overlay: overlay.backgroundColor,
+      overlayContent: overlay.content,
+    };
+  });
+  expect(layout.centerOffset).toBeLessThan(2);
+  if (narrowLogin) {
+    expect(layout.overlayContent).toBe('none');
+  } else {
+    expect(layout.overlay).toBe('rgba(255, 255, 255, 0.25)');
     await expect(background).toHaveCSS('width', await page.evaluate(() => getComputedStyle(document.querySelector('.school-login')!).width));
   }
   expect(await background.getAttribute('src')).toEqual(bundledSchoolPhoto(3));

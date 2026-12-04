@@ -1,5 +1,5 @@
 import '@/styles/school-login.css';
-import { schoolPhoto } from '@/config/school-photos';
+import { compactSchoolPhoto, schoolPhoto, schoolPhotoCompactMedia } from '@/config/school-photos';
 import { flushSync } from 'react-dom';
 import axios from 'axios';
 import PasswordRequestModal from '@/components/PasswordRequestModal';
@@ -47,7 +47,11 @@ export default function LoginPage() {
 
   return (
     <main className="school-login" dir="rtl">
-      <img className="school-login-photo" src={schoolPhoto(3)} fetchPriority="high" alt="" aria-hidden="true" />
+      <picture className="school-login-visual" aria-hidden="true">
+        <source media={schoolPhotoCompactMedia} srcSet={compactSchoolPhoto(schoolPhoto(3))} />
+        <img className="school-login-photo" src={schoolPhoto(3)} fetchPriority="high" decoding="async" alt=""
+          onLoad={event => { event.currentTarget.dataset.loaded = 'true'; }} />
+      </picture>
       <div className="school-login-shell">
         <header className="school-login-brand">
           <img src="/onboarding/school-emblem-transparent.png" alt="شعار المدرسة" width={120} height={120} />

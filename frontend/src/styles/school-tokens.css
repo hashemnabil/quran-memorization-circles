@@ -192,11 +192,6 @@ select.input, [data-theme='dark'] select.input { background-repeat: no-repeat; }
 .recharts-tooltip-label { color: var(--ink); }
 @media (min-width: 70rem) { .student-practice-links { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .school-mushaf-page { max-width: 58rem; margin-inline: auto; }
-.app-launch { background: var(--canvas); color: var(--ink); }
-.app-launch .app-launch__emblem { width: 6rem; height: 6rem; }
-.app-launch .app-launch__logo { width: 6rem; height: 6rem; background: #fff; border: 1px solid var(--sand); box-shadow: none; }
-.app-launch .app-launch__name { color: var(--ink); }
-.app-launch.is-leaving { transition-duration: 120ms; }
 .mushaf-overlay.mushaf-reading-mode.mushaf-embedded {
   position: relative; inset: auto; z-index: auto; height: auto; min-height: 0;
   overflow: visible; border: 1px solid var(--line); border-radius: var(--radius-panel);

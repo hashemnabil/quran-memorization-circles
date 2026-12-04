@@ -78,7 +78,7 @@ test('login restores its theme and keeps each step in the same position', async 
   await expect(page.getByRole('checkbox', { name: 'تذكير', exact: true })).toBeChecked();
   await expect(page.getByRole('group', { name: 'مظهر التطبيق' })).toHaveCount(0);
   const background = login.locator('.school-login-photo');
-  await expect(background).toHaveCSS('position', 'fixed');
+  await expect(background).toHaveCSS('object-fit', 'cover');
   expect(await background.getAttribute('src')).toEqual(bundledSchoolPhoto(3));
   await expect(login.getByRole('img', { name: 'شعار المدرسة' })).toHaveAttribute('src', '/onboarding/school-emblem-transparent.png');
   const remember = page.getByRole('checkbox', { name: 'تذكير', exact: true });
@@ -233,7 +233,7 @@ test('new visitors can swipe through the seven school photos and skip the introd
   for (const [index, image] of images.entries()) {
     if (index > 0) await intro.getByRole('button', { name: 'التالي', exact: true }).click();
     await expect(photo).toHaveAttribute('src', bundledSchoolPhoto(image));
-    await expect.poll(() => photo.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThanOrEqual(1280);
+    await expect.poll(() => photo.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThanOrEqual(960);
   }
 
   await intro.getByRole('button', { name: 'تخطي', exact: true }).click();
@@ -241,4 +241,23 @@ test('new visitors can swipe through the seven school photos and skip the introd
   expect(await page.evaluate(() => localStorage.getItem('qc.onboarding.completed'))).toBe('1');
   await page.reload();
   await expect(intro).toHaveCount(0);
+});
+
+test('welcome text and sign-in stay ready while a slide image is delayed', async ({ page }) => {
+  await page.route('**/api/**', route => route.fulfill({ json: {} }));
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/\/onboarding\/school-6(?:-compact)?\.webp$/, async route => {
+    await held;
+    await route.continue();
+  });
+  try {
+    await page.goto('/login', { waitUntil: 'domcontentloaded' });
+    await page.locator('.school-welcome-actions button:last-child').click();
+    await expect(page.locator('.school-welcome-progress button').nth(1)).toHaveAttribute('aria-current', 'step', { timeout: 1200 });
+    await page.locator('.school-onboarding-skip').click();
+    await expect(page.locator('#video-login-username')).toBeEditable();
+  } finally {
+    release();
+  }
 });

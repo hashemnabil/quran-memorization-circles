@@ -4,28 +4,27 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Cairo', 'Tajawal', 'Segoe UI', 'system-ui', 'sans-serif'],
+        sans: ['Tajawal', 'Segoe UI', 'system-ui', 'sans-serif'],
       },
       colors: {
-        // Deep green: the identity colour of the Quran school.
         primary: {
-          50: '#effaf4',
-          100: '#d8f3e3',
-          200: '#b4e6cb',
-          300: '#82d2ac',
-          400: '#4eb686',
-          500: '#2b9a6b',
-          600: '#1d7c55',
-          700: '#186346',
-          800: '#164e39',
-          900: '#144030',
-          950: '#09241b',
+          50: '#eef7f6',
+          100: '#e2efee',
+          200: '#b9dcda',
+          300: '#8dc7c7',
+          400: '#5ca9ac',
+          500: '#32898e',
+          600: '#247b80',
+          700: '#1c696e',
+          800: '#165257',
+          900: '#123b40',
+          950: '#101c20',
         },
         gold: {
           50: '#fdf9ed',
           100: '#f8efcd',
           200: '#f1dc98',
-          300: '#e8c263',
+          300: '#D5BA92',
           400: '#e1a83e',
           500: '#d98c26',
           600: '#c06c1e',

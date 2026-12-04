@@ -22,7 +22,7 @@ import { IconClipboard, IconUsers } from '@/components/ui/Icons';
 import type { PaginatedResponse, Role, StaffMember } from '@/types';
 
 /** Only the roles that actually work at the school appear here. */
-const STAFF_ROLES: Role[] = ['ADMIN', 'SUPERVISOR', 'TEACHER', 'EXAM_COMMITTEE', 'SUPPORT'];
+const STAFF_ROLES: Role[] = ['ADMIN', 'SUPERVISOR', 'TEACHER', 'SUPPORT'];
 
 /**
  * The unified staff directory: teachers, supervisors, administrators, the exam
@@ -65,12 +65,6 @@ export default function StaffPage() {
         <StatCard label="إجمالي الكادر" value={data?.meta.total ?? 0} icon={<IconUsers size={20} />} />
         <StatCard label="المعلمون" value={countBy('TEACHER')} icon={<IconUsers size={20} />} tone="sky" />
         <StatCard label="المشرفون" value={countBy('SUPERVISOR')} icon={<IconUsers size={20} />} tone="purple" />
-        <StatCard
-          label="لجنة الاختبارات"
-          value={countBy('EXAM_COMMITTEE')}
-          icon={<IconUsers size={20} />}
-          tone="amber"
-        />
       </div>
 
       <Card>

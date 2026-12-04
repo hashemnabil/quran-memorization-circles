@@ -8,13 +8,13 @@ const empty: User = { nationalId:'', fullName:null, phone:null, email:null, date
 export default function RegistryDataPage() {
   const [form,setForm]=useState(empty); const [loading,setLoading]=useState(true); const [saving,setSaving]=useState(false); const [message,setMessage]=useState(''); const [error,setError]=useState('');
   const navigate=useNavigate();
-  useEffect(()=>{ (async()=>{ const token=registryToken.get(); if(!token){navigate('/register',{replace:true});return;} try{const {data}=await registryApi.get<User>('/registry/me');setForm(data);}catch(e){registryToken.clear();setError(apiError(e,'انتهت جلسة الدخول.'));}finally{setLoading(false)}})()},[navigate]);
+  useEffect(()=>{ (async()=>{ const token=await registryToken.get(); if(!token){navigate('/register',{replace:true});return;} try{const {data}=await registryApi.get<User>('/registry/me');setForm(data);}catch(e){await registryToken.clear();setError(apiError(e,'انتهت جلسة الدخول.'));}finally{setLoading(false)}})()},[navigate]);
   const set=(key:keyof User,value:string)=>setForm(f=>({...f,[key]:value}));
   async function save(e:FormEvent){e.preventDefault();setMessage('');setError('');setSaving(true);try{const {data}=await registryApi.patch<User>('/registry/me',{fullName:form.fullName,phone:form.phone,email:form.email,dateOfBirth:form.dateOfBirth||undefined,gender:form.gender||undefined,city:form.city,address:form.address,notes:form.notes});setForm(data);setMessage('تم حفظ البيانات بنجاح.')}catch(e){setError(apiError(e))}finally{setSaving(false)}}
   if(loading)return <main dir="rtl" className="grid min-h-screen place-items-center bg-slate-50 text-slate-500">جارٍ تحميل بياناتك...</main>;
-  return <main dir="rtl" className="min-h-screen bg-slate-50 px-4 py-8 text-slate-800"><div className="mx-auto max-w-2xl">
+  return <main dir="rtl" className="school-public"><div className="mx-auto max-w-2xl">
     <header className="mb-6"><p className="text-sm font-bold text-primary-700">تسجيل البيانات</p><h1 className="mt-1 text-2xl font-black">البيانات الشخصية</h1></header>
-    <form onSubmit={save} className="rounded-3xl border border-slate-100 bg-white p-5 shadow-xl shadow-slate-200/40 sm:p-8">
+    <form onSubmit={save} className="school-public-panel">
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="رقم الهوية"><input value={form.nationalId} disabled dir="ltr" className="field bg-slate-50 text-center" /></Field>
         <Field label="الاسم الكامل"><input value={form.fullName||''} onChange={e=>set('fullName',e.target.value)} className="field" /></Field>

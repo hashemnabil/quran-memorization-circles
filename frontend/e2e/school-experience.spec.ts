@@ -78,7 +78,26 @@ test('login restores its theme and keeps each step in the same position', async 
   await expect(page.getByRole('checkbox', { name: 'تذكير', exact: true })).toBeChecked();
   await expect(page.getByRole('group', { name: 'مظهر التطبيق' })).toHaveCount(0);
   const background = login.locator('.school-login-photo');
-  await expect(background).toHaveCSS('position', 'fixed');
+  const narrowLogin = await page.evaluate(() => matchMedia('(max-width: 760px)').matches);
+  await expect(background).toHaveCSS('object-fit', narrowLogin ? 'contain' : 'cover');
+  const layout = await login.evaluate(screen => {
+    const photo = screen.querySelector('.school-login-visual')!;
+    const card = screen.querySelector('.school-login-shell')!.getBoundingClientRect();
+    const bounds = screen.getBoundingClientRect();
+    const overlay = getComputedStyle(photo, '::after');
+    return {
+      centerOffset: Math.abs(card.left + card.width / 2 - bounds.left - bounds.width / 2),
+      overlay: overlay.backgroundColor,
+      overlayContent: overlay.content,
+    };
+  });
+  expect(layout.centerOffset).toBeLessThan(2);
+  if (narrowLogin) {
+    expect(layout.overlayContent).toBe('none');
+  } else {
+    expect(layout.overlay).toBe('rgba(255, 255, 255, 0.25)');
+    await expect(background).toHaveCSS('width', await page.evaluate(() => getComputedStyle(document.querySelector('.school-login')!).width));
+  }
   expect(await background.getAttribute('src')).toEqual(bundledSchoolPhoto(3));
   await expect(login.getByRole('img', { name: 'شعار المدرسة' })).toHaveAttribute('src', '/onboarding/school-emblem-transparent.png');
   const remember = page.getByRole('checkbox', { name: 'تذكير', exact: true });
@@ -218,6 +237,9 @@ test('new visitors can swipe through the seven school photos and skip the introd
   await expect(intro.getByRole('group', { name: 'خطوات الترحيب' }).getByRole('button')).toHaveCount(7);
   expect(await photo.getAttribute('src')).toEqual(bundledSchoolPhoto(7));
   await expect(photo).toHaveCSS('animation-name', 'none');
+  await expect(photo).toHaveCSS('object-fit', 'cover');
+  const fullWidth = await intro.evaluate(element => getComputedStyle(element).width);
+  await expect(photo).toHaveCSS('width', fullWidth);
 
   await intro.evaluate(element => {
     for (const [type, clientX] of [['touchstart', 25], ['touchend', 125]] as const) {
@@ -233,7 +255,7 @@ test('new visitors can swipe through the seven school photos and skip the introd
   for (const [index, image] of images.entries()) {
     if (index > 0) await intro.getByRole('button', { name: 'التالي', exact: true }).click();
     await expect(photo).toHaveAttribute('src', bundledSchoolPhoto(image));
-    await expect.poll(() => photo.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThanOrEqual(1280);
+    await expect.poll(() => photo.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThanOrEqual(960);
   }
 
   await intro.getByRole('button', { name: 'تخطي', exact: true }).click();
@@ -241,4 +263,23 @@ test('new visitors can swipe through the seven school photos and skip the introd
   expect(await page.evaluate(() => localStorage.getItem('qc.onboarding.completed'))).toBe('1');
   await page.reload();
   await expect(intro).toHaveCount(0);
+});
+
+test('welcome text and sign-in stay ready while a slide image is delayed', async ({ page }) => {
+  await page.route('**/api/**', route => route.fulfill({ json: {} }));
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/\/onboarding\/school-6(?:-compact)?\.webp$/, async route => {
+    await held;
+    await route.continue();
+  });
+  try {
+    await page.goto('/login', { waitUntil: 'domcontentloaded' });
+    await page.locator('.school-welcome-actions button:last-child').click();
+    await expect(page.locator('.school-welcome-progress button').nth(1)).toHaveAttribute('aria-current', 'step', { timeout: 1200 });
+    await page.locator('.school-onboarding-skip').click();
+    await expect(page.locator('#video-login-username')).toBeEditable();
+  } finally {
+    release();
+  }
 });

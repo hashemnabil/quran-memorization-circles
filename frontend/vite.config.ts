@@ -56,7 +56,7 @@ export default defineConfig({
   }, {
     name: 'complete-offline-shell',
     generateBundle(_options, bundle) {
-      const schoolPhotos = Array.from({ length: 7 }, (_, index) => `/onboarding/school-${index + 1}.webp`);
+      const schoolPhotos = Array.from({ length: 7 }, (_, index) => [`/onboarding/school-${index + 1}.webp`, `/onboarding/school-${index + 1}-compact.webp`]).flat();
       const photoDigest = createHash('sha256');
       for (const photo of schoolPhotos) photoDigest.update(readFileSync(path.join(__dirname, 'public', photo)));
       const template = readFileSync(path.resolve(__dirname, 'src/service-worker.template.js'), 'utf8')

@@ -1,6 +1,6 @@
-﻿import { useEffect, useRef, useState, type TouchEvent } from 'react';
+﻿import { useRef, useState, type TouchEvent } from 'react';
 import { IconChevronLeft } from '@/components/ui/Icons';
-import { schoolPhoto } from '@/config/school-photos';
+import { compactSchoolPhoto, preloadSchoolPhoto, schoolPhoto, schoolPhotoCompactMedia } from '@/config/school-photos';
 import './FirstUseOnboarding.css';
 
 const slides = [
@@ -15,31 +15,12 @@ const slides = [
 
 export default function FirstUseOnboarding({ onComplete }: { onComplete: () => void }) {
   const [index, setIndex] = useState(0);
-  const requested = useRef(0);
   const pointer = useRef<{ x: number; y: number }>();
   const slide = slides[index];
   const next = slides[index + 1];
 
-  useEffect(() => {
-    if (!next) return;
-    const image = new Image();
-    image.fetchPriority = 'low';
-    image.src = next.image;
-    void image.decode().catch(() => {});
-  }, [next]);
-
-  async function showSlide(step: number) {
-    const target = Math.max(0, Math.min(slides.length - 1, step));
-    const request = ++requested.current;
-    if (target === index) return;
-    const image = new Image();
-    image.src = slides[target].image;
-    try {
-      await image.decode();
-    } catch {
-      return;
-    }
-    if (requested.current === request) setIndex(target);
+  function showSlide(step: number) {
+    setIndex(Math.max(0, Math.min(slides.length - 1, step)));
   }
 
   function finish() {
@@ -59,7 +40,7 @@ export default function FirstUseOnboarding({ onComplete }: { onComplete: () => v
     if (!start || !point) return;
     const distance = point.clientX - start.x;
     if (Math.abs(distance) < 60 || Math.abs(point.clientY - start.y) > 60) return;
-    void showSlide(index + (distance > 0 ? 1 : -1));
+    showSlide(index + (distance > 0 ? 1 : -1));
   }
 
   return (
@@ -70,25 +51,34 @@ export default function FirstUseOnboarding({ onComplete }: { onComplete: () => v
           <img src="/onboarding/school-emblem-transparent.png" alt="شعار المدرسة" width={76} height={76} />
           <button type="button" className="school-onboarding-skip" onClick={finish}>تخطي</button>
         </header>
-        <div className="school-welcome-photo" aria-hidden="true">
-          <img src={slide.image} alt="" fetchPriority="high" />
-        </div>
-        <section aria-live="polite">
-          <div key={index} className="school-welcome-copy">
-            <h1>{slide.title}</h1>
-            <p>{slide.text}</p>
+        <div className="school-welcome-stage">
+          <div className="school-welcome-photo" aria-hidden="true">
+            <picture key={slide.image}>
+              <source media={schoolPhotoCompactMedia} srcSet={compactSchoolPhoto(slide.image)} />
+              <img src={slide.image} alt="" fetchPriority="high" decoding="async"
+                onLoad={event => {
+                  event.currentTarget.dataset.loaded = 'true';
+                  if (next) preloadSchoolPhoto(next.image);
+                }} />
+            </picture>
           </div>
-        </section>
+          <section aria-live="polite">
+            <div key={index} className="school-welcome-copy">
+              <h1>{slide.title}</h1>
+              <p>{slide.text}</p>
+            </div>
+          </section>
+        </div>
         <footer>
           <div className="school-welcome-progress" role="group" aria-label="خطوات الترحيب">
             {slides.map((item, step) => (
               <button type="button" key={item.title} aria-label={'عرض الخطوة ' + (step + 1)}
-                aria-current={step === index ? 'step' : undefined} onClick={() => void showSlide(step)}><span /></button>
+                aria-current={step === index ? 'step' : undefined} onClick={() => showSlide(step)}><span /></button>
             ))}
           </div>
           <div className="school-welcome-actions">
-            {index > 0 && <button type="button" onClick={() => void showSlide(index - 1)}>السابق</button>}
-            <button type="button" onClick={() => next ? void showSlide(index + 1) : finish()}>
+            {index > 0 && <button type="button" onClick={() => showSlide(index - 1)}>السابق</button>}
+            <button type="button" onClick={() => next ? showSlide(index + 1) : finish()}>
               {next ? 'التالي' : 'ابدأ الآن'}<IconChevronLeft size={18} aria-hidden="true" />
             </button>
           </div>

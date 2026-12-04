@@ -3,7 +3,8 @@ const CACHE_NAME = '__SHELL_CACHE_NAME__';
 const PRECACHE_ASSETS = __PRECACHE_ASSETS__;
 const APP_SHELL = '/';
 const CACHE_PREFIX = 'quran-circles-shell-';
-const VOICE_MODEL_CACHE = 'quran-circles-voice-model';
+// Remove the retired speech model cache when upgrading an existing install.
+const RETIRED_MODEL_CACHE = 'quran-circles-voice-model';
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -22,18 +23,6 @@ self.addEventListener('install', (event) => {
       // rather than activating a partial cache and deleting the previous version.
       const assetResponses = await Promise.all(assets.map(async (asset) => {
         const pathname = new URL(asset).pathname;
-        if (pathname.startsWith('/voice-model/')) {
-          const modelCache = await caches.open(VOICE_MODEL_CACHE);
-          const saved = await modelCache.match(asset);
-          if (!saved) {
-            const modelFile = await fetch(asset);
-            if (modelFile.status !== 200 || modelFile.headers.get('Content-Type')?.includes('text/html')) {
-              throw new Error(`Unable to cache model asset: ${asset}`);
-            }
-            await modelCache.put(asset, modelFile);
-          }
-          return null;
-        }
         const isSound = pathname.startsWith('/sounds/');
         let assetResponse = await fetch(asset, { cache: 'reload', ...(isSound ? { headers: { Range: 'bytes=0-' } } : {}) });
         if (!assetResponse.ok) throw new Error(`Unable to cache app asset: ${asset}`);
@@ -58,7 +47,7 @@ self.addEventListener('install', (event) => {
       }));
 
       await cache.put(APP_SHELL, response);
-      await Promise.all(assetResponses.filter(Boolean).map(([asset, assetResponse]) => cache.put(asset, assetResponse)));
+      await Promise.all(assetResponses.map(([asset, assetResponse]) => cache.put(asset, assetResponse)));
       await self.skipWaiting();
     } catch (error) {
       if (!existed) await caches.delete(CACHE_NAME);
@@ -71,7 +60,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+        keys.filter((key) => key === RETIRED_MODEL_CACHE || (key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME))
           .map((key) => caches.delete(key)),
       ))
       .then(() => self.clients.claim()),
@@ -129,16 +118,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (url.pathname.startsWith('/voice-model/')) {
-    event.respondWith((async () => {
-      const modelCache = await caches.open(VOICE_MODEL_CACHE);
-      const cached = await modelCache.match(request.url);
-      return cached ?? fetch(request);
-    })());
-    return;
-  }
-
-  if (url.pathname.startsWith('/mushaf/') || url.pathname.startsWith('/assets/') || url.pathname.startsWith('/sounds/') || url.pathname === '/voice-mic-worklet.js' || url.pathname === '/prayer-mosque.jpg' || url.pathname === '/manifest.webmanifest' || url.pathname === '/favicon.ico' || url.pathname.startsWith('/icons/')) {
+  if (url.pathname.startsWith('/mushaf/') || url.pathname.startsWith('/assets/') || url.pathname.startsWith('/sounds/') || url.pathname === '/prayer-mosque.jpg' || url.pathname === '/manifest.webmanifest' || url.pathname === '/favicon.ico' || url.pathname.startsWith('/icons/')) {
     event.respondWith((async () => {
       // Vite can add Vary: Origin. Module-script requests carry Origin while
       // worker precache requests do not; immutable public assets are identical.

@@ -5,11 +5,9 @@ import {SURAHS} from '@/lib/quran-surahs';
 import {LearningSettingsModal} from '@/components/LearningSettingsModal';
 import {db} from '@/lib/db';
 import {dataKey} from '@/lib/local-encryption';
-import { VoiceMushafSession } from '@/components/VoiceMushafSession';
-import { prepareVoiceEngine, type VoicePreparation } from '@/lib/prepare-voice-engine';
 import {resolveRules,scoreSession,type LearningRules,type WordError,type TypeCounter} from '@/lib/learning-rules';
 import { notifyWriteSuccess } from '@/lib/write-feedback';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -392,38 +390,11 @@ export default function RecitationsPage() {
 }
 
 export function RecitationFormModal({ defaultCircleId, student, defaultType = 'MEMORIZATION', allowedTypes, onClose }: { defaultCircleId?: string; student?: Student; defaultType?: RecitationType; allowedTypes?: readonly RecitationType[]; onClose: () => void }) {
-  const voicePreparation = useRef<VoicePreparation>();
-  const [voiceDownload, setVoiceDownload] = useState<number>();
-  useEffect(() => {
-    if (!window.Worker || !navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return;
-    let active = true;
-    try {
-      const preparation = prepareVoiceEngine(mb => { if (active) setVoiceDownload(mb); });
-      voicePreparation.current = preparation;
-      void preparation.ready.then(
-        () => { if (active) setVoiceDownload(undefined); },
-        () => {
-          if (voicePreparation.current === preparation) voicePreparation.current = undefined;
-          if (active) setVoiceDownload(undefined);
-        },
-      );
-    } catch { /* Starting a voice session can retry preparation. */ }
-    return () => {
-      active = false;
-      voicePreparation.current?.stop();
-      voicePreparation.current = undefined;
-    };
-  }, []);
-  const takePreparedEngine = () => {
-    const preparation = voicePreparation.current;
-    voicePreparation.current = undefined;
-    return preparation;
-  };
   const queryClient = useQueryClient();
   const accountId=useAuthStore(s=>s.user?.id??'');
   const draftKey=accountId+':recitationDraft:'+defaultType+':'+(student?.id??defaultCircleId??'new');
   const confirmDraft=useConfirm();const [dirty,setDirty]=useState(false);
-  const [restored,setRestored]=useState(false);const [draftRules,setDraftRules]=useState<LearningRules>();const [wordErrors,setWordErrors]=useState<WordError[]>([]);const [showMushaf,setShowMushaf]=useState<'manual' | 'voice' | null>(null);
+  const [restored,setRestored]=useState(false);const [draftRules,setDraftRules]=useState<LearningRules>();const [wordErrors,setWordErrors]=useState<WordError[]>([]);const [showMushaf,setShowMushaf]=useState(false);
   const [circleId, setCircleId] = useState(student?.circleId ?? defaultCircleId ?? '');
   const [form, setForm] = useState({
     studentId: student?.id ?? '',
@@ -532,18 +503,6 @@ export function RecitationFormModal({ defaultCircleId, student, defaultType = 'M
     setForm(current => withWordCounts(current, next));
     setWordErrors(next);
   };
-  const summarizeVoice = (next: WordError[]) => {
-    const counts = withWordCounts(form, next);
-    try {
-      const score = scoreSession({ ...counts, versesCount, wordErrors: next }, learning);
-      const points = Math.round(score.points * learning.weights.recitation * 100) / 100;
-      return `النقاط ${points} · الأخطاء ${counts.mistakes} · التنبيهات ${counts.warnings} · التجويد ${counts.tajweedErrors}`;
-    } catch {
-      return 'راجع عدادات الأخطاء لإظهار النقاط.';
-    }
-  };
-
-  const validVoiceRange = !!fromSurah && !!toSurah && Array.of(form.fromAyah, form.toAyah).every(Number.isInteger) && form.fromAyah >= 1 && form.toAyah >= 1 && form.fromAyah <= fromSurah.ayahs && form.toAyah <= toSurah.ayahs && versesCount > 0;
   const mushafRange = { from: fromSurah?.number ?? 78, fromAyah: form.fromAyah, to: toSurah?.number ?? 78, toAyah: form.toAyah };
 
   const changeTypeCounter=(typeId:string,count:number)=>{setDirty(true);const type=learning.types.find(t=>t.id===typeId)!;setForm(f=>{const previous=f.typeCounters?.find(t=>t.typeId===typeId)?.count??0;const key=type.category==='mistake'?'mistakes':type.category==='warning'?'warnings':'tajweedErrors';return {...f,[key]:Math.max(0,f[key]-previous)+count,typeCounters:[...(f.typeCounters??[]).filter(t=>t.typeId!==typeId),{typeId,count}]}})};
@@ -681,11 +640,8 @@ export function RecitationFormModal({ defaultCircleId, student, defaultType = 'M
         <details className="sm:col-span-2 rounded-xl border p-3"><summary className="cursor-pointer font-bold">تفصيل العدادات حسب نوع الخطأ</summary><div className="mt-3 grid gap-3 sm:grid-cols-2">{learning.types.filter(t=>t.enabled&&t.mode!=='mushaf').map(t=>{const count=form.typeCounters?.find(c=>c.typeId===t.id)?.count??0;return <div key={t.id}>{counterControl(t.label,count,()=>changeTypeCounter(t.id,Math.min(9999,count+1)),()=>changeTypeCounter(t.id,Math.max(0,count-1)),`خصم ${t.penalty}`)}</div>;})}</div></details>
         <div className="sm:col-span-2">
           <div className="flex flex-wrap gap-2">
-            <Button disabled={!form.studentId || !validVoiceRange || !restored || (!learningData && !draftRules)} onClick={() => setShowMushaf('voice')}>تسميع صوتي على المصحف</Button>
-            <Button variant="secondary" onClick={() => setShowMushaf('manual')}>الأخطاء على المصحف ({wordErrors.length})</Button>
+            <Button variant="secondary" onClick={() => setShowMushaf(true)}>الأخطاء على المصحف ({wordErrors.length})</Button>
           </div>
-          {(!form.studentId || !validVoiceRange) && <p className="mt-2 text-xs text-slate-600">اختر الطالب وحدّد بداية الآيات ونهايتها لتفعيل التسميع الصوتي.</p>}
-          {voiceDownload !== undefined && <p className="mt-2 text-xs text-slate-600">جارٍ تجهيز نموذج التسميع · {voiceDownload} م.ب</p>}
         </div>
         <div className="sm:col-span-2 rounded-xl bg-gold-50 px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -701,9 +657,7 @@ export function RecitationFormModal({ defaultCircleId, student, defaultType = 'M
         <Textarea label="ملاحظات" value={form.notes} onChange={(e) => set('notes', e.target.value)} className="sm:col-span-2" />
       </div>
     </Modal>
-    {showMushaf === 'manual' && <MushafReader rules={learning} errors={wordErrors} onChange={changeWordErrors} onClose={() => setShowMushaf(null)} range={mushafRange}/>}
-    {showMushaf === 'voice' && <VoiceMushafSession rules={learning} errors={wordErrors} onChange={changeWordErrors} onClose={() => setShowMushaf(null)} range={mushafRange} summarize={summarizeVoice} takePreparedEngine={takePreparedEngine} preparationProgress={voiceDownload}
-      context={`${student?.fullName ?? students?.find(item => item.id === form.studentId)?.fullName ?? ''} · ${form.fromSurah} ${form.fromAyah} – ${form.toSurah} ${form.toAyah}`}/>}
+    {showMushaf && <MushafReader rules={learning} errors={wordErrors} onChange={changeWordErrors} onClose={() => setShowMushaf(false)} range={mushafRange}/>}
     </>
   );
 }

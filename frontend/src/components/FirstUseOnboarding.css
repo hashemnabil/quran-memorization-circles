@@ -9,19 +9,22 @@
   color: #fff;
 }
 
-.school-welcome-photo,
-.school-welcome::after {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+.school-welcome-photo {
+  display: grid;
+  place-items: center;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-block: .75rem;
 }
-
-.school-welcome-photo { z-index: -2; overflow: hidden; }
-.school-welcome-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.school-welcome::after {
-  content: '';
-  z-index: -1;
-  background: linear-gradient(180deg, #092d2d84, transparent 32%, #092d2dbb 68%, #092d2d 100%);
+.school-welcome-photo img {
+  display: block;
+  width: 100%;
+  max-width: min(52rem, 72dvh);
+  max-height: 54dvh;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  border-radius: .9rem;
+  filter: contrast(1.03) saturate(1.04);
 }
 
 .school-welcome-layout {
@@ -36,8 +39,13 @@
 
 .school-welcome header, .school-welcome-actions { display: flex; gap: 12px; }
 .school-welcome header { justify-content: space-between; align-items: center; }
-.school-welcome header img { object-fit: contain; }
-.school-welcome section { margin-top: auto; padding-top: clamp(2rem, 24dvh, 18rem); }
+.school-welcome header img {
+  object-fit: contain;
+  background: #fff;
+  border-radius: 50%;
+  padding: .15rem;
+}
+.school-welcome section { padding-top: .25rem; }
 .school-welcome h1 { font-size: clamp(1.5rem, 6vw, 3.5rem); font-weight: 800; line-height: 1.3; }
 .school-welcome p { max-width: 35rem; margin-top: .65rem; line-height: 1.8; }
 .school-welcome footer { margin-top: .5rem; }
@@ -67,7 +75,6 @@
 .school-welcome button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
 
 @media (max-height: 520px) {
-  .school-welcome section { padding-top: 2rem; }
   .school-welcome header img { width: 52px; height: 52px; }
 }
 

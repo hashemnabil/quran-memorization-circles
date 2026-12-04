@@ -93,8 +93,19 @@ public class ReleaseBridgeTest {
             awaitWebValue(instrumentation, activity, "document.readyState", "\"complete\"");
             awaitWebValue(instrumentation, activity,
                 "!!document.querySelector('.school-onboarding-skip') || !!document.getElementById('video-login-username')", "true");
+            evaluate(instrumentation, activity, "localStorage.removeItem('qc.onboarding.completed'); location.reload()");
+            awaitWebValue(instrumentation, activity,
+                "document.querySelector('.school-welcome-photo img')?.naturalWidth", "1280");
+            for (int photo : new int[]{6, 1, 2, 5, 4, 3}) {
+                evaluate(instrumentation, activity, "document.querySelector('.school-welcome-actions button:last-child').click()");
+                awaitWebValue(instrumentation, activity,
+                    "(() => { const image = document.querySelector('.school-welcome-photo img'); "
+                    + "return image?.src.endsWith('/school-" + photo + ".webp') && image.naturalWidth >= 1280; })()", "true");
+            }
             evaluate(instrumentation, activity, "document.querySelector('.school-onboarding-skip')?.click()");
             awaitWebValue(instrumentation, activity, "!!document.getElementById('video-login-username')", "true");
+            awaitWebValue(instrumentation, activity,
+                "document.querySelector('.school-login-photo')?.naturalWidth", "1600");
             instrumentation.runOnMainSync(() -> activity.getBridge().getWebView().requestFocus());
             evaluate(instrumentation, activity, "const username=document.getElementById('video-login-username');username.value='keyboard-smoke';username.focus()");
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER);

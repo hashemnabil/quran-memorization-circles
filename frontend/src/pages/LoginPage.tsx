@@ -47,7 +47,7 @@ export default function LoginPage() {
 
   return (
     <main className="school-login" dir="rtl">
-      <img className="school-login-photo" src={schoolPhoto(3)} alt="" aria-hidden="true" />
+      <img className="school-login-photo" src={schoolPhoto(3)} fetchPriority="high" alt="" aria-hidden="true" />
       <div className="school-login-shell">
         <header className="school-login-brand">
           <img src="/onboarding/school-emblem-transparent.png" alt="شعار المدرسة" width={120} height={120} />

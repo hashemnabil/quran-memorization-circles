@@ -4,9 +4,8 @@ import { productionCsp } from './src/lib/security-csp';
 import { adhanRecordings, adhanRecordingUrl, type AdhanRecording } from './src/lib/adhan-recordings';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import voiceModel from './voice-model.json';
 
 const BACKEND = process.env.VITE_PROXY_TARGET || 'http://127.0.0.1:3000';
 
@@ -30,7 +29,6 @@ function proxy(options: ProxyOptions = {}): ProxyOptions {
 }
 
 export default defineConfig({
-  worker: { format: 'es' },
   define: {
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(releaseVersion().version),
     'import.meta.env.VITE_APP_BUILD': JSON.stringify(process.env.ANDROID_VERSION_CODE || process.env.VERSION_CODE || process.env.GITHUB_SHA?.slice(0,12) || 'local'),
@@ -60,23 +58,12 @@ export default defineConfig({
     generateBundle(_options, bundle) {
       const template = readFileSync(path.resolve(__dirname, 'src/service-worker.template.js'), 'utf8');
       const assets = Object.keys(bundle).filter((name) => /\.(?:js|css|woff2)$/.test(name)).sort().map((name) => `/${name}`);
-      const voiceAssets = Object.entries(voiceModel.files).map(([file, bytes]) => {
-        const asset = `/voice-model/${voiceModel.revision}/${file}`;
-        const info = statSync(path.join(__dirname, 'public', asset), { throwIfNoEntry: false });
-        if (!info?.size || (bytes !== null && info.size !== bytes)) {
-          throw new Error(`Missing or incomplete bundled model file ${asset}. Run npm run prebuild.`);
-        }
-        return asset;
-      });
-      voiceAssets.push('/voice-mic-worklet.js', ...Object.keys(bundle)
-        .filter(name => /^assets\/ort-wasm.*\.(?:mjs|wasm)$/.test(name)).map(name => `/${name}`));
       const adhanAssets = (Object.keys(adhanRecordings) as AdhanRecording[]).map(adhanRecordingUrl);
       const onboardingAssets = ['/onboarding/school-emblem-transparent.png'];
-      const digest = createHash('sha256').update(template).update(JSON.stringify([...assets, ...voiceAssets]));
+      const digest = createHash('sha256').update(template).update(JSON.stringify(assets));
       for (const recording of [...adhanAssets, ...onboardingAssets]) digest.update(recording).update(readFileSync(path.join(__dirname, 'public', recording)));
-      digest.update(readFileSync(path.resolve(__dirname, 'public/voice-mic-worklet.js')));
       const worker = template.replace('__SHELL_CACHE_NAME__', `quran-circles-shell-${digest.digest('hex').slice(0, 20)}`)
-        .replace('__PRECACHE_ASSETS__', JSON.stringify([...assets, ...voiceAssets, '/theme-init.js', '/favicon.svg', '/manifest.webmanifest', '/brand-logo.png', '/prayer-mosque.jpg', '/icons/icon-192.png', '/icons/icon-512.png', ...onboardingAssets, ...adhanAssets, '/sounds/calm.wav', '/sounds/electronic.wav', '/sounds/clear.wav', '/sounds/school.wav', '/sounds/soft.wav', '/sounds/bright.wav', '/sounds/pulse.wav']));
+        .replace('__PRECACHE_ASSETS__', JSON.stringify([...assets, '/theme-init.js', '/favicon.svg', '/manifest.webmanifest', '/brand-logo.png', '/prayer-mosque.jpg', '/icons/icon-192.png', '/icons/icon-512.png', ...onboardingAssets, ...adhanAssets, '/sounds/calm.wav', '/sounds/electronic.wav', '/sounds/clear.wav', '/sounds/school.wav', '/sounds/soft.wav', '/sounds/bright.wav', '/sounds/pulse.wav']));
       this.emitFile({ type: 'asset', fileName: 'service-worker.js', source: worker });
       const siteUrl = (process.env.VITE_SITE_URL || 'https://quran-frontend-sknr.onrender.com').replace(/\/$/, '');
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\nSitemap: ${siteUrl}/sitemap.xml\n` });
@@ -90,7 +77,7 @@ export default defineConfig({
     },
   }],
   resolve: {
-    alias: { '@': path.resolve(__dirname, './src'), 'onnxruntime-web/webgpu': 'onnxruntime-web/wasm' },
+    alias: { '@': path.resolve(__dirname, './src') },
   },
   server: {
     port: 5173,

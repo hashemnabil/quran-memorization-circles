@@ -4,6 +4,11 @@ import { resolveRules } from '../src/lib/learning-rules';
 import { SURAHS } from '../src/lib/quran-surahs';
 test('Mushaf uses selectable words, two-tap errors, undo and encrypted draft restoration on mobile', async ({ page }) => {
     test.setTimeout(90000);
+    const speechAssets: string[] = [];
+    page.on('request', request => {
+        const path = new URL(request.url()).pathname;
+        if (/voice-(?:model|recitation|mic-worklet)|ort-wasm|\.onnx$/.test(path)) speechAssets.push(path);
+    });
     const user = { id: '00000000-0000-4000-8000-000000000151', username: 'mushaf-test', fullName: 'معلم المصحف', role: 'ADMIN', isActive: true, mustChangePassword: false };
     const circle = { id: '00000000-0000-4000-8000-000000000152', name: 'حلقة المصحف', code: 'M-1' };
     const student = { id: '00000000-0000-4000-8000-000000000153', fullName: 'طالب المصحف', code: 'MS-1', circleId: circle.id, status: 'ACTIVE' };
@@ -61,6 +66,7 @@ test('Mushaf uses selectable words, two-tap errors, undo and encrypted draft res
     await expect(page.getByRole('group', { name: 'عدد التنبيهات', exact: true }).locator('output')).toHaveText('1');
     await page.getByRole('button', { name: /الأخطاء على المصحف/ }).click();
     await expect(page.locator('.marked-warning')).toHaveCount(1);
+    expect(speechAssets).toEqual([]);
 });
 
 test('standalone mushaf is available from navigation for students and supports page browsing', async ({ page }) => {

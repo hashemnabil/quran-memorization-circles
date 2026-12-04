@@ -13,6 +13,7 @@ import {
   IconSchool,
   IconCircleGroup,
   IconClipboard,
+  IconClock,
   IconDashboard,
   IconExchange,
   IconGraduation,
@@ -38,7 +39,7 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-const ALL: Role[] = ['ADMIN', 'SUPERVISOR', 'TEACHER', 'EXAM_COMMITTEE', 'SUPPORT', 'STUDENT'];
+const ALL: Role[] = ['ADMIN', 'SUPERVISOR', 'TEACHER', 'SUPPORT', 'STUDENT'];
 
 /**
  * The single source of truth for the sidebar. Each entry declares which roles
@@ -50,8 +51,17 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/', label: 'الرئيسية', icon: <IconDashboard size={19} />, roles: ALL },
       { to: '/student-ranking', label: 'ترتيب الطلاب', icon: <IconAward size={19} />, roles: ALL },
+    ],
+  },
+  {
+    title: 'العبادات',
+    items: [
       { to: '/mushaf', label: 'المصحف الشريف', icon: <IconBook size={19} />, roles: ALL },
-      
+      { to: '/adhkar', label: 'الأذكار', icon: <IconBook size={19} />, roles: ALL },
+      { to: '/prayer-times', label: 'الصلوات', icon: <IconClock size={19} />, roles: ALL },
+      { to: '/allah-names', label: 'أسماء الله الحسنى', icon: <IconBook size={19} />, roles: ALL },
+      { to: '/hadiths', label: 'الأحاديث النبوية', icon: <IconBook size={19} />, roles: ALL },
+      { to: '/tasbih', label: 'المسبحة', icon: <IconCircleGroup size={19} />, roles: ALL },
     ],
   },
   {
@@ -88,11 +98,11 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/students', label: 'الطلاب', icon: <IconGraduation size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER'] },
       { to: '/students/achievements', label: 'إنجازات الطلاب', icon: <IconBook size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER'] },
       { to: '/attendance', label: 'الحضور والغياب', icon: <IconClipboard size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER'] },
-      { to: '/absence-permissions', label: 'إذن الغياب', icon: <IconCalendar size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER', 'STUDENT', 'SUPPORT', 'EXAM_COMMITTEE'] },
+      { to: '/absence-permissions', label: 'إذن الغياب', icon: <IconCalendar size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER', 'STUDENT', 'SUPPORT'] },
       { to: '/student-summons', label: 'استدعاءات الطلاب', icon: <IconBell size={19} />, roles: ['ADMIN'] },
       { to: '/recitations', label: 'التسميع اليومي', icon: <IconBook size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER'] },
       { to: '/student-accounts', label: 'حسابات الطلاب', icon: <IconUsers size={19} />, roles: ['ADMIN'] },
-      { to: '/exams', label: 'الاختبارات والنتائج', icon: <IconAward size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER', 'EXAM_COMMITTEE'] },
+      { to: '/exams', label: 'الاختبارات والنتائج', icon: <IconAward size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER'] },
       { to: '/transfers', label: 'نقل الطالب', icon: <IconExchange size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER'] },
       { to: '/suspensions', label: 'فصل الطالب', icon: <IconPause size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER'] },
     ],
@@ -149,7 +159,8 @@ export const NAV_GROUPS: NavGroup[] = [
 ];
 NAV_GROUPS.push({ title: 'المشاركة', items: [{ to: '/donations', label: 'التبرعات', icon: <IconHeart size={19} />, roles: ALL }] });
 const SECTION_PATHS = [
-  ['الرئيسية', ['/','/student-ranking','/mushaf']],
+  ['الرئيسية', ['/','/student-ranking']],
+  ['العبادات', ['/mushaf','/adhkar','/prayer-times','/allah-names','/hadiths','/tasbih']],
   ['المتابعة اليومية', ['/attendance','/recitations','/exams','/staff/attendance','/teacher-duties']],
   ['الأذونات', ['/absence-permissions','/student-summons']],
   ['الطلاب والحلقات', ['/students','/students/achievements','/student-accounts','/circles','/courses','/transfers','/suspensions']],

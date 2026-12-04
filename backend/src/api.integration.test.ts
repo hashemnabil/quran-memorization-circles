@@ -45,19 +45,21 @@ test('role workflows and production security regressions over HTTP', { timeout: 
     const passwordHash = await bcrypt.hash(password, 4);
     for (const role of Object.values(Role)) {
       const id = randomUUID(); ids[role] = id;
-      await db.user.create({ data: { id, username: `test${role.toLowerCase().replace(/_/g, '')}${suffix}`, fullName: `Test ${role}`, role, passwordHash } });
+      await db.user.create({ data: { id, username: `test${role.toLowerCase().replace(/_/g, '')}${suffix}`, fullName: `Test ${role}`, role, passwordHash, isActive: role !== Role.EXAM_COMMITTEE } });
     }
     teacherId = (await db.teacherProfile.create({ data: { userId: ids.TEACHER! } })).id;
-    await t.test('all enabled roles can login and parent portal remains disabled', async () => {
+    await t.test('enabled roles can log in while retired roles are blocked', async () => {
       for (const role of Object.values(Role)) {
         const user = await db.user.findUniqueOrThrow({ where: { id: ids[role]! } });
-        if (role === Role.PARENT) { await request('POST', '/auth/login', undefined, { username: user.username, password }, 401); continue; }
+        if (role === Role.PARENT || role === Role.EXAM_COMMITTEE) { await request('POST', '/auth/login', undefined, { username: user.username, password }, 401); continue; }
         sessions[role] = await request('POST', '/auth/login', undefined, { username: user.username, password }, 200);
         assert.equal((await request('GET', '/auth/me', role)).id, user.id);
       }
       // Legacy access tokens also cannot reopen the disabled parent portal.
       sessions.PARENT = { accessToken: await app.get(JwtService).signAsync({ sub: ids.PARENT, role: Role.PARENT }) };
+      sessions.EXAM_COMMITTEE = { accessToken: await app.get(JwtService).signAsync({ sub: ids.EXAM_COMMITTEE, role: Role.EXAM_COMMITTEE }) };
       await request('GET', '/auth/me', Role.PARENT, undefined, 401);
+      await request('GET', '/auth/me', Role.EXAM_COMMITTEE, undefined, 401);
       await request('GET', '/users', undefined, undefined, 401);
       assert.equal((await request('GET', '/health')).status, 'ok');
     });
@@ -171,7 +173,7 @@ test('role workflows and production security regressions over HTTP', { timeout: 
       await request('GET', `/support/${deletion.id}`, Role.TEACHER, undefined, 403);
       await request('GET', `/support/${deletion.id}`, Role.STUDENT);
       assert(await db.user.findUnique({ where: { id: ids.STUDENT } }));
-      await request('GET', `/exams/eligibility/${hiddenStudent.id}`, Role.EXAM_COMMITTEE, undefined, 403);
+      await request('GET', `/exams/eligibility/${hiddenStudent.id}`, Role.EXAM_COMMITTEE, undefined, 401);
     });
     await t.test('chat directory and writes enforce student, teacher and supervisor relationships', async () => {
       const stranger = await db.user.create({ data: { username: `stranger${suffix}`, fullName: 'Unrelated student', role: Role.STUDENT, passwordHash } });
@@ -182,7 +184,7 @@ test('role workflows and production security regressions over HTTP', { timeout: 
           { role: Role.STUDENT, allowed: [ids.ADMIN!, ids.TEACHER!, ids.SUPERVISOR!], denied: [stranger.id, ids.SUPPORT!, ids.EXAM_COMMITTEE!] },
           { role: Role.TEACHER, allowed: [ids.ADMIN!, ids.STUDENT!], denied: [stranger.id, ids.SUPERVISOR!, ids.SUPPORT!] },
           { role: Role.SUPERVISOR, allowed: [ids.ADMIN!, ids.TEACHER!, ids.STUDENT!], denied: [stranger.id, ids.SUPPORT!, ids.EXAM_COMMITTEE!] },
-          { role: Role.ADMIN, allowed: [ids.STUDENT!, ids.TEACHER!, ids.SUPERVISOR!, ids.SUPPORT!, ids.EXAM_COMMITTEE!, stranger.id], denied: [] },
+          { role: Role.ADMIN, allowed: [ids.STUDENT!, ids.TEACHER!, ids.SUPERVISOR!, ids.SUPPORT!, stranger.id], denied: [ids.EXAM_COMMITTEE!] },
         ];
         for (const rule of rules) {
           const directory = await request('GET', '/users/directory', rule.role);
@@ -276,13 +278,13 @@ test('role workflows and production security regressions over HTTP', { timeout: 
       await request('GET', '/reports?type=students&track=CIRCLE', Role.TEACHER, undefined, 403);
       const report = await request('GET', '/reports?type=students&track=CIRCLE', Role.ADMIN);
       assert.equal(report.rows.some((row: any) => row['الطالب'] === student.fullName), true);
-      await request('GET', '/recitations', Role.EXAM_COMMITTEE, undefined, 403);
+      await request('GET', '/recitations', Role.EXAM_COMMITTEE, undefined, 401);
       await request('GET', '/attendance', Role.SUPPORT, undefined, 403);
       await request('POST', '/attendance', Role.STUDENT, {}, 403);
       await request('GET', `/recitations/history/2026-01-01/${hiddenCircle.id}`, Role.STUDENT, undefined, 403);
       await request('GET', `/exams/milestones/${student.id}`, Role.ADMIN);
       await request('GET', `/exams/eligibility/${student.id}`, Role.STUDENT);
-      await request('GET', '/exams/requests', Role.EXAM_COMMITTEE);
+      await request('GET', '/exams/requests', Role.EXAM_COMMITTEE, undefined, 401);
     });
     await t.test('courses, support, notifications and chat execute actual database workflows', async () => {
       course = await request('POST', '/courses', Role.ADMIN, { name: `Course ${suffix}`, code: `C${suffix}`, type: 'TAJWEED', instructorId: ids.TEACHER });
@@ -303,7 +305,7 @@ test('role workflows and production security regressions over HTTP', { timeout: 
       conversation = await request('POST', '/chat/conversations/direct', Role.TEACHER, { userId: ids.ADMIN });
       await request('POST', `/chat/conversations/${conversation.id}/messages`, Role.TEACHER, { body: 'Test message' });
       assert.equal(await db.message.count({ where: { conversationId: conversation.id } }), 1);
-      await request('GET', `/chat/conversations/${conversation.id}`, Role.EXAM_COMMITTEE, undefined, 403);
+      await request('GET', `/chat/conversations/${conversation.id}`, Role.EXAM_COMMITTEE, undefined, 401);
     });
     await t.test('certificates, requests, settings and invalid file links are checked', async () => {
       template = await request('POST', '/certificates/templates', Role.ADMIN, { name: `Template ${suffix}`, kind: 'COURSE_COMPLETION', sourceType: 'BUILDER' });

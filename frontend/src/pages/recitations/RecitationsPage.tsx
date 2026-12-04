@@ -488,7 +488,22 @@ export function RecitationFormModal({ defaultCircleId, student, defaultType = 'M
   const earnedPoints=Math.round((result?.points??0)*learning.weights.recitation*100)/100;
   const percent=result?.percent??0;
   const evaluation=result?.evaluation??'UNSATISFACTORY';
-  const changeWordErrors=(next:WordError[])=>{setDirty(true);const count=(list:WordError[],category:string)=>list.filter(e=>learning.types.find(t=>t.id===e.typeId)?.category===category).length;setForm(f=>({...f,mistakes:Math.max(0,f.mistakes-count(wordErrors,'mistake'))+count(next,'mistake'),warnings:Math.max(0,f.warnings-count(wordErrors,'warning'))+count(next,'warning'),tajweedErrors:Math.max(0,f.tajweedErrors-count(wordErrors,'tajweed'))+count(next,'tajweed')}));setWordErrors(next)};
+  const withWordCounts = (current: typeof form, next: WordError[]) => {
+    const count = (list: WordError[], category: string) =>
+      list.filter(error => learning.types.find(type => type.id === error.typeId)?.category === category).length;
+    return {
+      ...current,
+      mistakes: Math.max(0, current.mistakes - count(wordErrors, 'mistake')) + count(next, 'mistake'),
+      warnings: Math.max(0, current.warnings - count(wordErrors, 'warning')) + count(next, 'warning'),
+      tajweedErrors: Math.max(0, current.tajweedErrors - count(wordErrors, 'tajweed')) + count(next, 'tajweed'),
+    };
+  };
+  const changeWordErrors = (next: WordError[]) => {
+    setDirty(true);
+    setForm(current => withWordCounts(current, next));
+    setWordErrors(next);
+  };
+  const mushafRange = { from: fromSurah?.number ?? 78, fromAyah: form.fromAyah, to: toSurah?.number ?? 78, toAyah: form.toAyah };
 
   const changeTypeCounter=(typeId:string,count:number)=>{setDirty(true);const type=learning.types.find(t=>t.id===typeId)!;setForm(f=>{const previous=f.typeCounters?.find(t=>t.typeId===typeId)?.count??0;const key=type.category==='mistake'?'mistakes':type.category==='warning'?'warnings':'tajweedErrors';return {...f,[key]:Math.max(0,f[key]-previous)+count,typeCounters:[...(f.typeCounters??[]).filter(t=>t.typeId!==typeId),{typeId,count}]}})};
   const counterControl=(label:string,value:number,increment:()=>void,decrement:()=>void,hint?:string)=>(
@@ -623,7 +638,11 @@ export function RecitationFormModal({ defaultCircleId, student, defaultType = 'M
         {counterControl('عدد التنبيهات',form.warnings,()=>set('warnings',Math.min(9999,form.warnings+1)),()=>set('warnings',Math.max(0,form.warnings-1)),`الخصم لكل تنبيه: ${learning.warningPenalty}`)}
         {counterControl('أخطاء الأحكام والتجويد',form.tajweedErrors,()=>set('tajweedErrors',Math.min(9999,form.tajweedErrors+1)),()=>set('tajweedErrors',Math.max(0,form.tajweedErrors-1)),`الخصم لكل خطأ أحكام: ${learning.tajweedPenalty}`)}
         <details className="sm:col-span-2 rounded-xl border p-3"><summary className="cursor-pointer font-bold">تفصيل العدادات حسب نوع الخطأ</summary><div className="mt-3 grid gap-3 sm:grid-cols-2">{learning.types.filter(t=>t.enabled&&t.mode!=='mushaf').map(t=>{const count=form.typeCounters?.find(c=>c.typeId===t.id)?.count??0;return <div key={t.id}>{counterControl(t.label,count,()=>changeTypeCounter(t.id,Math.min(9999,count+1)),()=>changeTypeCounter(t.id,Math.max(0,count-1)),`خصم ${t.penalty}`)}</div>;})}</div></details>
-        <div className="sm:col-span-2"><Button variant="secondary" onClick={()=>setShowMushaf(true)}>الأخطاء على المصحف ({wordErrors.length})</Button><p className="mt-2 text-xs text-slate-500">العدادات تشمل أخطاء المصحف؛ لا تُحتسب مرتين. المسودة تُحفظ على هذا الجهاز.</p></div>
+        <div className="sm:col-span-2">
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setShowMushaf(true)}>الأخطاء على المصحف ({wordErrors.length})</Button>
+          </div>
+        </div>
         <div className="sm:col-span-2 rounded-xl bg-gold-50 px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-bold text-gold-900">النقاط المكتسبة</span>
@@ -637,6 +656,8 @@ export function RecitationFormModal({ defaultCircleId, student, defaultType = 'M
         <p className="sm:col-span-2 text-sm font-bold">التقييم التلقائي: {EVALUATION_LABELS[evaluation as keyof typeof EVALUATION_LABELS]} ({Math.round(percent)}٪)</p>
         <Textarea label="ملاحظات" value={form.notes} onChange={(e) => set('notes', e.target.value)} className="sm:col-span-2" />
       </div>
-    </Modal>{showMushaf&&<MushafReader rules={learning} errors={wordErrors} onChange={changeWordErrors} onClose={()=>setShowMushaf(false)} range={{from:fromSurah?.number??78,fromAyah:form.fromAyah,to:toSurah?.number??78,toAyah:form.toAyah}}/>}</>
+    </Modal>
+    {showMushaf && <MushafReader rules={learning} errors={wordErrors} onChange={changeWordErrors} onClose={() => setShowMushaf(false)} range={mushafRange}/>}
+    </>
   );
 }

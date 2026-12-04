@@ -300,7 +300,7 @@ for (const width of [1280, 390]) {
       }
       return route.fulfill({ json: { data: [], meta: { page: 1, total: 0, totalPages: 1, hasNextPage: false } } });
     });
-    await gotoWithLocalUnlock(page,'/dashboard');
+    await gotoWithLocalUnlock(page,'/');
     await expect(page.getByRole('button', { name: 'قائمة الحساب', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'قائمة الحساب', exact: true }).click();
     await page.getByRole('link', { name: 'الإشعارات', exact: true }).first().click();
@@ -380,11 +380,12 @@ test('notification links open their exact exam and request records offline, incl
   expect(errors).toEqual([]);
 });
 
-test('exam committee tabs work without offering forbidden student files or reports', async ({ page }) => {
-  const identity = { ...user, role: 'EXAM_COMMITTEE' };
+test('teachers open their assigned exams from a committee and can record grades', async ({ page }) => {
+  const identity = { ...user, role: 'TEACHER' };
+  const committee = { id: '40000000-0000-4000-8000-000000000003', number: '847', heldAt: '2026-10-15T10:00:00Z', location: 'Test location', members: [{userId: identity.id, name: identity.fullName}] };
   const student = fixtures.students[0];
   const request = { id: '40000000-0000-4000-8000-000000000001', status: 'PENDING', student, section: { name: 'Exam section' }, createdAt: '2026-10-15T00:00:00Z', teacher: { user: { fullName: 'Teacher' } } };
-  const exam = { ...request, id: '40000000-0000-4000-8000-000000000002', status: 'SCHEDULED', scheduledAt: '2026-10-15T10:00:00Z' };
+  const exam = { ...request, id: '40000000-0000-4000-8000-000000000002', status: 'SCHEDULED', scheduledAt: committee.heldAt, committeeId: committee.id, examinerId: identity.id, examiner: {id: identity.id, fullName: identity.fullName} };
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(identity => { localStorage.setItem('qc.accessToken', 'test-token'); localStorage.setItem('qc.offlineUser', JSON.stringify(identity)); }, identity);
   await page.route('**/api/**', route => {
@@ -396,23 +397,20 @@ test('exam committee tabs work without offering forbidden student files or repor
     if (url.pathname.endsWith('/unread-count')) return route.fulfill({ json: { count: 0 } });
     if (url.pathname.includes('/announcements')) return route.fulfill({ json: [] });
     let data: any[] = [];
+    if (url.pathname === '/api/examCommittees') return route.fulfill({ json: [committee] });
     if (url.pathname === '/api/exams/requests') data = [request];
     if (url.pathname === '/api/exams') data = url.searchParams.get('status') === 'COMPLETED' ? [] : [exam];
     if (url.pathname === '/api/exams/stats') return route.fulfill({ json: { pendingRequests: 1, scheduled: 1, completed: 0, passed: 0, failed: 0, passRate: 0 } });
     if (url.pathname === '/api/sync-all') {
-      const table = url.searchParams.get('table'); data = table === 'exams' ? [exam] : table === 'examRequests' ? [request] : [];
+      const table = url.searchParams.get('table'); data = table === 'exams' ? [exam] : table === 'examRequests' ? [request] : table === 'examCommittees' ? [committee] : [];
     }
     return route.fulfill({ json: { data, meta: { page: 1, total: data.length, totalPages: 1, hasNextPage: false } } });
   });
   await gotoWithLocalUnlock(page,'/exams');
-  await expect(page.getByRole('cell', { name: student.fullName, exact: false })).toBeVisible();
-  await expect(page.locator(`a[href="/students/${student.id}"]`)).toHaveCount(0);
+  await page.getByRole('button', { name: /لجنة 847/ }).click();
+  await expect(page.getByRole('button', { name: 'رصد العلامة', exact: true })).toBeVisible();
+  await expect(page.getByText(student.fullName, { exact: true }).first()).toBeVisible();
   await expect(page.locator('a[href="/documents/exams"]')).toHaveCount(0);
-  await page.getByRole('button', { name: /الاختبارات المجدولة/ }).click();
-  await expect(page.getByRole('cell', { name: student.fullName, exact: false })).toBeVisible();
-  await expect(page.locator(`a[href="/students/${student.id}"]`)).toHaveCount(0);
-  await page.getByRole('button', { name: 'سجل الاختبارات', exact: true }).click();
-  await expect(page.getByText('لا توجد اختبارات في السجل', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -475,8 +473,8 @@ test('administrator creates a user and student account, resets password offline 
 test('returning website users reach login without repeating onboarding', async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({ json: { name: schoolName } }));
   await gotoWithLocalUnlock(page,'/login');
-  await expect(page.getByRole('heading', { name: schoolName, exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
   await expect(page.getByRole('status', { name: 'بدء التطبيق', exact: true })).toHaveCount(0);
   await expect(page.getByRole('main', { name: 'التعريف بالتطبيق', exact: true })).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('qc.onboarding.completed'))).toBe('1');
@@ -488,7 +486,7 @@ test('returning website users reach login without repeating onboarding', async (
 test('public privacy page and support dialog work with keyboard focus contained and restored', async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({ json: { name: 'School' } }));
   await gotoWithLocalUnlock(page,'/login');
-  await page.getByRole('link', { name: 'معلومات عن البرنامج', exact: true }).click();
+  await page.getByRole('link', { name: 'عن التطبيق', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'قسم الإدارة', exact: true })).toBeVisible();
   await page.screenshot({ path: 'test-results/about-program-desktop.png', fullPage: true, animations: 'disabled' });
   await page.getByRole('link', { name: 'سياسة الخصوصية', exact: true }).click();
@@ -520,8 +518,8 @@ test('local Arabic font files and brand assets are cached before an offline logi
   expect(cached.filter(url => url.endsWith('.woff2')).length).toBe(4);
   expect(cached.some(url => url.endsWith('/brand-logo.png'))).toBe(true);
   await context.setOffline(true); await page.reload(); await unlockLocalGate(page);
-  await expect(page.getByRole('heading', { name: schoolName, exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
   expect(await page.evaluate(async () => { await document.fonts.load('16px Tajawal', 'العربية'); return document.fonts.check('16px Tajawal', 'العربية'); })).toBe(true);
 });
 
@@ -546,19 +544,26 @@ test('first launch introduces the app once and persists completion', async ({ pa
   await page.route('**/api/**', route => route.fulfill({ json: { name: 'حلقات التحفيظ' } }));
   await page.goto('/login');
   const splash = page.getByRole('status', { name: 'بدء التطبيق', exact: true });
-  await expect(page.getByRole('heading', { name: 'مرحباً بك في مدرسة عبدالله بن عمر' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'أهلاً بك في مدرسة عبدالله بن عمر' })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('qc.onboarding.completed'))).toBe(null);
   await page.evaluate(() => Promise.all(Array.from(document.images).map(image => image.decode().catch(() => undefined))));
   await page.screenshot({ path: 'test-results/native-intro.png', animations: 'disabled' });
-  await page.getByRole('button', { name: 'متابعة', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'تابع حلقاتك القرآنية' })).toBeVisible();
+  await page.getByRole('button', { name: 'التالي', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'مع القرآن نرتقي' })).toBeVisible();
   await page.screenshot({ path: 'test-results/native-intro-2.png', animations: 'disabled' });
-  await page.getByRole('button', { name: 'متابعة', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'تابع تقدمك وإنجازاتك' })).toBeVisible();
-  await page.getByRole('button', { name: 'متابعة', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'ابقَ على تواصل' })).toBeVisible();
-  await page.getByRole('button', { name: 'متابعة', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'ابدأ رحلتك مع القرآن' })).toBeVisible();
+  await page.getByRole('button', { name: 'التالي', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'نصنع جيلاً بالقرآن' })).toBeVisible();
+  await page.getByRole('button', { name: 'التالي', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'كل خطوة إنجاز' })).toBeVisible();
+  await page.getByRole('button', { name: 'التالي', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'مدرستك بين يديك' })).toBeVisible();
+  await page.getByRole('button', { name: 'السابق', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'كل خطوة إنجاز' })).toBeVisible();
+  await page.getByRole('button', { name: 'التالي', exact: true }).click();
+  await page.getByRole('button', { name: 'التالي', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'القرآن منهج حياة' })).toBeVisible();
+  await page.getByRole('button', { name: 'التالي', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'ابدأ رحلتك معنا' })).toBeVisible();
   await page.getByRole('button', { name: 'ابدأ الآن', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
   await page.reload(); await unlockLocalGate(page);
@@ -618,7 +623,19 @@ test('online reads use the server and persist the fresh record for the next offl
     await unlockLocalGate(page);
   await expect(page).not.toHaveURL(/\/login$/);
   await gotoWithLocalUnlock(page,'/students'); await expect(page.getByText(name, { exact: true }).filter({ visible: true })).toBeVisible();
-  await expect.poll(() => page.evaluate(account => new Promise(resolve => { const request = indexedDB.open('halaqatFull'); request.onsuccess = () => { const db = request.result; const read = db.transaction('meta').objectStore('meta').get(`${account}:downloadedAt`); read.onsuccess = () => { resolve(Boolean(read.result)); db.close(); }; }; }), account)).toBe(true);
+  // Full bootstrap downloads every entity and the offline sections sequentially.
+  // A visible online list only confirms the interactive read, not the durable replica.
+  // Allow the initial snapshot to finish without weakening the offline-read assertion.
+  await expect.poll(() => page.evaluate(account => new Promise<boolean>((resolve, reject) => {
+    const request = indexedDB.open('halaqatFull');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const read = db.transaction('meta').objectStore('meta').get(`${account}:downloadedAt`);
+      read.onsuccess = () => { resolve(Boolean(read.result)); db.close(); };
+      read.onerror = () => { reject(read.error); db.close(); };
+    };
+  }), account), { timeout: 25000, intervals: [500, 1000, 2000] }).toBe(true);
   name = 'تعديل جديد على الخادم'; const before = reads;
   await page.reload(); await unlockLocalGate(page); await expect(page.getByText(name, { exact: true }).filter({ visible: true })).toBeVisible(); expect(reads).toBeGreaterThan(before);
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });

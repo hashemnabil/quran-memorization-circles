@@ -15,7 +15,7 @@ const destinations: Record<string, string[]> = {
   ADMIN: ['/profile-reviews/students', '/profile-reviews/teachers', '/student-accounts', '/students', '/circles', '/teachers', '/supervisors', '/staff', '/staff/attendance', '/attendance', '/recitations', '/exams', '/courses', '/certificates-admin', '/users', '/settings', '/media-schedule', '/media-activities', '/announcements', '/teacher-duties', '/transfers', '/suspensions'],
   SUPERVISOR: ['/students', '/circles', '/teachers', '/staff', '/staff/attendance', '/attendance', '/recitations', '/exams', '/courses', '/media-activities', '/teacher-duties', '/transfers', '/suspensions'],
   TEACHER: ['/students', '/circles', '/attendance', '/recitations', '/exams', '/courses', '/teacher-duties', '/transfers', '/suspensions', '/verify-profile'],
-  EXAM_COMMITTEE: ['/exams'], SUPPORT: [],
+  SUPPORT: [],
   STUDENT: ['/student', '/my-files', '/verify-profile'],
 };
 const reports = ['attendance', 'recitations', 'exams', 'student', 'circles', 'students', 'memorization-students', 'activity-students', 'suspended-students', 'course-students', 'courses', 'course-attendance'];
@@ -39,16 +39,12 @@ for (const [role, paths] of Object.entries(destinations)) {
       await expect(page, `Role ${role} failed navigation to ${path}`).toHaveURL(url => url.pathname === path || (path === '/profile' && url.pathname === '/community/users/me') || (role === 'STUDENT' && url.pathname === '/student' && path !== '/student'));
       await expect(page.getByRole('status', { name: 'بدء التطبيق' })).not.toBeVisible();
       if (path === '/mushaf') {
-        // The standalone Mushaf is a full-screen dialog rendered in a portal,
-        // not a conventional page with a <main><h1> heading.
-        const reader = page.getByRole('dialog', { name: 'المصحف الشريف', exact: true });
+        // In browsing mode the Mushaf remains embedded in the app rather than opening a modal.
+        const reader = page.getByRole('region', { name: 'المصحف الشريف', exact: true });
         await expect(reader).toBeVisible();
         await expect(reader.getByRole('article', { name: 'صفحة 1', exact: true })).toBeVisible();
         await expect(reader).not.toContainText('تعذر تحميل');
-        // The full-screen modal intercepts subsequent sidebar clicks.
-        // Close it before continuing the shared navigation smoke test.
-        await reader.getByRole('button', { name: 'العودة للرئيسية', exact: true }).click();
-        await expect(reader).toHaveCount(0);
+        await expect(page.getByRole('dialog', { name: 'المصحف الشريف', exact: true })).toHaveCount(0);
       } else {
         await expect(page.locator('main h1').first()).toBeVisible();
         await expect(page.locator('main')).not.toContainText('تعذر تحميل');

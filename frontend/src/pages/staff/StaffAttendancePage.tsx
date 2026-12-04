@@ -21,7 +21,7 @@ import { IconCheck, IconClipboard, IconUsers } from '@/components/ui/Icons';
 import type { AttendanceStatus, Role } from '@/types';
 
 const STATUS_ORDER: AttendanceStatus[] = ['PRESENT', 'EXCUSED', 'ABSENT'];
-const STAFF_ROLES: Role[] = ['ADMIN', 'SUPERVISOR', 'TEACHER', 'EXAM_COMMITTEE', 'SUPPORT'];
+const STAFF_ROLES: Role[] = ['ADMIN', 'SUPERVISOR', 'TEACHER', 'SUPPORT'];
 
 /**
  * Attendance for the staff, mirroring the students' register: one sheet per

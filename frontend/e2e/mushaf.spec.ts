@@ -4,6 +4,11 @@ import { resolveRules } from '../src/lib/learning-rules';
 import { SURAHS } from '../src/lib/quran-surahs';
 test('Mushaf uses selectable words, two-tap errors, undo and encrypted draft restoration on mobile', async ({ page }) => {
     test.setTimeout(90000);
+    const speechAssets: string[] = [];
+    page.on('request', request => {
+        const path = new URL(request.url()).pathname;
+        if (/voice-(?:model|recitation|mic-worklet)|ort-wasm|\.onnx$/.test(path)) speechAssets.push(path);
+    });
     const user = { id: '00000000-0000-4000-8000-000000000151', username: 'mushaf-test', fullName: 'معلم المصحف', role: 'ADMIN', isActive: true, mustChangePassword: false };
     const circle = { id: '00000000-0000-4000-8000-000000000152', name: 'حلقة المصحف', code: 'M-1' };
     const student = { id: '00000000-0000-4000-8000-000000000153', fullName: 'طالب المصحف', code: 'MS-1', circleId: circle.id, status: 'ACTIVE' };
@@ -61,6 +66,7 @@ test('Mushaf uses selectable words, two-tap errors, undo and encrypted draft res
     await expect(page.getByRole('group', { name: 'عدد التنبيهات', exact: true }).locator('output')).toHaveText('1');
     await page.getByRole('button', { name: /الأخطاء على المصحف/ }).click();
     await expect(page.locator('.marked-warning')).toHaveCount(1);
+    expect(speechAssets).toEqual([]);
 });
 
 test('standalone mushaf is available from navigation for students and supports page browsing', async ({ page }) => {
@@ -79,7 +85,7 @@ test('standalone mushaf is available from navigation for students and supports p
     return route.fulfill({ json: [] });
   });
   await gotoWithLocalUnlock(page, '/mushaf');
-  const reader = page.getByRole('dialog', { name: 'المصحف الشريف' });
+  const reader = page.getByRole('region', { name: 'المصحف الشريف' });
   await expect(reader).toBeVisible();
   await expect(reader.getByRole('article', { name: 'صفحة 1' })).toBeVisible();
   await expect(reader.getByRole('button', { name: 'تفاصيل الأخطاء' })).toHaveCount(0);
@@ -93,11 +99,11 @@ test('standalone mushaf is available from navigation for students and supports p
     element.dispatchEvent(new TouchEvent('touchend', { bubbles: true, changedTouches: [new Touch({ identifier: 2, target: element, clientX: 90, clientY: 356 })] }));
   });
   await expect(reader.getByRole('article', { name: 'صفحة 1' })).toBeVisible();
-  await expect(reader.getByRole('button', { name: /التالية|السابقة/ })).toHaveCount(0);
+  await expect(reader.getByRole('button', { name: /التالية|السابقة/ })).toHaveCount(2);
   await page.reload();
   await unlockLocalGate(page);
-  const restored = page.getByRole('dialog', { name: 'المصحف الشريف' });
+  const restored = page.getByRole('region', { name: 'المصحف الشريف' });
   await expect(restored.getByRole('article', { name: 'صفحة 1' })).toBeVisible();
-  await restored.getByRole('button', { name: 'العودة للرئيسية' }).click();
-  await expect(page).toHaveURL(url => url.pathname === '/');
+  await page.getByRole('button', { name: 'الرجوع للصفحة السابقة' }).click();
+  await expect(page).toHaveURL(url => url.pathname === '/student');
 });

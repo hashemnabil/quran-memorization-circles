@@ -1956,7 +1956,7 @@ function StudentExamRequestModal({ student, onClose }: { student: Student; onClo
     >
       <div className="space-y-3">
         {isAdmin && <Select label="الإجراء" value={mode} onChange={event => setMode(event.target.value as 'request' | 'direct')}><option value="request">رفع طلب اختبار للمراجعة</option><option value="direct">اختيار لجنة وجدولة الاختبار</option></Select>}
-        {isAdmin && mode === 'direct' && <Select label="لجنة الاختبار" required value={committeeId} onChange={event => setCommitteeId(event.target.value)}><option value="">اختر اللجنة</option>{committees.data?.map(committee => <option key={committee.id} value={committee.id}>لجنة {committee.number} · {committee.heldAt.slice(0, 10)} · {committee.location}</option>)}</Select>}
+        {isAdmin && mode === 'direct' && <Select label="لجنة الاختبار" required value={committeeId} onChange={event => setCommitteeId(event.target.value)}><option value="">اختر اللجنة</option>{committees.data?.map(committee => <option key={committee.id} value={committee.id}>لجنة {committee.number} · {formatDateShort(committee.heldAt)} · {committee.location}</option>)}</Select>}
         <p className="text-sm text-slate-500">اختر المقررات المطلوبة. سيُحفظ الطلب ويظهر في طلبات الاختبار بملف الطالب وقسم الاختبارات.</p>
         {eligibilityQuery.isLoading ? <LoadingState rows={3} /> : !selectable.length ? (
           <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-500">لا توجد مقررات متاحة للطلب حالياً. تحقق من تسلسل الاختبارات أو من وجود طلب قائم.</p>

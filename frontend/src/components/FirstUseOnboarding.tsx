@@ -1,34 +1,89 @@
-import { useRef, useState } from 'react';
+﻿import { useRef, useState, type TouchEvent } from 'react';
 import { IconChevronLeft } from '@/components/ui/Icons';
+import { compactSchoolPhoto, preloadSchoolPhoto, schoolPhoto, schoolPhotoCompactMedia } from '@/config/school-photos';
+import './FirstUseOnboarding.css';
 
 const slides = [
-  { image: '/onboarding/quran-mosque.jpg', tag: 'بداية مباركة', title: 'مرحباً بك في مدرسة عبدالله بن عمر', text: 'رحلتك مع القرآن الكريم تبدأ من هنا.' },
-  { image: '/onboarding/quran-study.jpg', tag: 'حلقتك قريبة منك', title: 'تابع حلقاتك القرآنية', text: 'كل ما يتعلق بحلقات التحفيظ والمتابعة في مكان واحد.' },
-  { image: '/onboarding/quran-detail.jpg', tag: 'كل آية إنجاز', title: 'تابع تقدمك وإنجازاتك', text: 'اطّلع على نشاطك وتقدمك في حفظ القرآن الكريم.' },
-  { image: '/onboarding/quran-study.jpg', tag: 'مجتمع يجمعنا', title: 'ابقَ على تواصل', text: 'تابع الرسائل والتعليقات والإشعارات المهمة بسهولة.' },
-  { image: '/onboarding/quran-mosque.jpg', tag: 'على بركة الله', title: 'ابدأ رحلتك مع القرآن', text: 'نسأل الله أن يجعل القرآن نوراً لقلبك.' },
+  { image: schoolPhoto(7), title: 'أهلاً بك في مدرسة عبدالله بن عمر', text: 'رحلتك مع القرآن الكريم تبدأ من هنا، نحو الحفظ والإتقان والتميز.' },
+  { image: schoolPhoto(6), title: 'مع القرآن نرتقي', text: 'تابع حلقاتك القرآنية وخطط الحفظ والمراجعة، وواصل رحلتك خطوة بخطوة.' },
+  { image: schoolPhoto(1), title: 'نصنع جيلاً بالقرآن', text: 'بيئة قرآنية وتربوية تجمع بين العلم والأخلاق والصحبة الصالحة.' },
+  { image: schoolPhoto(2), title: 'كل خطوة إنجاز', text: 'تابع تقدمك في الحفظ والمراجعة والاختبارات، وحقق أهدافك القرآنية.' },
+  { image: schoolPhoto(5), title: 'مدرستك بين يديك', text: 'تابع أخبار المدرسة والحلقات والأنشطة والإنجازات، وابقَ على تواصل دائم.' },
+  { image: schoolPhoto(4), title: 'القرآن منهج حياة', text: 'نغرس قيم القرآن الكريم والسنة النبوية في نفوس طلابنا، ونرتقي بهم نحو التميز.' },
+  { image: schoolPhoto(3), title: 'ابدأ رحلتك معنا', text: 'رحلتك مع القرآن.. خطوة كل يوم.' },
 ];
 
 export default function FirstUseOnboarding({ onComplete }: { onComplete: () => void }) {
   const [index, setIndex] = useState(0);
   const pointer = useRef<{ x: number; y: number }>();
   const slide = slides[index];
-  const finish = () => {
+  const next = slides[index + 1];
+
+  function showSlide(step: number) {
+    setIndex(Math.max(0, Math.min(slides.length - 1, step)));
+  }
+
+  function finish() {
     try { localStorage.setItem('qc.onboarding.completed', '1'); } catch { /* Storage is optional. */ }
     onComplete();
-  };
-  return <main dir="rtl" aria-label="التعريف بالتطبيق" className="welcome-screen" onTouchStart={event => { const point = event.touches[0]; pointer.current = { x: point.clientX, y: point.clientY }; }} onTouchEnd={event => { const start = pointer.current; pointer.current = undefined; const point = event.changedTouches[0]; if (!start || Math.abs(point.clientY - start.y) > 60 || Math.abs(point.clientX - start.x) < 60) return; setIndex(value => Math.max(0, Math.min(slides.length - 1, value + (point.clientX > start.x ? 1 : -1)))); }}>
-    <div className="welcome-photo" key={slide.image} aria-hidden="true"><img src={slide.image} alt="" /></div>
-    <header className="relative z-10 flex items-center justify-between gap-4"><img src="/brand-logo.png" alt="شعار المدرسة" className="h-14 w-14 rounded-full bg-white p-1" /><button type="button" onClick={finish} className="min-h-11 rounded-full border border-white/30 bg-black/10 px-5 text-sm text-white backdrop-blur-sm">تخطي</button></header>
-    <section key={index} className="welcome-content relative z-10 motion-safe:animate-fade-in" aria-live="polite">
-      <div className={`onboarding-illustration onboarding-step-${index}`} aria-hidden="true">{index === 1 ? <><span>حلقات التحفيظ</span><span>الحفظ والمراجعة</span><span>متابعة يومية</span></> : index === 2 ? <><span>خطوة بعد خطوة</span><div className="onboarding-progress"><i /></div><span>رحلتك تستمر</span></> : index === 3 ? <><span>رسالة جديدة من حلقتك</span><span>تواصل، تعلم، وشارك</span></> : <img src="/brand-logo.png" alt="" />}</div>
-      <p className="mb-4 text-sm font-bold tracking-wide text-[#e7ca83]">{slide.tag}</p>
-      <h1 className="max-w-sm text-4xl font-extrabold leading-[1.6]">{slide.title}</h1>
-      <p className="mt-4 max-w-sm text-base leading-8 text-white/80">{slide.text}</p>
-    </section>
-    <footer className="relative z-10 w-full max-w-md self-center">
-      <div className="mb-7 flex justify-start gap-2" aria-label={`الخطوة ${index + 1} من ${slides.length}`}>{slides.map((item, step) => <button type="button" key={item.title} aria-label={`عرض الخطوة ${step + 1}`} aria-current={step === index ? 'step' : undefined} onClick={() => setIndex(step)} className="flex h-11 items-center px-1"><span className={`block h-1.5 rounded-full transition-all ${step === index ? 'w-8 bg-[#e7ca83]' : 'w-3 bg-white/30'}`} /></button>)}</div>
-      <div className="flex gap-3">{index > 0 && <button type="button" onClick={() => setIndex(index - 1)} className="min-h-14 rounded-2xl border border-white/20 px-5 font-semibold">السابق</button>}<button type="button" onClick={() => index === slides.length - 1 ? finish() : setIndex(index + 1)} className="flex min-h-14 flex-1 items-center justify-center gap-3 rounded-2xl bg-white px-5 font-bold text-primary-900 shadow-lg">{index === slides.length - 1 ? 'ابدأ الآن' : 'متابعة'}<IconChevronLeft size={18} /></button></div>
-    </footer>
-  </main>;
+  }
+
+  function startSwipe(event: TouchEvent) {
+    const point = event.touches[0];
+    pointer.current = event.touches.length === 1 ? { x: point.clientX, y: point.clientY } : undefined;
+  }
+
+  function endSwipe(event: TouchEvent) {
+    const start = pointer.current;
+    pointer.current = undefined;
+    const point = event.changedTouches[0];
+    if (!start || !point) return;
+    const distance = point.clientX - start.x;
+    if (Math.abs(distance) < 60 || Math.abs(point.clientY - start.y) > 60) return;
+    showSlide(index + (distance > 0 ? 1 : -1));
+  }
+
+  return (
+    <main dir="rtl" aria-label="التعريف بالتطبيق" className="school-welcome"
+      onTouchStart={startSwipe} onTouchEnd={endSwipe} onTouchCancel={() => { pointer.current = undefined; }}>
+      <div className="school-welcome-layout">
+        <header>
+          <img src="/onboarding/school-emblem-transparent.png" alt="شعار المدرسة" width={76} height={76} />
+          <button type="button" className="school-onboarding-skip" onClick={finish}>تخطي</button>
+        </header>
+        <div className="school-welcome-stage">
+          <div className="school-welcome-photo" aria-hidden="true">
+            <picture key={slide.image}>
+              <source media={schoolPhotoCompactMedia} srcSet={compactSchoolPhoto(slide.image)} />
+              <img src={slide.image} alt="" fetchPriority="high" decoding="async"
+                onLoad={event => {
+                  event.currentTarget.dataset.loaded = 'true';
+                  if (next) preloadSchoolPhoto(next.image);
+                }} />
+            </picture>
+          </div>
+          <section aria-live="polite">
+            <div key={index} className="school-welcome-copy">
+              <h1>{slide.title}</h1>
+              <p>{slide.text}</p>
+            </div>
+          </section>
+        </div>
+        <footer>
+          <div className="school-welcome-progress" role="group" aria-label="خطوات الترحيب">
+            {slides.map((item, step) => (
+              <button type="button" key={item.title} aria-label={'عرض الخطوة ' + (step + 1)}
+                aria-current={step === index ? 'step' : undefined} onClick={() => showSlide(step)}><span /></button>
+            ))}
+          </div>
+          <div className="school-welcome-actions">
+            {index > 0 && <button type="button" onClick={() => showSlide(index - 1)}>السابق</button>}
+            <button type="button" onClick={() => next ? showSlide(index + 1) : finish()}>
+              {next ? 'التالي' : 'ابدأ الآن'}<IconChevronLeft size={18} aria-hidden="true" />
+            </button>
+          </div>
+        </footer>
+      </div>
+    </main>
+  );
 }

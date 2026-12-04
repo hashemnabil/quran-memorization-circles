@@ -19,10 +19,10 @@ export default function PrivacyPage() {
     ['بدء طلب حذف الحساب', 'تتوفر صفحة طلب حذف الحساب والبيانات داخل الملف الشخصي وعلى الويب. يتطلب الطلب تسجيل الدخول والتحقق من كلمة المرور الحالية؛ لا يمكنك تقديم طلب لحذف حساب شخص آخر. يُسجل الطلب للإدارة للمعالجة، وليس حذفًا تلقائيًا لجميع السجلات. عند تنفيذ قرار الحذف تُنهى الجلسات ويُغلق الحساب وتُخفى هوية الملف وتُحذف المنشورات والقصص الشخصية والتعليقات. تبقى السجلات التعليمية والإدارية والرسائل ومنشورات المدرسة عند الحاجة للتدقيق، وتُسجل الإدارة السبب وموعد المراجعة في الطلب. الصور العامة السابقة والنسخ الاحتياطية تخضع لإجراءات الاحتفاظ لدى الإدارة ومزود التخزين.'],
     ['مدة الاحتفاظ والقاصرون', 'تحدد إدارة المدرسة مدة الاحتفاظ بحسب نوع السجل والغرض منه والالتزامات السارية؛ يمكنك طلب توضيحها من الدعم. عند استخدام الطلاب القاصرين للنظام، يلزم أن تراجع الإدارة متطلبات موافقة ولي الأمر وحماية بياناتهم قبل إتاحة الخدمة لهم.'],
   ];
-  return <main dir="rtl" className="min-h-[100dvh] bg-slate-50 px-5 py-10 sm:py-16">
+  return <main dir="rtl" className="school-public">
     <article className="mx-auto max-w-3xl">
       <header className="mb-8"><p className="text-sm font-bold text-primary-700">{data?.name || DEFAULT_SCHOOL_NAME}</p><h1 className="mt-3 text-3xl font-extrabold text-slate-900">البيانات والخصوصية</h1></header>
-      <div className="card divide-y divide-slate-100 px-6 sm:px-8">{sections.map(([title, body]) => <section key={title} className="py-6"><h2 className="mb-3 text-lg font-bold text-slate-800">{title}</h2><p className="text-sm leading-8 text-slate-600">{body}</p></section>)}</div>
+      <div className="school-public-document">{sections.map(([title, body]) => <section key={title}><h2>{title}</h2><p>{body}</p></section>)}</div>
       <footer className="mt-7 flex flex-wrap items-center gap-3">
         <Link className="btn-secondary" to="/account-deletion">طلب حذف الحساب والبيانات</Link>
         <Link className="btn-primary" to={user ? '/support' : '/login?support=1'}>التواصل مع الدعم الفني</Link>

@@ -58,7 +58,11 @@ export default defineConfig({
   }, {
     name: 'complete-offline-shell',
     generateBundle(_options, bundle) {
-      const template = readFileSync(path.resolve(__dirname, 'src/service-worker.template.js'), 'utf8');
+      const schoolPhotos = Array.from({ length: 7 }, (_, index) => `/onboarding/school-${index + 1}.webp`);
+      const photoDigest = createHash('sha256');
+      for (const photo of schoolPhotos) photoDigest.update(readFileSync(path.join(__dirname, 'public', photo)));
+      const template = readFileSync(path.resolve(__dirname, 'src/service-worker.template.js'), 'utf8')
+        + `\n// School photos: ${photoDigest.digest('hex')}\n`;
       const assets = Object.keys(bundle).filter((name) => /\.(?:js|css|woff2)$/.test(name)).sort().map((name) => `/${name}`);
       const voiceAssets = Object.entries(voiceModel.files).map(([file, bytes]) => {
         const asset = `/voice-model/${voiceModel.revision}/${file}`;
@@ -71,10 +75,8 @@ export default defineConfig({
       voiceAssets.push('/voice-mic-worklet.js', ...Object.keys(bundle)
         .filter(name => /^assets\/ort-wasm.*\.(?:mjs|wasm)$/.test(name)).map(name => `/${name}`));
       const adhanAssets = (Object.keys(adhanRecordings) as AdhanRecording[]).map(adhanRecordingUrl);
-      const onboardingAssets = [
-        ...Array.from({ length: 7 }, (_, index) => '/onboarding/school-' + (index + 1) + '.webp'),
-        '/onboarding/school-emblem-transparent.png',
-      ];
+      assets.push(...schoolPhotos);
+      const onboardingAssets = ['/onboarding/school-emblem-transparent.png'];
       const digest = createHash('sha256').update(template).update(JSON.stringify([...assets, ...voiceAssets]));
       for (const recording of [...adhanAssets, ...onboardingAssets]) digest.update(recording).update(readFileSync(path.join(__dirname, 'public', recording)));
       digest.update(readFileSync(path.resolve(__dirname, 'public/voice-mic-worklet.js')));

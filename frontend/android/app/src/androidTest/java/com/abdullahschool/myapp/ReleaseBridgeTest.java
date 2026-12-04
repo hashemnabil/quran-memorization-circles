@@ -93,14 +93,15 @@ public class ReleaseBridgeTest {
             awaitWebValue(instrumentation, activity, "document.readyState", "\"complete\"");
             awaitWebValue(instrumentation, activity,
                 "!!document.querySelector('.school-onboarding-skip') || !!document.getElementById('video-login-username')", "true");
-            evaluate(instrumentation, activity, "localStorage.removeItem('qc.onboarding.completed'); location.reload()");
+            // The first slide can already be visible on the outgoing document.
+            evaluate(instrumentation, activity, "document.documentElement.dataset.smokeReloading = '1'; "
+                + "localStorage.removeItem('qc.onboarding.completed'); location.reload()");
             awaitWebValue(instrumentation, activity,
-                "document.querySelector('.school-welcome-photo img')?.naturalWidth", "1280");
+                "document.readyState === 'complete' && document.documentElement.dataset.smokeReloading !== '1'", "true");
+            awaitWelcomePhoto(instrumentation, activity, 7);
             for (int photo : new int[]{6, 1, 2, 5, 4, 3}) {
                 evaluate(instrumentation, activity, "document.querySelector('.school-welcome-actions button:last-child').click()");
-                awaitWebValue(instrumentation, activity,
-                    "(() => { const image = document.querySelector('.school-welcome-photo img'); "
-                    + "return image?.src.endsWith('/school-" + photo + ".webp') && image.naturalWidth >= 1280; })()", "true");
+                awaitWelcomePhoto(instrumentation, activity, photo);
             }
             evaluate(instrumentation, activity, "document.querySelector('.school-onboarding-skip')?.click()");
             awaitWebValue(instrumentation, activity, "!!document.getElementById('video-login-username')", "true");
@@ -119,6 +120,14 @@ public class ReleaseBridgeTest {
             awaitWebValue(instrumentation, activity,
                 "document.querySelector('.school-login-form [role=alert]')?.textContent === 'أدخل كلمة المرور'", "true");
         } finally { instrumentation.runOnMainSync(activity::finish); }
+    }
+
+    private void awaitWelcomePhoto(Instrumentation instrumentation, MainActivity activity, int photo) throws Exception {
+        awaitWebValue(instrumentation, activity,
+            "(() => { const image = document.querySelector('.school-welcome-photo img'); "
+            + "if (!image?.currentSrc || !image.naturalWidth) return null; "
+            + "return new URL(image.currentSrc).pathname + ':' + image.naturalWidth; })()",
+            "\"/onboarding/school-" + photo + ".webp:" + (photo >= 6 ? 1280 : 1600) + "\"");
     }
 
     private void editorAction(Instrumentation instrumentation, MainActivity activity, int action) {

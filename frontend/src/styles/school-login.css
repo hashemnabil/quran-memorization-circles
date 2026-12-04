@@ -102,25 +102,30 @@
 
 .school-login {
   background: var(--canvas);
-  grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr);
-  gap: clamp(1rem, 4vw, 4rem);
-  padding-inline: max(clamp(1rem, 4vw, 3.5rem), env(safe-area-inset-left), env(safe-area-inset-right));
+  justify-items: start;
+  padding-inline: max(clamp(1.25rem, 7vw, 8rem), env(safe-area-inset-left), env(safe-area-inset-right));
 }
 .school-login-visual {
-  grid-area: 1 / 2;
-  position: relative;
+  position: absolute;
+  z-index: -2;
+  inset: 0;
   overflow: hidden;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  align-self: center;
-  border-radius: 2.25rem .85rem 2.25rem .85rem;
-  background: #21483f;
-  outline: 1px solid var(--gold-ink);
-  outline-offset: 5px;
-  box-shadow: 0 24px 65px #123b4038;
+  pointer-events: none;
 }
-.school-login-photo { display: block; width: 100%; height: 100%; object-fit: cover; }
-.school-login-shell { grid-area: 1 / 1; }
+.school-login-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 46%;
+}
+.school-login-visual::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 42%, #0b343940 67%, #0b3439a6);
+}
+
 .school-login::before, .school-login-brand::before { content: none; }
 .school-login-brand img {
   width: clamp(68px, min(27vw, 18dvh), 128px);
@@ -136,10 +141,15 @@
   border: 1px solid var(--gold-ink);
 }
 @media (max-width: 760px) {
-  .school-login { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 1rem; }
-  .school-login-visual { grid-area: 1 / 1; aspect-ratio: 8 / 5; max-height: 30dvh; max-width: 29rem; }
-  .school-login-photo { object-position: center 43%; }
-  .school-login-shell { grid-area: 2 / 1; align-self: start; }
+  .school-login {
+    justify-items: center;
+    align-items: start;
+    padding-inline: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+    padding-block-start: max(1.25rem, min(25dvh, 42vw), env(safe-area-inset-top));
+  }
+  .school-login-visual { inset: 0 0 auto; aspect-ratio: 4 / 3; }
+  .school-login-visual::after { content: none; }
+  .school-login-photo { object-fit: contain; }
 }
 
 .school-login::after {

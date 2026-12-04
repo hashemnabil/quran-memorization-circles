@@ -1,6 +1,8 @@
 .school-welcome {
   min-height: 100vh;
   min-height: 100dvh;
+  position: relative;
+  isolation: isolate;
   touch-action: pan-y pinch-zoom;
   color: #fff8e8;
   background:
@@ -35,33 +37,35 @@
   flex: 1;
   display: grid;
   align-items: center;
-  grid-template-columns: minmax(0, .9fr) minmax(0, 1.25fr);
-  gap: clamp(1.75rem, 5vw, 5rem);
-  padding-block: clamp(2rem, 6vh, 5rem);
+  padding-block: 2rem;
 }
 
 .school-welcome-photo {
-  position: relative;
-  grid-column: 2;
-  grid-row: 1;
-  isolation: isolate;
-  aspect-ratio: 4 / 3;
-  border-radius: 2.25rem .8rem 2.25rem .8rem;
-  background: linear-gradient(140deg, #31574b, #143833 65%);
-  box-shadow: 0 24px 65px #061b1780;
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  overflow: hidden;
+  background: #143833;
 }
-.school-welcome-photo::before {
+.school-welcome-photo picture { display: block; width: 100%; height: 100%; }
+.school-welcome-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 46% 45%;
+}
+.school-welcome::after {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: -.6rem .55rem .6rem -.55rem;
-  border: 1px solid #e7ca8390;
-  border-radius: inherit;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 26%, #0a27264d 49%, #0a2726ee 100%),
+    linear-gradient(0deg, #0a2726d9, transparent 28%, transparent 85%, #0a272659);
 }
-.school-welcome-photo picture { display: block; height: 100%; overflow: hidden; border-radius: inherit; }
-.school-welcome-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
 
-.school-welcome-stage section { grid-column: 1; grid-row: 1; }
+.school-welcome-stage section { width: min(100%, 33rem); }
 .school-welcome-copy::before {
   content: '';
   display: block;
@@ -102,9 +106,11 @@
 
 
 @media (max-width: 760px) {
-  .school-welcome-stage { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 1.5rem; padding-block: 1.5rem; }
-  .school-welcome-photo { grid-column: 1; border-radius: 1.5rem .65rem 1.5rem .65rem; }
-  .school-welcome-stage section { grid-row: 2; }
+  .school-welcome-stage { align-items: end; padding-block: clamp(7rem, 32dvh, 20rem) 1rem; }
+  .school-welcome-photo img { object-position: 50% 42%; }
+  .school-welcome::after {
+    background: linear-gradient(0deg, #0a2726 0%, #0a2726de 24%, #0a27264d 50%, transparent 69%, #0a27265e 100%);
+  }
   .school-welcome footer { width: 100%; }
 }
 @media (max-width: 360px) {
@@ -117,6 +123,6 @@
   .school-welcome-copy h1 { animation: school-copy-in .28s ease-out; }
   .school-welcome-copy p { animation: school-copy-in .32s .04s ease-out both; }
   .school-welcome-progress span { transition: width .24s ease, background-color .24s ease; }
-  @keyframes school-photo-in { from { opacity: .4; transform: scale(.985); } }
+  @keyframes school-photo-in { from { opacity: .4; transform: scale(1.022); } }
   @keyframes school-copy-in { from { opacity: .35; transform: translateY(10px); } }
 }

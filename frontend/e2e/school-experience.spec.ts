@@ -78,7 +78,11 @@ test('login restores its theme and keeps each step in the same position', async 
   await expect(page.getByRole('checkbox', { name: 'تذكير', exact: true })).toBeChecked();
   await expect(page.getByRole('group', { name: 'مظهر التطبيق' })).toHaveCount(0);
   const background = login.locator('.school-login-photo');
-  await expect(background).toHaveCSS('object-fit', 'cover');
+  const narrowLogin = await page.evaluate(() => matchMedia('(max-width: 760px)').matches);
+  await expect(background).toHaveCSS('object-fit', narrowLogin ? 'contain' : 'cover');
+  if (!narrowLogin) {
+    await expect(background).toHaveCSS('width', await page.evaluate(() => getComputedStyle(document.querySelector('.school-login')!).width));
+  }
   expect(await background.getAttribute('src')).toEqual(bundledSchoolPhoto(3));
   await expect(login.getByRole('img', { name: 'شعار المدرسة' })).toHaveAttribute('src', '/onboarding/school-emblem-transparent.png');
   const remember = page.getByRole('checkbox', { name: 'تذكير', exact: true });
@@ -218,6 +222,9 @@ test('new visitors can swipe through the seven school photos and skip the introd
   await expect(intro.getByRole('group', { name: 'خطوات الترحيب' }).getByRole('button')).toHaveCount(7);
   expect(await photo.getAttribute('src')).toEqual(bundledSchoolPhoto(7));
   await expect(photo).toHaveCSS('animation-name', 'none');
+  await expect(photo).toHaveCSS('object-fit', 'cover');
+  const fullWidth = await intro.evaluate(element => getComputedStyle(element).width);
+  await expect(photo).toHaveCSS('width', fullWidth);
 
   await intro.evaluate(element => {
     for (const [type, clientX] of [['touchstart', 25], ['touchend', 125]] as const) {

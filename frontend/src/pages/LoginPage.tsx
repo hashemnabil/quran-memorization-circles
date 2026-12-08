@@ -94,7 +94,7 @@ function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser
   const [loading, setLoading] = useState(false);
 
   const loginWithFields = async () => {
-    if (loginInFlight.current || !usernameRef.current || !passwordRef.current) return;
+    if (step !== 'password' || loginInFlight.current || !usernameRef.current || !passwordRef.current) return;
     const normalizedUsername = usernameRef.current.value.trim().toLowerCase();
     const password = passwordRef.current.value;
     if (!normalizedUsername) {
@@ -161,13 +161,14 @@ function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser
       advance();
       return;
     }
-    void loginWithFields();
+    // Password managers and WebViews can submit the form after autofill.
+    // Only the explicit password-stage button may authenticate.
   };
 
   const keyAction = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || (event.key !== 'Enter' && event.key !== 'Next')) return;
     event.preventDefault();
-    if (!event.repeat) event.currentTarget.form?.requestSubmit();
+    if (!event.repeat && event.currentTarget === usernameRef.current && step === 'username') advance();
   };
 
   return (
@@ -197,7 +198,7 @@ function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser
       </div>
       {error?.field && <p id="login-error" className="school-login-error" role="alert">{error.message}</p>}
       {error && !error.field && <Alert>{error.message}</Alert>}
-      <Button type="submit" className="school-login-action school-login-submit" loading={loading}
+      <Button type="button" onClick={() => { if (step === 'username') advance(); else void loginWithFields(); }} className="school-login-action school-login-submit" loading={loading}
         aria-label={step === 'username' ? 'التالي: كلمة المرور' : 'دخول'}>
         {step === 'username' ? 'التالي' : 'تسجيل الدخول'}
       </Button>

@@ -25,10 +25,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
-          cache-dependency-path: |
-            frontend/android/**/*.gradle*
-            frontend/android/gradle/wrapper/gradle-wrapper.properties
+      - name: Configure Gradle dependency cache for CI
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+          cache-cleanup: on-success
       - name: Install frontend dependencies
         run: npm ci --prefix frontend
       - name: Build web assets
@@ -56,7 +57,7 @@ jobs:
           # Retry only for that external rate-limit response, not compilation errors.
           for attempt in 1 2 3; do
             log="$RUNNER_TEMP/android-release-smoke-gradle-$attempt.log"
-            if bash ./gradlew --no-daemon --max-workers=2 assembleRelease bundleRelease 2>&1 | tee "$log"; then
+            if bash ./gradlew --no-daemon --max-workers=1 assembleRelease bundleRelease 2>&1 | tee "$log"; then
               exit 0
             fi
             if ! grep -Eq 'status code 429|Too Many Requests' "$log"; then
@@ -64,7 +65,7 @@ jobs:
               exit 1
             fi
             if [ "$attempt" -lt 3 ]; then
-              delay=$((attempt * 30))
+              delay=$((attempt * 90))
               echo "::warning::Maven repository returned HTTP 429; retrying Gradle after ${delay}s (attempt $attempt/3)."
               sleep "$delay"
             fi

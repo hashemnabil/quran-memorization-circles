@@ -27,6 +27,8 @@ test('username keyboard actions only advance, even when a password is already fi
   await expect(password).toBeFocused();
   await expect(password).toHaveAttribute('enterkeyhint', 'done');
   await password.press('Enter');
+  expect(requests).toEqual([]);
+  await page.getByRole('button', { name: 'دخول', exact: true }).click();
   await expect(alert).toHaveText('أدخل كلمة المرور');
 
   await password.fill(' test-$-password ');
@@ -41,6 +43,9 @@ test('username keyboard actions only advance, even when a password is already fi
   expect(requests).toEqual([]);
 
   await password.press('Enter');
+  await password.evaluate(input => (input as HTMLInputElement).form!.requestSubmit());
+  expect(requests).toEqual([]);
+  await page.getByRole('button', { name: 'دخول', exact: true }).click();
   await expect(alert).toHaveText('اسم المستخدم أو كلمة المرور غير صحيحة');
   expect(requests).toEqual([{ username: 'test-user', password: ' test-$-password ' }]);
 });
@@ -76,7 +81,7 @@ test('the submit button sends one request and transport errors take precedence o
   expect(requests).toBe(1);
 });
 
-test('valid credentials complete sign-in through the keyboard', async ({ page }) => {
+test('valid credentials complete sign-in through the explicit button', async ({ page }) => {
   const user = {
     id: 'keyboard-test-user', username: 'test-user', fullName: 'Test User',
     role: 'STUDENT', isActive: true, mustChangePassword: false,
@@ -92,6 +97,8 @@ test('valid credentials complete sign-in through the keyboard', async ({ page })
   const password = page.locator('#video-login-password');
   await password.fill('test-password');
   await password.press('Enter');
+  await expect(page).toHaveURL(/\/login(?:\?|$)/);
+  await page.getByRole('button', { name: 'دخول', exact: true }).click();
   await expect(page).not.toHaveURL(/\/login(?:\?|$)/);
   expect(await page.evaluate(() => localStorage.getItem('qc.savedUsername'))).toBe(user.username);
 });

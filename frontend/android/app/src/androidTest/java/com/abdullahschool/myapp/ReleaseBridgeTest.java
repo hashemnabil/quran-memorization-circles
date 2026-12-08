@@ -116,7 +116,16 @@ public class ReleaseBridgeTest {
             editorAction(instrumentation, activity, EditorInfo.IME_ACTION_NEXT);
             awaitWebValue(instrumentation, activity, "document.activeElement.id", "\"video-login-password\"");
             assertEquals("null", evaluate(instrumentation, activity, "document.querySelector('.school-login-form [role=alert]')?.textContent"));
+            // Autofill/IME completion must not authenticate without an explicit tap.
             editorAction(instrumentation, activity, EditorInfo.IME_ACTION_DONE);
+            assertEquals("null", evaluate(instrumentation, activity,
+                "document.querySelector('.school-login-form [role=alert]')?.textContent"));
+            evaluate(instrumentation, activity,
+                "document.querySelector('.school-login-form').requestSubmit()");
+            assertEquals("null", evaluate(instrumentation, activity,
+                "document.querySelector('.school-login-form [role=alert]')?.textContent"));
+            evaluate(instrumentation, activity,
+                "document.querySelector('.school-login-action').click()");
             awaitWebValue(instrumentation, activity,
                 "document.querySelector('.school-login-form [role=alert]')?.textContent === 'أدخل كلمة المرور'", "true");
         } finally { instrumentation.runOnMainSync(activity::finish); }

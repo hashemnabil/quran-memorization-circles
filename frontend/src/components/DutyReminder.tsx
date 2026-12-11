@@ -6,7 +6,7 @@ export default function DutyReminder() {
   const user = useAuthStore((state) => state.user);
   const duties = useLiveData('teacherDuties');
   if (user?.role !== 'TEACHER') return null;
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Gaza', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const next = new Date(`${today}T12:00:00Z`); next.setUTCDate(next.getUTCDate() + 1);
   const tomorrow = next.toISOString().slice(0, 10);
   const due = duties.filter((duty) => [today, tomorrow].includes(String(duty.date).slice(0, 10)) && duty.assignments?.some((entry: any) => entry.teacherUserId === user.id));

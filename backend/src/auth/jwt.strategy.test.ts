@@ -12,8 +12,8 @@ test('access tokens require a current unrevoked refresh session', async () => {
   await assert.rejects(validate({}, false), UnauthorizedException);
   await assert.rejects(new JwtStrategy({ get: () => 'test-only-secret-for-unit-tests-123456789' } as any, { user: { findFirst: async () => base } } as any).validate({ sub: 'user', username: 'test', role: Role.STUDENT }), UnauthorizedException);
 });
-test('disabled parent portal, inactive accounts and inactive teacher profiles reject existing tokens', async () => {
-  for (const changes of [{ role: Role.PARENT }, { isActive: false }, { role: Role.TEACHER, teacher: { id: 'teacher', isActive: false, deletedAt: null } }, { role: Role.TEACHER, teacher: null }]) {
+test('retired roles, inactive accounts and inactive teacher profiles reject existing tokens', async () => {
+  for (const changes of [{ role: Role.PARENT }, { role: Role.EXAM_COMMITTEE }, { isActive: false }, { role: Role.TEACHER, teacher: { id: 'teacher', isActive: false, deletedAt: null } }, { role: Role.TEACHER, teacher: null }]) {
     await assert.rejects(validate(changes), UnauthorizedException);
   }
 });

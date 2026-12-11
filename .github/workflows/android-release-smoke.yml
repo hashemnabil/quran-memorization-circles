@@ -25,10 +25,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Configure Gradle dependency cache for CI
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+          cache-cleanup: on-success
       - name: Install frontend dependencies
         run: npm ci --prefix frontend
-      - name: Build web assets
-        run: npm --prefix frontend run build
+      - name: Build Android web assets
+        working-directory: frontend
+        run: npm run typecheck && npm exec -- vite build --mode android
         env:
           VITE_API_URL: https://quran-memorization-circles.onrender.com/api
           VITE_SOCKET_URL: https://quran-memorization-circles.onrender.com
@@ -36,6 +42,8 @@ jobs:
       - name: Sync Capacitor assets
         working-directory: frontend
         run: npm run mobile:sync -- android
+      - name: Prepare on-demand Mushaf assets
+        run: node frontend/scripts/prepare-android-assets.mjs
       - name: Generate disposable signing key
         run: |
           keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/pr-smoke.p12" -storetype PKCS12 -alias smoke -storepass smokeonly123 -keypass smokeonly123 -keyalg RSA -keysize 2048 -validity 2 -dname "CN=PR Build Smoke Test"
@@ -46,13 +54,34 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: smokeonly123
           ANDROID_KEY_ALIAS: smoke
           ANDROID_KEY_PASSWORD: smokeonly123
-        run: bash ./gradlew assembleRelease bundleRelease
+        run: |
+          set -o pipefail
+          # Maven Central can temporarily return 429 from shared hosted runners.
+          # Retry only for that external rate-limit response, not compilation errors.
+          for attempt in 1 2 3; do
+            log="$RUNNER_TEMP/android-release-smoke-gradle-$attempt.log"
+            if bash ./gradlew --no-daemon --max-workers=1 assembleRelease bundleRelease 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if ! grep -Eq 'status code 429|Too Many Requests' "$log"; then
+              echo "::error::Android release build failed for a non-rate-limit reason."
+              exit 1
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 90))
+              echo "::warning::Maven repository returned HTTP 429; retrying Gradle after ${delay}s (attempt $attempt/3)."
+              sleep "$delay"
+            fi
+          done
+          echo "::error::Android release build still receives Maven HTTP 429 after 3 attempts."
+          exit 1
       - name: Report bundle size
         run: |
           python3 frontend/scripts/android-release-report.py \
             --aab frontend/android/app/build/outputs/bundle/release/app-release.aab \
             --apk frontend/android/app/build/outputs/apk/release/app-release.apk \
-            --mapping frontend/android/app/build/outputs/mapping/release/mapping.txt --out release-smoke-report
+            --mapping frontend/android/app/build/outputs/mapping/release/mapping.txt \
+            --on-demand-mushaf --out release-smoke-report
           cat release-smoke-report/size-report.md >> "$GITHUB_STEP_SUMMARY"
       - name: Enable emulator acceleration
         run: |

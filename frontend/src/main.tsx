@@ -72,3 +72,4 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 );
 
 import './styles/mobile-social.css';
+import './styles/school-tokens.css';

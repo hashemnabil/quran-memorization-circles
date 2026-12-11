@@ -14,7 +14,7 @@ class MeetingsController {
 @Controller('examCommittees')
 class CommitteesController {
   constructor(private readonly service: SchoolOperationsService) {}
-  @Get() @Roles(Role.ADMIN, Role.SUPERVISOR, Role.TEACHER, Role.EXAM_COMMITTEE)
+  @Get() @Roles(Role.ADMIN, Role.SUPERVISOR, Role.TEACHER)
   list(@CurrentUser() user: AuthUser) { return this.service.committees(user); }
   @Post() @Roles(Role.ADMIN)
   create(@CurrentUser() user: AuthUser, @Body() body: unknown) { return this.service.write(user, 'examCommittees', body); }

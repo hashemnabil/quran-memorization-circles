@@ -13,6 +13,7 @@ import {
   IconSchool,
   IconCircleGroup,
   IconClipboard,
+  IconClock,
   IconDashboard,
   IconExchange,
   IconGraduation,
@@ -38,7 +39,7 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-const ALL: Role[] = ['ADMIN', 'SUPERVISOR', 'TEACHER', 'EXAM_COMMITTEE', 'SUPPORT', 'STUDENT'];
+const ALL: Role[] = ['ADMIN', 'SUPERVISOR', 'TEACHER', 'SUPPORT', 'STUDENT'];
 
 /**
  * The single source of truth for the sidebar. Each entry declares which roles
@@ -50,8 +51,17 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/', label: 'الرئيسية', icon: <IconDashboard size={19} />, roles: ALL },
       { to: '/student-ranking', label: 'ترتيب الطلاب', icon: <IconAward size={19} />, roles: ALL },
+    ],
+  },
+  {
+    title: 'العبادات',
+    items: [
       { to: '/mushaf', label: 'المصحف الشريف', icon: <IconBook size={19} />, roles: ALL },
-      
+      { to: '/adhkar', label: 'الأذكار', icon: <IconBook size={19} />, roles: ALL },
+      { to: '/prayer-times', label: 'الصلوات', icon: <IconClock size={19} />, roles: ALL },
+      { to: '/allah-names', label: 'أسماء الله الحسنى', icon: <IconBook size={19} />, roles: ALL },
+      { to: '/hadiths', label: 'الأحاديث النبوية', icon: <IconBook size={19} />, roles: ALL },
+      { to: '/tasbih', label: 'المسبحة', icon: <IconCircleGroup size={19} />, roles: ALL },
     ],
   },
   {
@@ -88,11 +98,11 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/students', label: 'الطلاب', icon: <IconGraduation size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER'] },
       { to: '/students/achievements', label: 'إنجازات الطلاب', icon: <IconBook size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER'] },
       { to: '/attendance', label: 'الحضور والغياب', icon: <IconClipboard size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER'] },
-      { to: '/absence-permissions', label: 'إذن الغياب', icon: <IconCalendar size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER', 'STUDENT', 'SUPPORT', 'EXAM_COMMITTEE'] },
+      { to: '/absence-permissions', label: 'إذن الغياب', icon: <IconCalendar size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER', 'STUDENT', 'SUPPORT'] },
       { to: '/student-summons', label: 'استدعاءات الطلاب', icon: <IconBell size={19} />, roles: ['ADMIN'] },
       { to: '/recitations', label: 'التسميع اليومي', icon: <IconBook size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER'] },
       { to: '/student-accounts', label: 'حسابات الطلاب', icon: <IconUsers size={19} />, roles: ['ADMIN'] },
-      { to: '/exams', label: 'الاختبارات والنتائج', icon: <IconAward size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER', 'EXAM_COMMITTEE'] },
+      { to: '/exams', label: 'الاختبارات والنتائج', icon: <IconAward size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER'] },
       { to: '/transfers', label: 'نقل الطالب', icon: <IconExchange size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER'] },
       { to: '/suspensions', label: 'فصل الطالب', icon: <IconPause size={19} />, roles: ['ADMIN', 'SUPERVISOR', 'TEACHER'] },
     ],
@@ -110,6 +120,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/documents/activity-students', label: 'سجل طلاب النشاط', icon: <IconUsers size={19} />, roles: ['ADMIN'] },
       { to: '/documents/suspended-students', label: 'سجل طلاب المفصولين', icon: <IconPause size={19} />, roles: ['ADMIN'] },
       { to: '/documents/course-students', label: 'سجل طلاب الدورات', icon: <IconUsers size={19} />, roles: ['ADMIN'] },
+      { to: '/reports', label: 'التقارير والشهادات', icon: <IconClipboard size={19} />, roles: ['ADMIN', 'SUPERVISOR'] },
       { to: '/documents/courses', label: 'حلقات الدورات', icon: <IconBook size={19} />, roles: ['ADMIN'] },
       { to: '/documents/course-attendance', label: 'حضور وغياب الدورات', icon: <IconClipboard size={19} />, roles: ['ADMIN'] },
       { to: '/certificates-admin', label: 'الشهادات', icon: <IconAward size={19} />, roles: ['ADMIN'] },
@@ -149,17 +160,27 @@ export const NAV_GROUPS: NavGroup[] = [
 ];
 NAV_GROUPS.push({ title: 'المشاركة', items: [{ to: '/donations', label: 'التبرعات', icon: <IconHeart size={19} />, roles: ALL }] });
 const SECTION_PATHS = [
-  ['الرئيسية', ['/','/student-ranking','/mushaf']],
+  ['الرئيسية', ['/','/student-ranking']],
+  ['العبادات', ['/mushaf','/adhkar','/prayer-times','/allah-names','/hadiths','/tasbih']],
   ['المتابعة اليومية', ['/attendance','/recitations','/exams','/staff/attendance','/teacher-duties']],
   ['الأذونات', ['/absence-permissions','/student-summons']],
   ['الطلاب والحلقات', ['/students','/students/achievements','/student-accounts','/circles','/courses','/transfers','/suspensions']],
   ['ملفي الدراسي', ['/student','/student/achievements','/my-files']],
-  ['التقارير والشهادات', ['/documents/attendance','/documents/recitations','/documents/exams','/documents/student','/documents/circles','/certificates-admin','/documents/students','/documents/memorization-students','/documents/activity-students','/documents/suspended-students','/documents/course-students','/documents/courses','/documents/course-attendance']],
+  ['التقارير والشهادات', ['/reports']],
   ['التواصل', ['/community','/community/posts','/community/stories','/community/school','/community/users/me','/notifications','/chat','/support']],
   ['الكادر والإدارة', ['/teachers','/supervisors','/staff','/meetings','/profile-reviews/students','/profile-reviews/teachers','/admin/password-requests','/admin/notifications','/admin/sms','/admin/activity','/moderation']],
   ['الإعلام والمشاركة', ['/announcements','/media-schedule','/media-activities','/donations']],
   ['الإعدادات والحساب', ['/users','/settings','/profile','/verify-profile','/about']],
 ] as const;
+
+export const reportDestinations = NAV_GROUPS.flatMap(group => group.items)
+  .filter(item => item.to.startsWith('/documents/') || item.to === '/certificates-admin');
+
+export function sidebarPath(pathname: string) {
+  return reportDestinations.some(item => pathname === item.to || pathname.startsWith(item.to + '/'))
+    ? '/reports'
+    : pathname;
+}
 
 export function navigationFor(role: Role): NavGroup[] {
   if (role === 'FOUNDER') {

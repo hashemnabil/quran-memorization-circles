@@ -54,7 +54,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
     if (!session) throw new UnauthorizedException('الجلسة منتهية أو ملغاة؛ يرجى تسجيل الدخول مجدداً');
     if (user.role === Role.TEACHER && (!user.teacher || !user.teacher.isActive || user.teacher.deletedAt)) throw new UnauthorizedException('ملف المعلم غير متاح');
-    if (!user.isActive) throw new UnauthorizedException('تم إيقاف هذا الحساب، يرجى مراجعة الإدارة');
+    if (!user.isActive || user.role === Role.EXAM_COMMITTEE) throw new UnauthorizedException('تم إيقاف هذا الحساب، يرجى مراجعة الإدارة');
 
     return {
       id: user.id,

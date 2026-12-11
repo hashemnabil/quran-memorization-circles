@@ -87,7 +87,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     let data;
     try { ({ data } = await api.post('/auth/login', { username, password })); }
     catch (error) {
-      if (axios.isAxiosError(error) && !error.response) return unlock();
+      if (axios.isAxiosError(error) && !error.response) {
+        // Preserve the server connection error if offline access cannot unlock.
+        return unlock().catch(() => { throw error; });
+      }
       throw error;
     }
     await restoreDataSession(data.user.id).catch(() => undefined);

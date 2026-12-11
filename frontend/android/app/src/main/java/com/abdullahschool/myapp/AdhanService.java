@@ -54,8 +54,9 @@ public class AdhanService extends Service implements SensorEventListener {
             if (granted != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { stopSelf(); return START_NOT_STICKY; }
             player = new MediaPlayer(); player.setAudioAttributes(attributes);
             player.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK);
-            if ("custom".equals(intent.getStringExtra("source"))) player.setDataSource(new File(getFilesDir(), "notification_sounds/prayer.audio").getAbsolutePath());
-            else try (AssetFileDescriptor recording = getResources().openRawResourceFd(R.raw.school_adhan)) {
+            String source = intent.getStringExtra("source");
+            if ("custom".equals(source)) player.setDataSource(new File(getFilesDir(), "notification_sounds/prayer.audio").getAbsolutePath());
+            else try (AssetFileDescriptor recording = getAssets().openFd(bundledRecording(source))) {
                 player.setDataSource(recording.getFileDescriptor(), recording.getStartOffset(), recording.getLength());
             }
             player.setOnCompletionListener(p -> stopSelf());
@@ -68,6 +69,12 @@ public class AdhanService extends Service implements SensorEventListener {
         } catch (Exception error) { android.util.Log.w("SchoolAdhan", "Unable to play local recording", error); stopSelf(); }
         return START_NOT_STICKY;
     }
+    private static String bundledRecording(String source) {
+        if ("islam-sobhi".equals(source)) return "public/sounds/adhan-islam-sobhi.ogg";
+        if ("omar-hisham".equals(source)) return "public/sounds/adhan-omar-hisham.ogg";
+        return "public/sounds/adhan-nasser-alqatami.ogg";
+    }
+
     @Override public void onSensorChanged(SensorEvent event) {
         faceDown.update(event.values[2], SystemClock.elapsedRealtime());
         handler.removeCallbacks(faceDownCheck);

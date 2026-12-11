@@ -544,19 +544,26 @@ test('first launch introduces the app once and persists completion', async ({ pa
   await page.route('**/api/**', route => route.fulfill({ json: { name: 'حلقات التحفيظ' } }));
   await page.goto('/login');
   const splash = page.getByRole('status', { name: 'بدء التطبيق', exact: true });
-  await expect(page.getByRole('heading', { name: 'مرحباً بك في مدرسة عبدالله بن عمر' })).toBeVisible();
+  const welcome = page.getByRole('main', { name: 'التعريف بالتطبيق', exact: true });
+  await expect(welcome.getByRole('heading', { name: 'تابع حلقاتك' })).toBeVisible();
+  await expect(welcome.getByRole('button', { name: 'تخطي' })).toBeVisible();
+  await expect(welcome.getByRole('button', { name: /عرض الخطوة/ })).toHaveCount(4);
   expect(await page.evaluate(() => localStorage.getItem('qc.onboarding.completed'))).toBe(null);
-  await page.evaluate(() => Promise.all(Array.from(document.images).map(image => image.decode().catch(() => undefined))));
-  await page.screenshot({ path: 'test-results/native-intro.png', animations: 'disabled' });
-  await page.getByRole('button', { name: 'متابعة', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'تابع حلقاتك القرآنية' })).toBeVisible();
-  await page.screenshot({ path: 'test-results/native-intro-2.png', animations: 'disabled' });
-  await page.getByRole('button', { name: 'متابعة', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'تابع تقدمك وإنجازاتك' })).toBeVisible();
-  await page.getByRole('button', { name: 'متابعة', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'ابقَ على تواصل' })).toBeVisible();
-  await page.getByRole('button', { name: 'متابعة', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'ابدأ رحلتك مع القرآن' })).toBeVisible();
+  await welcome.evaluate(element => {
+    const swipe = (type: string, x: number) => {
+      const touch = new Touch({ identifier: 1, target: element, clientX: x, clientY: 300 });
+      element.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: type === 'touchstart' ? [touch] : [], changedTouches: [touch] }));
+    };
+    swipe('touchstart', 55);
+    swipe('touchend', 230);
+  });
+  await expect(welcome.getByRole('heading', { name: 'المصحف معك' })).toBeVisible();
+  await welcome.getByRole('button', { name: 'التالي', exact: true }).click();
+  await expect(welcome.getByRole('heading', { name: 'اعرف أين وصلت' })).toBeVisible();
+  await welcome.getByRole('button', { name: 'السابق', exact: true }).click();
+  await expect(welcome.getByRole('heading', { name: 'المصحف معك' })).toBeVisible();
+  await welcome.getByRole('button', { name: 'عرض الخطوة 4' }).click();
+  await expect(welcome.getByRole('heading', { name: 'تواصل مع مدرستك' })).toBeVisible();
   await page.getByRole('button', { name: 'ابدأ الآن', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
   await page.reload(); await unlockLocalGate(page);

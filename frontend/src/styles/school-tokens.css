@@ -1,0 +1,52 @@
+:root {
+  --font-ui: Tajawal, "Segoe UI", system-ui, sans-serif;
+  --petrol-rgb: 18 59 64;
+  --petrol: rgb(var(--petrol-rgb));
+  --petrol-accent-rgb: 36 123 128;
+  --petrol-accent: rgb(var(--petrol-accent-rgb));
+  --sand-rgb: 213 186 146;
+  --sand: rgb(var(--sand-rgb));
+  --ivory-rgb: 245 241 232;
+  --ivory: rgb(var(--ivory-rgb));
+  --forest: var(--petrol);
+  --emerald: var(--petrol-accent);
+  --gold: var(--sand);
+  --canvas: var(--ivory);
+  --surface-rgb: 255 255 255;
+  --surface: rgb(var(--surface-rgb));
+  --surface-muted-rgb: 247 246 240;
+  --surface-muted: rgb(var(--surface-muted-rgb));
+  --sage-rgb: 231 240 238;
+  --sage: rgb(var(--sage-rgb));
+  --surface-raised-rgb: 223 234 232;
+  --surface-raised: rgb(var(--surface-raised-rgb));
+  --ink-rgb: 23 46 52;
+  --ink: rgb(var(--ink-rgb));
+  --muted-rgb: 81 99 106;
+  --muted: rgb(var(--muted-rgb));
+  --line-rgb: 205 218 216;
+  --line: rgb(var(--line-rgb));
+  --control-line-rgb: 134 155 157;
+  --control-line: rgb(var(--control-line-rgb));
+  --accent-ink-rgb: 25 87 92;
+  --accent-ink: rgb(var(--accent-ink-rgb));
+  --accent-ring-rgb: 36 123 128;
+  --success-surface-rgb: 236 253 245;
+  --success-ink-rgb: 4 95 68;
+  --accent-ring: rgb(var(--accent-ring-rgb));
+}
+[data-theme='dark'] {
+  --canvas: #101d20;
+  --surface-rgb: 24 40 44;
+  --surface-muted-rgb: 28 48 52;
+  --sage-rgb: 34 59 64;
+  --surface-raised-rgb: 44 71 75;
+  --ink-rgb: 237 245 244;
+  --muted-rgb: 181 199 200;
+  --line-rgb: 64 87 90;
+  --control-line-rgb: 130 153 155;
+  --accent-ink-rgb: 168 224 223;
+  --accent-ring-rgb: 137 206 207;
+  --success-surface-rgb: 32 62 51;
+  --success-ink-rgb: 174 231 203;
+}

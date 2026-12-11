@@ -1,24 +1,30 @@
-import { NavLink, useLocation } from 'react-router-dom';
-import { IconDashboard, IconSettings, IconUser, IconPost, IconSchool } from '@/components/ui/Icons';
+import { Link, useLocation } from 'react-router-dom';
+import { IconBook, IconChat, IconCircleGroup, IconClipboard, IconDashboard, IconGraduation, IconPost, IconSchool, IconSettings } from '@/components/ui/Icons';
+import { activeMobileTab, mobileNavigationFor } from '@/lib/mobile-navigation';
+import { useAuthStore } from '@/store/auth';
+
+const icons = {
+  home: IconDashboard, settings: IconSettings, book: IconBook, chat: IconChat,
+  profile: IconGraduation, students: IconGraduation, circles: IconCircleGroup,
+  report: IconClipboard, recitations: IconBook, post: IconPost, school: IconSchool,
+};
 
 export default function MobileNavigation() {
   const { pathname } = useLocation();
-  const items = [
-    { to: '/', label: 'الرئيسية', icon: <IconDashboard /> },
-    { to: '/community', label: 'المنشورات', icon: <IconPost /> },
-    { to: '/community/school', label: 'المدرسة', icon: <IconSchool /> },
-    { to: '/profile', label: 'ملفي الشخصي', icon: <IconUser /> },
-    { to: '/profile/settings', label: 'الإعدادات', icon: <IconSettings /> },
-  ];
-  const activeIndex = items.findIndex(item => item.to === '/'
-    ? pathname === '/'
-    : item.to === '/community'
-      ? ['/community', '/community/posts', '/community/stories'].includes(pathname)
-      : item.to === '/profile'
-        ? pathname === '/profile'
-        : pathname === item.to || pathname.startsWith(`${item.to}/`));
-  return <nav aria-label="التنقل الرئيسي للجوال" className="mobile-navigation mobile-navigation-sliding grid lg:hidden" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 0, paddingInline: '8px' }} dir="rtl">
+  const role = useAuthStore(state => state.user?.role);
+  if (!role) return null;
+
+  const items = mobileNavigationFor(role);
+  const activeIndex = activeMobileTab(role, pathname);
+  return <nav aria-label="التنقل الرئيسي للجوال" className="mobile-navigation mobile-navigation-sliding grid grid-cols-5 gap-0 px-2 lg:hidden" dir="rtl">
     <span aria-hidden="true" className="mobile-navigation-pill" style={{ insetInlineStart: `calc(8px + (100% - 16px) * ${Math.max(0, activeIndex)} / 5)`, opacity: activeIndex < 0 ? 0 : 1 }} />
-    {items.map((item, index) => <NavLink key={item.to} to={item.to} end={item.to === '/' || item.to === '/profile'} aria-current={activeIndex === index ? 'page' : undefined} className={`mobile-navigation-item mobile-navigation-sliding-item min-w-0 px-0.5 text-center ${activeIndex === index ? 'mobile-navigation-active' : ''}`}><span className="mobile-navigation-icon" aria-hidden="true">{item.icon}</span><span className="block w-full truncate text-[10px] sm:text-xs">{item.label}</span></NavLink>)}
+    {items.map((item, index) => {
+      const Icon = icons[item.icon];
+      const active = activeIndex === index;
+      return <Link key={item.to} to={item.to} aria-current={active ? 'page' : undefined} className={`mobile-navigation-item mobile-navigation-sliding-item min-w-0 px-0.5 text-center ${active ? 'mobile-navigation-active' : ''}`}>
+        <span className="mobile-navigation-icon" aria-hidden="true"><Icon /></span>
+        <span className="block w-full truncate text-[10px] sm:text-xs">{item.label}</span>
+      </Link>;
+    })}
   </nav>;
 }

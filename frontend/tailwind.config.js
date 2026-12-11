@@ -1,31 +1,52 @@
+import colors from 'tailwindcss/colors';
+const token = name => `rgb(var(--${name}-rgb) / <alpha-value>)`;
+
+const surface = {
+  emerald: { ...colors.emerald, 50: token('success-surface'), 100: token('success-surface') },
+  white: token('surface'),
+  slate: { ...colors.slate, 50: token('surface-muted'), 100: token('sage'), 200: token('surface-raised') },
+};
+const foreground = {
+  emerald: { ...colors.emerald, 500: token('success-ink'), 600: token('success-ink'), 700: token('success-ink'), 800: token('success-ink'), 900: token('success-ink'), 950: token('success-ink') },
+  slate: { ...colors.slate, 300: token('muted'), 400: token('muted'), 500: token('muted'), 600: token('muted'), 700: token('ink'), 800: token('ink'), 900: token('ink'), 950: token('ink') },
+};
+const border = {
+  slate: { ...colors.slate, 100: token('line'), 200: token('line'), 300: token('control-line') },
+};
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Tajawal', 'Segoe UI', 'system-ui', 'sans-serif'],
+        sans: ['var(--font-ui)'],
       },
+      backgroundColor: surface,
+      textColor: { ...foreground, primary: { 50: token('ivory'), 100: token('ivory'), 500: token('accent-ink'), 600: token('accent-ink'), 700: token('accent-ink'), 800: token('accent-ink'), 900: token('ink') } },
+      placeholderColor: foreground,
+      borderColor: border,
+      divideColor: border,
       colors: {
-        // Deep green: the identity colour of the Quran school.
+        // Petroleum brand palette.
         primary: {
-          50: '#f1f7f3',
-          100: '#E5F0E9',
-          200: '#b4e6cb',
-          300: '#82d2ac',
-          400: '#4eb686',
-          500: '#2b9a6b',
-          600: '#1d7c55',
-          700: '#176B52',
-          800: '#103F32',
-          900: '#0B3027',
-          950: '#09241b',
+          50: token('surface-muted'),
+          100: token('sage'),
+          200: '#b9dddc',
+          300: '#8cc7ca',
+          400: '#55a8ad',
+          500: '#318e93',
+          600: token('petrol-accent'),
+          700: '#1d686d',
+          800: token('petrol'),
+          900: '#0f3338',
+          950: '#0b292e',
         },
         gold: {
           50: '#fdf9ed',
           100: '#f8efcd',
           200: '#f1dc98',
-          300: '#D5B36A',
+          300: token('sand'),
           400: '#e1a83e',
           500: '#d98c26',
           600: '#c06c1e',

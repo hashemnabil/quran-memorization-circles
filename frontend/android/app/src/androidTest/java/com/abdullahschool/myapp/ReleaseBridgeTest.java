@@ -4,31 +4,52 @@ import static org.junit.Assert.*;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.AssetFileDescriptor;
 import com.getcapacitor.PluginHandle;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONObject;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Runs against the R8 release APK on an empty disposable emulator, never user data. */
 public class ReleaseBridgeTest {
-    public void releaseRetainsOfflineQuranAndDynamicNotificationResources(Instrumentation instrumentation) throws Exception {
+    public void releaseRetainsQuranDataAndDynamicNotificationResources(Instrumentation instrumentation) throws Exception {
         Context context = instrumentation.getTargetContext();
         assertEquals("com.abdullahschool.myapp", context.getPackageName());
         assertEquals(0, context.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE);
-        for (int page = 1; page <= 604; page++) {
-            try (InputStream font = context.getAssets().open("public/mushaf/fonts/" + page + ".woff2")) {
-                assertEquals('w', font.read()); assertEquals('O', font.read());
-                assertEquals('F', font.read()); assertEquals('2', font.read());
+        assertEquals(0, context.getAssets().list("public/mushaf/fonts").length);
+        JSONObject fonts;
+        try (InputStream manifest = context.getAssets().open("public/mushaf/android-assets.json");
+             ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            for (int read; (read = manifest.read(buffer)) != -1; ) {
+                bytes.write(buffer, 0, read);
             }
+            fonts = new JSONObject(new String(bytes.toByteArray(), StandardCharsets.UTF_8)).getJSONObject("fonts");
+        }
+        assertEquals(604, fonts.length());
+        for (int page = 1; page <= 604; page++) {
+            assertTrue(fonts.getString(String.valueOf(page)).matches("[a-f0-9]{64}"));
             try (InputStream data = context.getAssets().open("public/mushaf/" + page + ".json")) {
                 assertTrue(data.read() >= 0);
             }
         }
-        for (String sound : new String[]{"adhan", "calm", "electronic", "clear", "school", "soft", "bright", "pulse"}) {
+        for (String sound : new String[]{"calm", "electronic", "clear", "school", "soft", "bright", "pulse"}) {
             assertNotEquals("Missing dynamic sound: " + sound, 0,
                 context.getResources().getIdentifier("school_" + sound, "raw", context.getPackageName()));
+        }
+        for (String adhan : new String[]{"nasser-alqatami", "islam-sobhi", "omar-hisham"}) {
+            String path = "public/sounds/adhan-" + adhan + ".ogg";
+            try (AssetFileDescriptor recording = context.getAssets().openFd(path);
+                 InputStream stream = recording.createInputStream()) {
+                assertTrue("Missing audio data: " + adhan, recording.getLength() > 44);
+                assertEquals('O', stream.read()); assertEquals('g', stream.read());
+                assertEquals('g', stream.read()); assertEquals('S', stream.read());
+            }
         }
     }
 
@@ -36,7 +57,7 @@ public class ReleaseBridgeTest {
         MainActivity activity = (MainActivity) instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         try {
             instrumentation.runOnMainSync(() -> {
-                for (String id : new String[]{"App", "Filesystem", "LocalNotifications", "Network", "Preferences", "PushNotifications", "Share", "SecureStorage", "SchoolNotifications", "DeviceSecurity"}) {
+                for (String id : new String[]{"App", "CapacitorHttp", "Filesystem", "LocalNotifications", "Network", "Preferences", "PushNotifications", "Share", "SecureStorage", "SchoolNotifications", "DeviceSecurity"}) {
                     PluginHandle plugin = activity.getBridge().getPlugin(id);
                     assertNotNull("Missing plugin " + id, plugin);
                     assertNotNull("R8 removed metadata for " + id, plugin.getPluginClass().getAnnotation(CapacitorPlugin.class));

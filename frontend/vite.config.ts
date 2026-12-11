@@ -1,11 +1,17 @@
+import { mushafSearchIndex } from './scripts/mushaf-search-index';
+import { welcomeImages } from './src/lib/onboarding-assets';
 import { releaseVersion } from './scripts/release-version.mjs';
 import { defineConfig, loadEnv, type ProxyOptions } from 'vite';
 import { productionCsp } from './src/lib/security-csp';
+import { adhanRecordings, adhanRecordingUrl, type AdhanRecording } from './src/lib/adhan-recordings';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import voiceModel from './voice-model.json';
 
+const projectDir = fileURLToPath(new URL('.', import.meta.url));
 const BACKEND = process.env.VITE_PROXY_TARGET || 'http://127.0.0.1:3000';
 
 /**
@@ -27,16 +33,17 @@ function proxy(options: ProxyOptions = {}): ProxyOptions {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  worker: { format: 'es' },
   define: {
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(releaseVersion().version),
     'import.meta.env.VITE_APP_BUILD': JSON.stringify(process.env.ANDROID_VERSION_CODE || process.env.VERSION_CODE || process.env.GITHUB_SHA?.slice(0,12) || 'local'),
     'import.meta.env.VITE_ANDROID_FCM_CONFIGURED': JSON.stringify(
-      process.env.VITE_ANDROID_FCM_CONFIGURED === 'true' || existsSync(path.resolve(__dirname, 'android/app/google-services.json')) ? 'true' : 'false',
+      process.env.VITE_ANDROID_FCM_CONFIGURED === 'true' || existsSync(path.resolve(projectDir, 'android/app/google-services.json')) ? 'true' : 'false',
     ),
     'import.meta.env.VITE_SITE_URL': JSON.stringify((process.env.VITE_SITE_URL || 'https://quran-frontend-sknr.onrender.com').replace(/\/$/, '')),
   },
-  plugins: [react(), {
+  plugins: [react(), mushafSearchIndex(path.join(projectDir, 'public/mushaf')), {
     name: 'production-content-security-policy',
     apply: 'build',
     transformIndexHtml(html) {
@@ -55,25 +62,41 @@ export default defineConfig({
   }, {
     name: 'complete-offline-shell',
     generateBundle(_options, bundle) {
-      const template = readFileSync(path.resolve(__dirname, 'src/service-worker.template.js'), 'utf8');
+      const template = readFileSync(path.resolve(projectDir, 'src/service-worker.template.js'), 'utf8');
       const assets = Object.keys(bundle).filter((name) => /\.(?:js|css|woff2)$/.test(name)).sort().map((name) => `/${name}`);
-      const digest = createHash('sha256').update(template).update(JSON.stringify(assets)).digest('hex').slice(0, 20);
-      const worker = template.replace('__SHELL_CACHE_NAME__', `quran-circles-shell-${digest}`)
-        .replace('__PRECACHE_ASSETS__', JSON.stringify([...assets, '/theme-init.js', '/favicon.svg', '/manifest.webmanifest', '/brand-logo.png', '/prayer-mosque.jpg', '/icons/icon-192.png', '/icons/icon-512.png', '/onboarding/quran-mosque.jpg', '/onboarding/quran-study.jpg', '/onboarding/quran-detail.jpg', '/sounds/adhan.ogg', '/sounds/calm.wav', '/sounds/electronic.wav', '/sounds/clear.wav', '/sounds/school.wav', '/sounds/soft.wav', '/sounds/bright.wav', '/sounds/pulse.wav']));
+      const voiceAssets = mode === 'android' ? [] : Object.entries(voiceModel.files).map(([file, bytes]) => {
+        const asset = `/voice-model/${voiceModel.revision}/${file}`;
+        const info = statSync(path.join(projectDir, 'public', asset), { throwIfNoEntry: false });
+        if (!info?.size || (bytes !== null && info.size !== bytes)) {
+          throw new Error(`Missing or incomplete bundled model file ${asset}. Run npm run prebuild.`);
+        }
+        return asset;
+      });
+      if (mode !== 'android') {
+        voiceAssets.push('/voice-mic-worklet.js', ...Object.keys(bundle)
+          .filter(name => /^assets\/ort-wasm.*\.(?:mjs|wasm)$/.test(name)).map(name => `/${name}`));
+      }
+      const adhanAssets = (Object.keys(adhanRecordings) as AdhanRecording[]).map(adhanRecordingUrl);
+      const onboardingAssets = [...welcomeImages, '/onboarding/school-emblem-transparent.png'];
+      const digest = createHash('sha256').update(template).update(JSON.stringify([...assets, ...voiceAssets]));
+      for (const asset of [...adhanAssets, ...onboardingAssets]) digest.update(asset).update(readFileSync(path.join(projectDir, 'public', asset)));
+      if (mode !== 'android') digest.update(readFileSync(path.resolve(projectDir, 'public/voice-mic-worklet.js')));
+      const worker = template.replace('__SHELL_CACHE_NAME__', `quran-circles-shell-${digest.digest('hex').slice(0, 20)}`)
+        .replace('__PRECACHE_ASSETS__', JSON.stringify([...assets, ...voiceAssets, '/theme-init.js', '/favicon.svg', '/manifest.webmanifest', '/brand-logo.png', '/prayer-mosque.jpg', '/icons/icon-192.png', '/icons/icon-512.png', ...onboardingAssets, ...adhanAssets, '/sounds/calm.wav', '/sounds/electronic.wav', '/sounds/clear.wav', '/sounds/school.wav', '/sounds/soft.wav', '/sounds/bright.wav', '/sounds/pulse.wav']));
       this.emitFile({ type: 'asset', fileName: 'service-worker.js', source: worker });
       const siteUrl = (process.env.VITE_SITE_URL || 'https://quran-frontend-sknr.onrender.com').replace(/\/$/, '');
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\nSitemap: ${siteUrl}/sitemap.xml\n` });
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${siteUrl}/</loc></url><url><loc>${siteUrl}/about</loc></url><url><loc>${siteUrl}/privacy</loc></url></urlset>\n` });
     },
     writeBundle(options) {
-      const output = typeof options.dir === 'string' ? options.dir : path.resolve(__dirname, 'dist');
+      const output = typeof options.dir === 'string' ? options.dir : path.resolve(projectDir, 'dist');
       const wellKnown = path.resolve(output, '.well-known');
       mkdirSync(wellKnown, { recursive: true });
-      writeFileSync(path.resolve(wellKnown, 'assetlinks.json'), readFileSync(path.resolve(__dirname, 'public/.well-known/assetlinks.json')));
+      writeFileSync(path.resolve(wellKnown, 'assetlinks.json'), readFileSync(path.resolve(projectDir, 'public/.well-known/assetlinks.json')));
     },
   }],
   resolve: {
-    alias: { '@': path.resolve(__dirname, './src') },
+    alias: { '@': path.resolve(projectDir, './src'), 'onnxruntime-web/webgpu': 'onnxruntime-web/wasm' },
   },
   server: {
     port: 5173,
@@ -100,4 +123,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

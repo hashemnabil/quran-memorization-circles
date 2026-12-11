@@ -2,6 +2,9 @@ import { test, expect } from '@playwright/test';
 import { fillLoginCredentials, gotoWithLocalUnlock, unlockLocalGate } from './local-security-helpers';
 import { resolveRules } from '../src/lib/learning-rules';
 import { SURAHS } from '../src/lib/quran-surahs';
+
+test.use({ serviceWorkers: 'block' });
+
 test('Mushaf uses selectable words, two-tap errors, undo and encrypted draft restoration on mobile', async ({ page }) => {
     test.setTimeout(90000);
     const user = { id: '00000000-0000-4000-8000-000000000151', username: 'mushaf-test', fullName: 'معلم المصحف', role: 'ADMIN', isActive: true, mustChangePassword: false };
@@ -98,6 +101,25 @@ test('standalone mushaf is available from navigation for students and supports p
   await unlockLocalGate(page);
   const restored = page.getByRole('dialog', { name: 'المصحف الشريف' });
   await expect(restored.getByRole('article', { name: 'صفحة 1' })).toBeVisible();
+
+  await restored.getByRole('button', { name: 'حفظ المصحف دون نت' }).click();
+  const downloads = restored.getByRole('dialog', { name: 'حفظ المصحف دون نت' });
+  await expect(downloads.getByRole('button', { name: 'تحميل المصحف كاملاً للعمل بدون نت' })).toBeVisible();
+  await downloads.getByRole('combobox', { name: 'نوع القسم' }).selectOption('hizb');
+  await expect(downloads.getByRole('button', { name: 'تحميل الحزب المحدد' })).toBeVisible();
+  await downloads.getByRole('button', { name: 'إغلاق القائمة' }).click();
+
+  await page.route('**/mushaf/fonts/40.woff2', route => route.abort('internetdisconnected'), { times: 1 });
+  await restored.getByRole('button', { name: 'فهرس المصحف' }).click();
+  const navigation = restored.getByRole('dialog', { name: 'التنقل في المصحف' });
+  await navigation.getByRole('button', { name: 'الصفحة', exact: true }).click();
+  await navigation.getByLabel('رقم الصفحة (1–604)').fill('40');
+  await navigation.getByRole('button', { name: 'الانتقال إلى الصفحة' }).click();
+  await expect(restored.getByRole('alert')).toContainText('تحقق من اتصال الإنترنت');
+  await expect(restored.getByRole('article')).toHaveCount(0);
+  await restored.getByRole('button', { name: 'إعادة المحاولة' }).click();
+  await expect(restored.getByRole('article', { name: 'صفحة 40' })).toBeVisible();
+
   await restored.getByRole('button', { name: 'العودة للرئيسية' }).click();
   await expect(page).toHaveURL(url => url.pathname === '/');
 });

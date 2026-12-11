@@ -23,7 +23,7 @@ public class ReleaseSmokeInstrumentation extends Instrumentation {
             result.putInt("current", current);
             sendStatus(1, result);
             try {
-                if (current == 1) tests.releaseRetainsOfflineQuranAndDynamicNotificationResources(this);
+                if (current == 1) tests.releaseRetainsQuranDataAndDynamicNotificationResources(this);
                 else tests.optimizedReleaseRegistersPluginsAndPersistsThroughNativeBridgeOffline(this);
                 result.putString("stream", ".");
                 sendStatus(0, result);

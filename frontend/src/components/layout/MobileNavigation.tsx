@@ -1,24 +1,29 @@
 import { Link, useLocation } from 'react-router-dom';
-import { IconDashboard, IconSettings, IconUser, IconPost, IconSchool } from '@/components/ui/Icons';
-import { activeMobileSection, type MobileSection } from '@/lib/mobile-navigation';
+import { IconBook, IconChat, IconCircleGroup, IconClipboard, IconDashboard, IconGraduation, IconPost, IconSchool, IconSettings } from '@/components/ui/Icons';
+import { activeMobileTab, mobileNavigationFor } from '@/lib/mobile-navigation';
 import { useAuthStore } from '@/store/auth';
 
-const items = [
-  { section: 'home', to: '/', label: 'الرئيسية', Icon: IconDashboard },
-  { section: 'posts', to: '/community', label: 'المنشورات', Icon: IconPost },
-  { section: 'school', to: '/community/school', label: 'المدرسة', Icon: IconSchool },
-  { section: 'profile', to: '/profile', label: 'ملفي الشخصي', Icon: IconUser },
-  { section: 'settings', to: '/profile/settings', label: 'الإعدادات', Icon: IconSettings },
-] satisfies Array<{ section: MobileSection; to: string; label: string; Icon: typeof IconDashboard }>;
+const icons = {
+  home: IconDashboard, settings: IconSettings, book: IconBook, chat: IconChat,
+  profile: IconGraduation, students: IconGraduation, circles: IconCircleGroup,
+  report: IconClipboard, recitations: IconBook, post: IconPost, school: IconSchool,
+};
 
 export default function MobileNavigation() {
   const { pathname } = useLocation();
-  const userId = useAuthStore(state => state.user?.id);
-  const active = activeMobileSection(pathname, userId);
+  const role = useAuthStore(state => state.user?.role);
+  if (!role) return null;
+
+  const items = mobileNavigationFor(role);
+  const activeIndex = activeMobileTab(role, pathname);
   return <nav aria-label="التنقل الرئيسي للجوال" className="mobile-navigation school-mobile-navigation" dir="rtl">
-    {items.map(({ section, to, label, Icon }) => <Link key={section} to={to}
-      aria-current={section === active ? 'page' : undefined}>
-      <Icon aria-hidden="true" size={21} /><span>{label}</span>
-    </Link>)}
+    {items.map((item, index) => {
+      const Icon = icons[item.icon];
+      const active = activeIndex === index;
+      return <Link key={item.to} to={item.to} aria-current={active ? 'page' : undefined}>
+        <Icon aria-hidden="true" size={21} />
+        <span className="block w-full truncate">{item.label}</span>
+      </Link>;
+    })}
   </nav>;
 }

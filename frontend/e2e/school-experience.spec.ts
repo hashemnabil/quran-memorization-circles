@@ -27,7 +27,7 @@ async function signIn(page: Page, role: 'STUDENT' | 'ADMIN', write: (path: strin
     if (pathName === '/auth/me') return respond(user);
     if (pathName === '/settings/public') return respond({ name: 'مدرسة عبدالله بن عمر', logoUrl: '/brand-logo.png' });
     if (pathName === '/profile-reviews/me') return respond({ profile: {}, review: null, verified: true });
-    if (pathName === '/community/feed' || pathName === '/community/stories') return respond([]);
+    if (pathName === '/community/feed' || pathName === '/community/stories' || pathName === '/chat/conversations') return respond([]);
     if (pathName.startsWith('/community/users/')) return respond({ ...user, postCount: 0, followersCount: 0 });
     if (pathName === '/community/school') return respond({ name: 'مدرسة عبدالله بن عمر', stats: {} });
     if (pathName === '/students/me') return respond(student);
@@ -141,16 +141,16 @@ test('mobile dock highlights a single matching section after clicks, refresh and
   await expect(current).toHaveText('الرئيسية');
   await expect(current).toHaveCSS('background-color', 'rgb(18, 59, 64)');
   await page.screenshot({ path: info.outputPath('mobile-dock-light.png'), animations: 'disabled' });
-  for (const label of ['المنشورات', 'المدرسة', 'ملفي الشخصي', 'الإعدادات']) {
+  for (const label of ['ملفي الدراسي', 'المصحف', 'المحادثات', 'الإعدادات']) {
     await dock.getByRole('link', { name: label, exact: true }).click();
     await expect(current).toHaveCount(1);
     await expect(current).toHaveText(label);
   }
   await page.goBack();
-  await expect(current).toHaveText('ملفي الشخصي');
+  await expect(current).toHaveText('المحادثات');
   await page.reload();
   await unlockLocalGate(page);
-  await expect(current).toHaveText('ملفي الشخصي');
+  await expect(current).toHaveText('المحادثات');
   await page.evaluate(() => localStorage.setItem('qc.theme', 'dark'));
   await page.goto('/profile/settings/notifications/sound');
   await unlockLocalGate(page);
@@ -159,7 +159,7 @@ test('mobile dock highlights a single matching section after clicks, refresh and
   await page.screenshot({ path: info.outputPath('mobile-dock-dark.png'), animations: 'disabled' });
   await page.goto('/mushaf');
   await unlockLocalGate(page);
-  await expect(current).toHaveCount(0);
+  await expect(current).toHaveText('المصحف');
 });
 
 test('student selects a committee and sees the request tracked', async ({ page }, info) => {
@@ -227,15 +227,15 @@ function bundledSchoolPhoto(number: number) {
   return '/onboarding/school-' + number + '.webp';
 }
 
-test('new visitors can swipe through the seven school photos and skip the introduction', async ({ page }) => {
+test('new visitors can swipe through the four school photos and skip the introduction', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
   await page.goto('/login');
   const intro = page.getByRole('main', { name: 'التعريف بالتطبيق' });
   const photo = intro.locator('.school-welcome-photo img');
   await expect(intro).toBeVisible();
-  await expect(intro.getByRole('group', { name: 'خطوات الترحيب' }).getByRole('button')).toHaveCount(7);
-  expect(await photo.getAttribute('src')).toEqual(bundledSchoolPhoto(7));
+  await expect(intro.getByRole('group', { name: 'خطوات الترحيب' }).getByRole('button')).toHaveCount(4);
+  expect(await photo.getAttribute('src')).toEqual(bundledSchoolPhoto(6));
   await expect(photo).toHaveCSS('animation-name', 'none');
   await expect(photo).toHaveCSS('object-fit', 'cover');
   const fullWidth = await intro.evaluate(element => getComputedStyle(element).width);
@@ -251,7 +251,7 @@ test('new visitors can swipe through the seven school photos and skip the introd
       }));
     }
   });
-  const images = [6, 1, 2, 5, 4, 3];
+  const images = [7, 2, 5];
   for (const [index, image] of images.entries()) {
     if (index > 0) await intro.getByRole('button', { name: 'التالي', exact: true }).click();
     await expect(photo).toHaveAttribute('src', bundledSchoolPhoto(image));
@@ -269,7 +269,7 @@ test('welcome text and sign-in stay ready while a slide image is delayed', async
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
   let release = () => {};
   const held = new Promise<void>(resolve => { release = resolve; });
-  await page.route(/\/onboarding\/school-6(?:-compact)?\.webp$/, async route => {
+  await page.route(/\/onboarding\/school-7(?:-compact)?\.webp$/, async route => {
     await held;
     await route.continue();
   });

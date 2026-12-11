@@ -4,13 +4,10 @@ import { compactSchoolPhoto, preloadSchoolPhoto, schoolPhoto, schoolPhotoCompact
 import './FirstUseOnboarding.css';
 
 const slides = [
-  { image: schoolPhoto(7), title: 'أهلاً بك في مدرسة عبدالله بن عمر', text: 'رحلتك مع القرآن الكريم تبدأ من هنا، نحو الحفظ والإتقان والتميز.' },
-  { image: schoolPhoto(6), title: 'مع القرآن نرتقي', text: 'تابع حلقاتك القرآنية وخطط الحفظ والمراجعة، وواصل رحلتك خطوة بخطوة.' },
-  { image: schoolPhoto(1), title: 'نصنع جيلاً بالقرآن', text: 'بيئة قرآنية وتربوية تجمع بين العلم والأخلاق والصحبة الصالحة.' },
-  { image: schoolPhoto(2), title: 'كل خطوة إنجاز', text: 'تابع تقدمك في الحفظ والمراجعة والاختبارات، وحقق أهدافك القرآنية.' },
-  { image: schoolPhoto(5), title: 'مدرستك بين يديك', text: 'تابع أخبار المدرسة والحلقات والأنشطة والإنجازات، وابقَ على تواصل دائم.' },
-  { image: schoolPhoto(4), title: 'القرآن منهج حياة', text: 'نغرس قيم القرآن الكريم والسنة النبوية في نفوس طلابنا، ونرتقي بهم نحو التميز.' },
-  { image: schoolPhoto(3), title: 'ابدأ رحلتك معنا', text: 'رحلتك مع القرآن.. خطوة كل يوم.' },
+  { image: schoolPhoto(6), title: 'تابع حلقاتك', text: 'راجع خطط الحفظ والمراجعة، وتابع الحضور والتسميع في مكان واحد.' },
+  { image: schoolPhoto(7), title: 'المصحف معك', text: 'اقرأ وابحث في المصحف، واحفظ الصفحات التي تحتاج إليها للقراءة دون إنترنت.' },
+  { image: schoolPhoto(2), title: 'اعرف أين وصلت', text: 'راجع تقدمك في الحفظ ونتائج الاختبارات والإنجازات.' },
+  { image: schoolPhoto(5), title: 'تواصل مع مدرستك', text: 'تابع الأخبار والأنشطة وتواصل عبر المحادثات ومجتمع المدرسة.' },
 ];
 
 export default function FirstUseOnboarding({ onComplete }: { onComplete: () => void }) {

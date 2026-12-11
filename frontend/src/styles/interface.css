@@ -69,7 +69,7 @@
   .login-panel { --login-padding: 20px; }
 }
 body {
-  font-family: 'Tajawal', 'Segoe UI', sans-serif;
+  font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }

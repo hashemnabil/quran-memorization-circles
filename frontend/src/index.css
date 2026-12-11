@@ -464,11 +464,6 @@ html[data-theme-transition='dark']::view-transition-new(root), html[data-theme-t
 [data-theme='dark'] { color-scheme: dark; --surface: #111214; --ink: #f3f4f4; --canvas: #050607; --line: #2a2d30; }
 [data-theme='dark'] body, [data-theme='dark'] .app-shell { background: var(--canvas); color: var(--ink); }
 [data-theme='dark'] .card, [data-theme='dark'] .table-wrap, [data-theme='dark'] .app-dialog, [data-theme='dark'] .login-panel { background: var(--surface); border-color: var(--line); box-shadow: 0 4px 20px #0002; }
-[data-theme='dark'] [class~='bg-white'], [data-theme='dark'] [class~='bg-white/90'], [data-theme='dark'] [class~='bg-white/95'] { background-color: var(--surface); }
-[data-theme='dark'] [class~='bg-slate-50'], [data-theme='dark'] [class~='bg-slate-50/70'], [data-theme='dark'] [class~='bg-slate-100'], [data-theme='dark'] [class~='bg-slate-200'] { background-color: #191b1e; }
-[data-theme='dark'] [class~='text-slate-900'], [data-theme='dark'] [class~='text-slate-800'], [data-theme='dark'] [class~='text-slate-700'] { color: #e4eee8; }
-[data-theme='dark'] [class~='text-slate-600'], [data-theme='dark'] [class~='text-slate-500'], [data-theme='dark'] [class~='text-slate-400'] { color: #adbbb3; }
-[data-theme='dark'] [class~='border-slate-100'], [data-theme='dark'] [class~='border-slate-200'], [data-theme='dark'] [class~='border-slate-200/80'], [data-theme='dark'] [class~='border-slate-300'] { border-color: var(--line); }
 [data-theme='dark'] .input, [data-theme='dark'] .field { background: #102018; border-color: #3a5144; color: var(--ink); }
 [data-theme='dark'] .input::placeholder, [data-theme='dark'] .field::placeholder { color: #92a398; }
 [data-theme='dark'] .input:disabled, [data-theme='dark'] .field:disabled { background: #24382c; color: #9eafa4; }
@@ -487,11 +482,6 @@ html[data-theme-transition='dark']::view-transition-new(root), html[data-theme-t
 [data-theme='dark'] .donation-account-number { background: #102018; border-color: var(--line); }
 [data-theme='dark'] .donation-number { color: #d9eee1; }
 [data-theme='dark'] .donation-copy-button { color: #b5ddc5; }
-[data-theme='dark'] [class~='bg-primary-50'], [data-theme='dark'] [class~='bg-primary-100'], [data-theme='dark'] [class~='bg-emerald-50'], [data-theme='dark'] [class~='bg-emerald-50/70'], [data-theme='dark'] [class~='bg-emerald-100'] { background-color: #254533; }
-[data-theme='dark'] [class~='text-primary-700'], [data-theme='dark'] [class~='text-primary-800'], [data-theme='dark'] [class~='text-emerald-700'], [data-theme='dark'] [class~='text-emerald-800'], [data-theme='dark'] [class~='text-emerald-900'], [data-theme='dark'] [class~='text-emerald-950'] { color: #ace5c2; }
-[data-theme='dark'] [class~='text-primary-500'], [data-theme='dark'] [class~='text-primary-600'], [data-theme='dark'] [class~='text-emerald-500'], [data-theme='dark'] [class~='text-emerald-600'] { color: #9de4bd; }
-[data-theme='dark'] .app-workspace button[class~='text-slate-300'], [data-theme='dark'] .app-workspace button[class~='text-slate-400'], [data-theme='dark'] .app-workspace button[class~='text-slate-500'] { color: #b9cfc0; }
-[data-theme='dark'] .app-workspace button[class~='text-slate-300']:hover, [data-theme='dark'] .app-workspace button[class~='text-slate-400']:hover { color: #e4eee8; }
 [data-theme='dark'] .post-actions button { color: #c8d9ce; }
 [data-theme='dark'] .post-actions button[aria-pressed='true'] { color: #b5edca; }
 .content-link { color: #176b52; }

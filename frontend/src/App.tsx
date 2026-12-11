@@ -38,6 +38,7 @@ const StudentRankingPage = lazy(() => import('@/pages/StudentRankingPage'));
 const MushafPage = lazy(() => import('@/pages/MushafPage'));
 import StudentPortalPage from '@/pages/StudentPortalPage';
 import StudentHomePage from '@/pages/StudentHomePage';
+const ReportsHubPage = lazy(() => import('@/pages/ReportsHubPage'));
 const ReportsPage = lazy(() => import('@/pages/ReportsPage'));
 import StudentAccountsPage from '@/pages/students/StudentAccountsPage';
 import StudentFilesPage from '@/pages/StudentFilesPage';
@@ -150,7 +151,7 @@ export default function App() {
         <Route path="student" element={<RequireRole roles={['STUDENT']}><StudentPortalPage /></RequireRole>} />
         <Route path="student-ranking" element={<StudentRankingPage />} />
         <Route path="mushaf" element={<MushafPage />} />
-        <Route path="reports" element={<RequireRole roles={['ADMIN']}><ReportsPage /></RequireRole>} />
+        <Route path="reports" element={<RequireRole roles={['ADMIN', 'SUPERVISOR']}><ReportsHubPage /></RequireRole>} />
         <Route path="documents/:report" element={<RequireRole roles={['ADMIN']}><ReportsPage /></RequireRole>} />
         <Route path="student-accounts" element={<RequireRole roles={['ADMIN']}><StudentAccountsPage /></RequireRole>} />
         <Route path="certificates-admin" element={<RequireRole roles={['ADMIN']}><CertificatesAdminPage /></RequireRole>} />

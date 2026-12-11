@@ -11,21 +11,32 @@ import android.view.inputmethod.InputConnection;
 import com.getcapacitor.PluginHandle;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONObject;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Runs against the R8 release APK on an empty disposable emulator, never user data. */
 public class ReleaseBridgeTest {
-    public void releaseRetainsOfflineQuranAndDynamicNotificationResources(Instrumentation instrumentation) throws Exception {
+    public void releaseRetainsQuranDataAndDynamicNotificationResources(Instrumentation instrumentation) throws Exception {
         Context context = instrumentation.getTargetContext();
         assertEquals("com.abdullahschool.myapp", context.getPackageName());
         assertEquals(0, context.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE);
-        for (int page = 1; page <= 604; page++) {
-            try (InputStream font = context.getAssets().open("public/mushaf/fonts/" + page + ".woff2")) {
-                assertEquals('w', font.read()); assertEquals('O', font.read());
-                assertEquals('F', font.read()); assertEquals('2', font.read());
+        assertEquals(0, context.getAssets().list("public/mushaf/fonts").length);
+        JSONObject fonts;
+        try (InputStream manifest = context.getAssets().open("public/mushaf/android-assets.json");
+             ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            for (int read; (read = manifest.read(buffer)) != -1; ) {
+                bytes.write(buffer, 0, read);
             }
+            fonts = new JSONObject(new String(bytes.toByteArray(), StandardCharsets.UTF_8)).getJSONObject("fonts");
+        }
+        assertEquals(604, fonts.length());
+        for (int page = 1; page <= 604; page++) {
+            assertTrue(fonts.getString(String.valueOf(page)).matches("[a-f0-9]{64}"));
             try (InputStream data = context.getAssets().open("public/mushaf/" + page + ".json")) {
                 assertTrue(data.read() >= 0);
             }
@@ -49,7 +60,7 @@ public class ReleaseBridgeTest {
         MainActivity activity = (MainActivity) instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         try {
             instrumentation.runOnMainSync(() -> {
-                for (String id : new String[]{"App", "Filesystem", "LocalNotifications", "Network", "Preferences", "PushNotifications", "Share", "SecureStorage", "SchoolNotifications", "DeviceSecurity", "SchoolAppearance"}) {
+                for (String id : new String[]{"App", "CapacitorHttp", "Filesystem", "LocalNotifications", "Network", "Preferences", "PushNotifications", "Share", "SecureStorage", "SchoolNotifications", "DeviceSecurity", "SchoolAppearance"}) {
                     PluginHandle plugin = activity.getBridge().getPlugin(id);
                     assertNotNull("Missing plugin " + id, plugin);
                     assertNotNull("R8 removed metadata for " + id, plugin.getPluginClass().getAnnotation(CapacitorPlugin.class));
@@ -98,8 +109,8 @@ public class ReleaseBridgeTest {
                 + "localStorage.removeItem('qc.onboarding.completed'); location.reload()");
             awaitWebValue(instrumentation, activity,
                 "document.readyState === 'complete' && document.documentElement.dataset.smokeReloading !== '1'", "true");
-            awaitWelcomePhoto(instrumentation, activity, 7);
-            for (int photo : new int[]{6, 1, 2, 5, 4, 3}) {
+            awaitWelcomePhoto(instrumentation, activity, 6);
+            for (int photo : new int[]{7, 2, 5}) {
                 evaluate(instrumentation, activity, "document.querySelector('.school-welcome-actions button:last-child').click()");
                 awaitWelcomePhoto(instrumentation, activity, photo);
             }

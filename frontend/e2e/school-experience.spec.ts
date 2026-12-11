@@ -27,7 +27,7 @@ async function signIn(page: Page, role: 'STUDENT' | 'ADMIN', write: (path: strin
     if (pathName === '/auth/me') return respond(user);
     if (pathName === '/settings/public') return respond({ name: 'مدرسة عبدالله بن عمر', logoUrl: '/brand-logo.png' });
     if (pathName === '/profile-reviews/me') return respond({ profile: {}, review: null, verified: true });
-    if (pathName === '/community/feed' || pathName === '/community/stories') return respond([]);
+    if (pathName === '/community/feed' || pathName === '/community/stories' || pathName === '/chat/conversations') return respond([]);
     if (pathName.startsWith('/community/users/')) return respond({ ...user, postCount: 0, followersCount: 0 });
     if (pathName === '/community/school') return respond({ name: 'مدرسة عبدالله بن عمر', stats: {} });
     if (pathName === '/students/me') return respond(student);

@@ -172,6 +172,11 @@ test('offline attendance survives a lost committed response and replays with the
   test.setTimeout(75000);
   await login(page, 'TEACHER');
   await gotoWithLocalUnlock(page,`/attendance?circleId=${fixtures.circle.id}`);
+  // The frontend uses the Gaza calendar day, which may be tomorrow in UTC.
+  // Use the previous UTC date to exercise replay without asking the server to
+  // approve future attendance at the Gaza midnight boundary.
+  const attendanceDate = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  await page.locator('input[type="date"]').first().fill(attendanceDate);
   await expect(page.getByText(fixtures.student.fullName, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'تعيين الكل غائب', exact: true }).click();
   await context.setOffline(true);
@@ -214,8 +219,7 @@ test('offline attendance survives a lost committed response and replays with the
     if (localStorage.getItem('qc.accessToken') || localStorage.getItem('qc.refreshToken')) throw new Error('Legacy plaintext credentials remain');
     return JSON.parse(sessionStorage.getItem('server-session-v2') || 'null')?.accessToken;
   });
-  const date = new Date().toISOString().slice(0, 10);
-  const response = await page.request.get(`http://127.0.0.1:3000/api/attendance/sheet?circleId=${fixtures.circle.id}&date=${date}`, { headers: { Authorization: `Bearer ${token}` } });
+  const response = await page.request.get(`http://127.0.0.1:3000/api/attendance/sheet?circleId=${fixtures.circle.id}&date=${attendanceDate}`, { headers: { Authorization: `Bearer ${token}` } });
   expect(response.ok()).toBe(true);
   const sheet = await response.json();
   expect(sheet.students.filter((student: any) => student.id === fixtures.student.id)).toHaveLength(1);

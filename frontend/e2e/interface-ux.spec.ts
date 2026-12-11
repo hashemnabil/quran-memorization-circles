@@ -23,14 +23,15 @@ test('administrator uses one reports destination and old links retain their repo
   await gotoWithLocalUnlock(page, '/reports');
   const nav = page.getByRole('navigation', { name: 'التنقل الرئيسي للجوال' });
   await expect(nav.getByRole('link')).toHaveCount(5);
-  await expect(nav.getByRole('link', { name: 'التقارير' })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('link')).toHaveText(['الرئيسية', 'المنشورات', 'المدرسة', 'ملفي الشخصي', 'الإعدادات']);
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
   const chooser = page.getByRole('combobox', { name: 'التقارير والشهادات' });
   await chooser.selectOption('activity-students');
   await expect(page.getByRole('heading', { level: 1, name: 'سجل طلاب النشاط', exact: true })).toBeVisible();
   await expect(page).toHaveURL(/document=activity-students/);
   await gotoWithLocalUnlock(page, '/documents/suspended-students');
   await expect(page.getByRole('heading', { level: 1, name: 'سجل طلاب المفصولين', exact: true })).toBeVisible();
-  await expect(nav.getByRole('link', { name: 'التقارير' })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
 });
 
 test('supervisor has a reports shortcut without access to restricted reports', async ({ page }) => {

@@ -49,7 +49,7 @@ test('supervisor has a reports shortcut without access to restricted reports', a
 test('a first Mushaf search works from the offline shell without loading page JSON', async ({ page, context }) => {
   await authenticate(page, 'STUDENT');
   await gotoWithLocalUnlock(page, '/mushaf');
-  const reader = page.getByRole('dialog', { name: 'المصحف الشريف' });
+  const reader = page.getByRole('region', { name: 'المصحف الشريف' });
   await expect(reader.getByRole('article', { name: 'صفحة 1' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker?.controller))).toBe(true);
   const pageRequests: string[] = [];

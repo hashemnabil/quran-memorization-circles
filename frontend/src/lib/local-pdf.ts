@@ -76,7 +76,7 @@ export async function exportLocalPdf(title: string, rows: Record<string, unknown
     y = 195; page++;
     ctx.font = '22px Tajawal'; ctx.fillStyle = '#334155';
     const details = {
-      'تاريخ إصدار التقرير': new Intl.DateTimeFormat('ar-SA', { timeZone: 'Asia/Riyadh', calendar: 'gregory' }).format(new Date()),
+      'تاريخ إصدار التقرير': new Intl.DateTimeFormat('ar-SA', { timeZone: 'Asia/Gaza', calendar: 'gregory' }).format(new Date()),
       ...(options.circle ? { 'الحلقة': options.circle } : {}),
       ...(options.teacher ? { 'اسم الشيخ': options.teacher } : {}),
       ...(options.student ? { 'اسم الطالب': options.student } : {}),

@@ -520,6 +520,7 @@ model Student {
   memberships  CircleMembership[]
   suspensions  SuspensionRequest[]
   examRequests ExamRequest[]
+  examPathOverride ExamPathOverride?
   exams        Exam[]
   examMilestoneRecords ExamMilestoneRecord[]
   evaluations  StudentEvaluation[]
@@ -870,6 +871,21 @@ model ExamSectionOnExam {
   @@map("exam_sections_on_exams")
 }
 
+enum ExamPathDecisionMode {
+  ALLOW
+  PASS
+}
+
+model ExamPathOverride {
+  studentId String @id @map("id")
+  stageCode String
+  mode ExamPathDecisionMode
+  updatedAt DateTime @updatedAt
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@map("exam_path_overrides")
+}
+
 model ExamRequest {
   id         String            @id @default(uuid())
   studentId  String
@@ -881,6 +897,7 @@ model ExamRequest {
   requestedJuz      Int?
   requestedCombined Int?
   combinedStage String?
+  preferredCommitteeId String?
   reviewedById String?
   reviewedAt DateTime?
   reviewNote String?
@@ -893,6 +910,7 @@ model ExamRequest {
   reviewedBy User?          @relation("ExamRequestReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   exam       Exam?
   sections   ExamRequestSection[]
+  preferredCommittee ExamCommittee? @relation(fields: [preferredCommitteeId], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
   @@index([studentId])
@@ -969,6 +987,7 @@ model ExamCommittee {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   exams       Exam[]
+  preferredRequests ExamRequest[]
   @@index([heldAt])
   @@map("exam_committees")
 }
@@ -1857,4 +1876,18 @@ model LearningPointsAudit {
  createdAt DateTime @default(now())
  @@index([studentId,createdAt(sort:Desc)],map:"learning_audit_student")
  @@map("learning_points_audit")
+}
+
+model Hadith {
+  id        String   @id @default(uuid())
+  group     String
+  title     String   @db.VarChar(120)
+  quote     String
+  narrator  String   @db.VarChar(160)
+  source    String   @db.VarChar(200)
+  meaning   String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt, id])
+  @@map("hadiths")
 }

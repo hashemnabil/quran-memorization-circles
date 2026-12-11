@@ -13,6 +13,7 @@ import {
   IconSchool,
   IconCircleGroup,
   IconClipboard,
+  IconClock,
   IconDashboard,
   IconExchange,
   IconGraduation,
@@ -50,8 +51,17 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/', label: 'الرئيسية', icon: <IconDashboard size={19} />, roles: ALL },
       { to: '/student-ranking', label: 'ترتيب الطلاب', icon: <IconAward size={19} />, roles: ALL },
+    ],
+  },
+  {
+    title: 'العبادات',
+    items: [
       { to: '/mushaf', label: 'المصحف الشريف', icon: <IconBook size={19} />, roles: ALL },
-      
+      { to: '/adhkar', label: 'الأذكار', icon: <IconBook size={19} />, roles: ALL },
+      { to: '/prayer-times', label: 'الصلوات', icon: <IconClock size={19} />, roles: ALL },
+      { to: '/allah-names', label: 'أسماء الله الحسنى', icon: <IconBook size={19} />, roles: ALL },
+      { to: '/hadiths', label: 'الأحاديث النبوية', icon: <IconBook size={19} />, roles: ALL },
+      { to: '/tasbih', label: 'المسبحة', icon: <IconCircleGroup size={19} />, roles: ALL },
     ],
   },
   {
@@ -150,7 +160,8 @@ export const NAV_GROUPS: NavGroup[] = [
 ];
 NAV_GROUPS.push({ title: 'المشاركة', items: [{ to: '/donations', label: 'التبرعات', icon: <IconHeart size={19} />, roles: ALL }] });
 const SECTION_PATHS = [
-  ['الرئيسية', ['/','/student-ranking','/mushaf']],
+  ['الرئيسية', ['/','/student-ranking']],
+  ['العبادات', ['/mushaf','/adhkar','/prayer-times','/allah-names','/hadiths','/tasbih']],
   ['المتابعة اليومية', ['/attendance','/recitations','/exams','/staff/attendance','/teacher-duties']],
   ['الأذونات', ['/absence-permissions','/student-summons']],
   ['الطلاب والحلقات', ['/students','/students/achievements','/student-accounts','/circles','/courses','/transfers','/suspensions']],
@@ -161,6 +172,15 @@ const SECTION_PATHS = [
   ['الإعلام والمشاركة', ['/announcements','/media-schedule','/media-activities','/donations']],
   ['الإعدادات والحساب', ['/users','/settings','/profile','/verify-profile','/about']],
 ] as const;
+
+export const reportDestinations = NAV_GROUPS.flatMap(group => group.items)
+  .filter(item => item.to.startsWith('/documents/') || item.to === '/certificates-admin');
+
+export function sidebarPath(pathname: string) {
+  return reportDestinations.some(item => pathname === item.to || pathname.startsWith(item.to + '/'))
+    ? '/reports'
+    : pathname;
+}
 
 export function navigationFor(role: Role): NavGroup[] {
   if (role === 'FOUNDER') {
@@ -173,15 +193,6 @@ export function navigationFor(role: Role): NavGroup[] {
   }
   const items = new Map(NAV_GROUPS.flatMap(group => group.items).map(item => [item.to, item]));
   return SECTION_PATHS.map(([title, paths]) => ({ title, items: paths.flatMap(path => {
-export const reportDestinations = NAV_GROUPS.flatMap(group => group.items)
-  .filter(item => item.to.startsWith('/documents/') || item.to === '/certificates-admin');
-
-export function sidebarPath(pathname: string) {
-  return reportDestinations.some(item => pathname === item.to || pathname.startsWith(item.to + '/'))
-    ? '/reports'
-    : pathname;
-}
-
     const item = items.get(path);
     return item && item.roles.includes(role) ? [item] : [];
   }) })).filter(group => group.items.length > 0);

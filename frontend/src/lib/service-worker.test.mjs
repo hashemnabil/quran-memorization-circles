@@ -3,14 +3,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const modelAsset = '/voice-model/test-revision/onnx/encoder_model_quantized.onnx';
-
-function install({ existing = false, broken = false, mismatch = false, sound = false, ogg = false, soundMode = 'valid', model = false, modelHtml = false } = {}) {
+function install({ existing = false, broken = false, mismatch = false, sound = false, ogg = false, soundMode = 'valid' } = {}) {
   const entries = new Map(); const deleted = []; const messages = [];
   if (existing) entries.set('quran-circles-shell-test', new Map([['/', 'working-shell']]));
   entries.set('quran-circles-shell-old', new Map([['/', 'old-shell']]));
+  entries.set('quran-circles-voice-model', new Map());
+  entries.set('halaqat-mushaf-v2-1', new Map());
+  entries.set('quran-circles-images', new Map());
   const handlers = {};
   const caches = {
+    keys: async () => [...entries.keys()],
     has: async (key) => entries.has(key),
     open: async (key) => {
       if (!entries.has(key)) entries.set(key, new Map());
@@ -19,16 +21,11 @@ function install({ existing = false, broken = false, mismatch = false, sound = f
     delete: async (key) => { deleted.push(key); return entries.delete(key); },
   };
   const source = readFileSync(new URL('../service-worker.template.js', import.meta.url), 'utf8')
-    .replace('__SHELL_CACHE_NAME__', 'quran-circles-shell-test').replace('__PRECACHE_ASSETS__', JSON.stringify(['/assets/app.js', '/assets/shared.js', '/assets/arabic.woff2', ...(sound ? [ogg ? '/sounds/adhan.ogg' : '/sounds/calm.wav'] : []), ...(model ? [modelAsset] : [])]));
+    .replace('__SHELL_CACHE_NAME__', 'quran-circles-shell-test').replace('__PRECACHE_ASSETS__', JSON.stringify(['/assets/app.js', '/assets/shared.js', '/assets/arabic.woff2', ...(sound ? [ogg ? '/sounds/adhan.ogg' : '/sounds/calm.wav'] : [])]));
   vm.runInNewContext(source, {
     URL, Response, caches,
-    self: { location: { origin: 'https://school.example' }, addEventListener: (name, handler) => { handlers[name] = handler; }, skipWaiting: async () => {}, clients: { matchAll: async () => [{ postMessage: (message) => messages.push(message) }] } },
+    self: { location: { origin: 'https://school.example' }, addEventListener: (name, handler) => { handlers[name] = handler; }, skipWaiting: async () => {}, clients: { claim: async () => {}, matchAll: async () => [{ postMessage: (message) => messages.push(message) }] } },
     fetch: async (path, options) => {
-      if (String(path).endsWith(modelAsset)) {
-        return new Response(modelHtml ? '<html>app shell</html>' : 'model bytes', {
-          headers: { 'Content-Type': modelHtml ? 'text/html' : 'application/octet-stream' },
-        });
-      }
       if (String(path).includes('/sounds/')) {
         assert.equal(options.headers.Range, 'bytes=0-');
         if (soundMode === 'empty') return new Response(null, { status: 204 });
@@ -49,15 +46,17 @@ test('failed worker installation preserves an existing same-version working cach
   assert.equal(result.entries.get('quran-circles-shell-test').get('/'), 'working-shell');
   assert.deepEqual(result.deleted, []);
 });
-test('installation caches the bundled voice model and serves it without a network fetch', async () => {
-  const result = install({ model: true });
+test('activation removes the retired model cache and preserves offline content', async () => {
+  const result = install();
   await result.promise;
-  const url = 'https://school.example' + modelAsset;
-  assert.equal(result.entries.get('quran-circles-voice-model').has(url), true);
-  let response;
-  result.handlers.fetch({ request: new Request(url), respondWith: pending => { response = pending; } });
-  assert.equal(await (await response).text(), 'model bytes');
-  await assert.rejects(install({ model: true, modelHtml: true }).promise, /Unable to cache model asset/);
+  let activation;
+  result.handlers.activate({ waitUntil: (pending) => { activation = pending; } });
+  await activation;
+  assert.equal(result.entries.has('quran-circles-voice-model'), false);
+  assert.equal(result.entries.has('quran-circles-shell-old'), false);
+  assert.equal(result.entries.has('quran-circles-shell-test'), true);
+  assert.equal(result.entries.has('halaqat-mushaf-v2-1'), true);
+  assert.equal(result.entries.has('quran-circles-images'), true);
 });
 test('failed new installation deletes only its incomplete cache, not the active old shell', async () => {
   const result = install({ broken: true }); await assert.rejects(result.promise);

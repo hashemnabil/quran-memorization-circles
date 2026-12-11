@@ -38,7 +38,7 @@ export default {
           500: '#318e93',
           600: token('petrol-accent'),
           700: '#1d686d',
-          800: token('petrol'),
+          800: token('petrol-deep'),
           900: '#0f3338',
           950: '#0b292e',
         },

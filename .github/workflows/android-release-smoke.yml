@@ -25,6 +25,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Configure Gradle dependency cache for CI
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+          cache-cleanup: on-success
       - name: Install frontend dependencies
         run: npm ci --prefix frontend
       - name: Build Android web assets
@@ -49,7 +54,27 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: smokeonly123
           ANDROID_KEY_ALIAS: smoke
           ANDROID_KEY_PASSWORD: smokeonly123
-        run: bash ./gradlew assembleRelease bundleRelease
+        run: |
+          set -o pipefail
+          # Maven Central can temporarily return 429 from shared hosted runners.
+          # Retry only for that external rate-limit response, not compilation errors.
+          for attempt in 1 2 3; do
+            log="$RUNNER_TEMP/android-release-smoke-gradle-$attempt.log"
+            if bash ./gradlew --no-daemon --max-workers=1 assembleRelease bundleRelease 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if ! grep -Eq 'status code 429|Too Many Requests' "$log"; then
+              echo "::error::Android release build failed for a non-rate-limit reason."
+              exit 1
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 90))
+              echo "::warning::Maven repository returned HTTP 429; retrying Gradle after ${delay}s (attempt $attempt/3)."
+              sleep "$delay"
+            fi
+          done
+          echo "::error::Android release build still receives Maven HTTP 429 after 3 attempts."
+          exit 1
       - name: Report bundle size
         run: |
           python3 frontend/scripts/android-release-report.py \

@@ -131,26 +131,29 @@ test('login restores its theme and keeps each step in the same position', async 
   await expect(page).toHaveURL(/\/contribute$/);
 });
 
-test('mobile dock highlights a single matching section after clicks, refresh and navigation', async ({ page }, info) => {
-  // The chromium project starts at desktop width; exercise this navigation at a real mobile viewport.
+test('mobile dock restores the shared five sections across refresh and navigation', async ({ page }, info) => {
+  // All account roles use the same original five tabs.
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, 'STUDENT', () => {});
   const dock = page.getByRole('navigation', { name: 'التنقل الرئيسي للجوال' });
   const current = dock.locator('[aria-current="page"]');
+  const labels = ['الرئيسية', 'المنشورات', 'المدرسة', 'ملفي الشخصي', 'الإعدادات'];
+  await expect(dock.getByRole('link')).toHaveCount(labels.length);
+  await expect(dock.getByRole('link')).toHaveText(labels);
   await expect(current).toHaveCount(1);
   await expect(current).toHaveText('الرئيسية');
   await expect(current).toHaveCSS('background-color', 'rgb(18, 59, 64)');
   await page.screenshot({ path: info.outputPath('mobile-dock-light.png'), animations: 'disabled' });
-  for (const label of ['ملفي الدراسي', 'المصحف', 'المحادثات', 'الإعدادات']) {
+  for (const label of labels.slice(1)) {
     await dock.getByRole('link', { name: label, exact: true }).click();
     await expect(current).toHaveCount(1);
     await expect(current).toHaveText(label);
   }
   await page.goBack();
-  await expect(current).toHaveText('المحادثات');
+  await expect(current).toHaveText('ملفي الشخصي');
   await page.reload();
   await unlockLocalGate(page);
-  await expect(current).toHaveText('المحادثات');
+  await expect(current).toHaveText('ملفي الشخصي');
   await page.evaluate(() => localStorage.setItem('qc.theme', 'dark'));
   await page.goto('/profile/settings/notifications/sound');
   await unlockLocalGate(page);
@@ -159,7 +162,8 @@ test('mobile dock highlights a single matching section after clicks, refresh and
   await page.screenshot({ path: info.outputPath('mobile-dock-dark.png'), animations: 'disabled' });
   await page.goto('/mushaf');
   await unlockLocalGate(page);
-  await expect(current).toHaveText('المصحف');
+  await expect(current).toHaveCount(0);
+  await expect(dock.getByRole('link')).toHaveText(labels);
 });
 
 test('student selects a committee and sees the request tracked', async ({ page }, info) => {

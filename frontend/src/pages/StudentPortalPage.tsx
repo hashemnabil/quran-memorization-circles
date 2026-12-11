@@ -5,7 +5,7 @@ import PrayerCard from '@/components/PrayerCard';
 import HonorRoll, { CircleHonorRoll } from '@/components/HonorRoll';
 import MemorizationPlans from '@/components/MemorizationPlans';
 import DailyOverview from '@/components/DailyOverview';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { api, apiError } from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -13,12 +13,14 @@ import { useAuthStore } from '@/store/auth';
 import { Button, Card, ErrorState, Input, LoadingState, PageHeader, ProgressBar, StatCard } from '@/components/ui';
 import { IconAward, IconBook, IconClipboard } from '@/components/ui/Icons';
 import { formatDateShort, formatParts } from '@/lib/format';
+import { formatGazaAppointment } from '@/lib/school-time';
 import StudentQuestionnaire from '@/components/StudentQuestionnaire';
 import { StudentPhoto } from '@/components/StudentPhoto';
 import { EVALUATION_LABELS } from '@/lib/labels';
 import type { Evaluation } from '@/types';
 import { passwordError as newPasswordError } from '@/lib/validation';
-import { rememberOfflineLogin } from '@/lib/offline-login';
+import { rotateOfflineLoginPassword } from '@/lib/offline-login';
+import { StudentExamPath } from './exams/StudentExamPath';
 
 export default function StudentPortalPage() {
   const [now, setNow] = useState(Date.now);
@@ -35,7 +37,7 @@ export default function StudentPortalPage() {
   const changePassword = useMutation({
     mutationFn: async () => {
       const result = await api.patch('/auth/change-password', { currentPassword, newPassword });
-      if (user) await rememberOfflineLogin(user.username, newPassword, { ...user, mustChangePassword: false });
+      if (user) await rotateOfflineLoginPassword(user.username, currentPassword, newPassword, { ...user, mustChangePassword: false });
       return result;
     },
     onSuccess: async (_offlineWriteResult) => {
@@ -68,7 +70,7 @@ export default function StudentPortalPage() {
   useEffect(() => {
     if (!data || !hash) return;
     const id = hash.slice(1);
-    if (!['student-plans', 'student-warnings', 'student-evaluations', 'student-attendance', 'student-recitations'].includes(id)) return;
+    if (!['student-plans', 'student-exams', 'student-warnings', 'student-evaluations', 'student-attendance', 'student-recitations'].includes(id)) return;
     const frame = requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}));
     return () => cancelAnimationFrame(frame);
   }, [data?.id, hash]);
@@ -95,14 +97,17 @@ export default function StudentPortalPage() {
 
   return (
     <>
-      <><PageHeader title={data.fullName ?? 'ملفي الدراسي'} subtitle="متابعة الحضور والحفظ والتسميع والاختبارات" />
+      <><PageHeader
+        title={`أهلًا بك${data.fullName ? ` يا ${data.fullName}` : ''}`}
+        subtitle="رحلتك مع القرآن مستمرة؛ تابع حفظك وتسميعك وإنجازاتك من هنا."
+      />
       <HonorRoll />
       <CircleHonorRoll />
       <PrayerCard />
       <div className="mb-5"><StudentPhoto studentId={data.id} fullName={data.fullName} photoUrl={data.photoUrl} size={80} editable onChanged={() => { void refetch(); }} /></div>
       <StudentQuestionnaire key={data.id} profile={data} />
       </>
-      <Card title="إنجازاتي القرآنية" className="mb-5"><p className="mb-3 text-sm text-slate-500">تابع قلبك القرآني ومراحل الحفظ والمراجعة والتثبيت في صفحة إنجازاتك.</p><Button variant="secondary" onClick={() => navigate("/student/achievements")}>فتح صفحة إنجازاتي</Button></Card>
+      <Card title="إنجازاتي القرآنية" className="mb-5"><p className="mb-3 text-sm text-slate-500">تابع قلبك القرآني ومراحل الحفظ والمراجعة والتثبيت في صفحة إنجازاتك.</p><Link to="/student/achievements" className="btn-secondary inline-flex min-h-11 items-center justify-center px-4">فتح صفحة إنجازاتي</Link></Card>
       <><DailyOverview/>
       <section id="student-plans" className="scroll-mt-24"><MemorizationPlans studentId={data.id}/></section>
       {data.activeSuspension && <Card title="قرار الإيقاف أو التحويل" className="mb-5">
@@ -110,6 +115,7 @@ export default function StudentPortalPage() {
         <p className="mt-2 text-sm">من {formatDateShort(data.activeSuspension.startDate)}{data.activeSuspension.endDate ? ` إلى ${formatDateShort(data.activeSuspension.endDate)}` : ' — إلى حين قرار الإدارة'}</p>
         {data.activeSuspension.remainingDays != null && <p>الأيام المتبقية: {data.activeSuspension.remainingDays}</p>}
       </Card>}
+      <section id="student-exams" className="scroll-mt-24"><StudentExamPath studentId={data.id} /></section>
       <Card title="مواعيد اختباراتي" className="mb-5">
         {history.isLoading ? <LoadingState rows={2} /> : history.isError ? <ErrorState message="تعذر تحميل مواعيد الاختبارات" onRetry={() => history.refetch()} /> :
           history.data?.exams?.some((exam: any) => exam.status === 'SCHEDULED') ?
@@ -117,7 +123,7 @@ export default function StudentPortalPage() {
             .sort((a: any, b: any) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt)).map((exam: any) =>
               <article key={exam.id} className="rounded-xl border border-primary-100 bg-primary-50/50 p-4">
                 <strong>{exam.sections?.map((entry: any) => entry.section?.name).filter(Boolean).join('، ') || exam.section?.name || 'اختبار قادم'}</strong>
-                <p className="mt-2 text-sm">{new Date(exam.scheduledAt).toLocaleString('ar', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Riyadh' })} (توقيت الرياض)</p>
+                <p className="mt-2 text-sm">{formatGazaAppointment(exam.scheduledAt)}</p>
                 <p className="mt-2 font-semibold text-primary-700">{Date.parse(exam.scheduledAt) > now
                   ? `متبقي على الاختبار ${Math.floor((Date.parse(exam.scheduledAt) - now) / 86400000)} يوم و${Math.floor((Date.parse(exam.scheduledAt) - now) / 3600000) % 24} ساعة و${Math.floor((Date.parse(exam.scheduledAt) - now) / 60000) % 60} دقيقة`
                   : 'حان موعد الاختبار؛ راجع المحفظ لتأكيد الموعد والنتيجة'}</p>
@@ -172,6 +178,7 @@ export default function StudentPortalPage() {
           <Info label="الصفحة الحالية" value={data.currentPage} />
           <Info label="النقاط" value={data.points?.total ?? data.totalPoints ?? 0} />
           <Info label="التقييم الحالي" value={data.evaluation ? EVALUATION_LABELS[data.evaluation as Evaluation] : null} />
+          <Info label="اعتماد الإدارة" value={data.isApproved ? 'معتمد' : 'غير معتمد'} />
           <Info label="ملاحظة التقييم" value={data.evaluationNote} />
           <Info label="آخر تسميع" value={data.lastRecitation ? `${data.lastRecitation.fromSurah} — ${data.lastRecitation.toSurah} (${formatDateShort(data.lastRecitation.date)})` : 'لا يوجد تسميع مسجل'} />
           <Info label="آخر اختبار مجتاز" value={data.examSummary?.lastPassedSection} />

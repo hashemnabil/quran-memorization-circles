@@ -5,7 +5,7 @@ import { Button, Card, Input, Modal, Select, Textarea } from '@/components/ui';
 import { PopupBody, type Popup } from './PopupAnnouncements';
 import { ROLE_LABELS } from '@/lib/labels';
 
-const localDateValue = (value: string | Date) => { const date = new Date(value); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+import { gazaDateTimeToIso, toGazaInputDateTime as localDateValue } from '@/lib/school-time';
 const draft = () => ({ title: '', body: '', link: '', audience: [] as string[], publishedAt: localDateValue(new Date()), expiresAt: '', popup: { placement: 'BEFORE', repeat: 'ONCE_DEVICE', state: 'DRAFT', priority: 0, requireAck: false, important: false, buttonText: '', imageAssetId: '', videoAssetId: '' } });
 export default function FounderPopups() {
   const cache = useQueryClient(), [form, setForm] = useState<any>(draft), [password, setPassword] = useState('');
@@ -21,7 +21,7 @@ export default function FounderPopups() {
     <p className="mb-4 text-sm text-slate-500">الإيقاف يصل للأجهزة المتصلة؛ قد يبقى الإعلان المحفوظ لدى جهاز غير متصل حتى انتهاء صلاحيته.</p>
     <form className="space-y-3" onSubmit={async event => {
       event.preventDefault(); setBusy(true); setMessage('');
-      try { await api.post('/popup-announcements/save', { ...form, password, publishedAt: new Date(form.publishedAt).toISOString(), expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : null }); setPassword(''); setForm(draft()); setMessage('حُفظ الإعلان'); await cache.invalidateQueries({ queryKey: ['founder', 'popups'] }); }
+      try { await api.post('/popup-announcements/save', { ...form, password, publishedAt: gazaDateTimeToIso(form.publishedAt), expiresAt: form.expiresAt ? gazaDateTimeToIso(form.expiresAt) : null }); setPassword(''); setForm(draft()); setMessage('حُفظ الإعلان'); await cache.invalidateQueries({ queryKey: ['founder', 'popups'] }); }
       catch (error) { setMessage(apiError(error)); } finally { setBusy(false); }
     }}>
       <Input label="العنوان" maxLength={200} value={form.title} onChange={event => field('title', event.target.value)} />

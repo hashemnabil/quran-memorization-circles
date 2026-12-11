@@ -1,5 +1,7 @@
 /** Date / number formatting helpers, all in Arabic with Latin digits. */
 
+import { GAZA_ZONE, toGazaInputDateTime } from './school-time';
+
 const DATE_LOCALE = 'ar-EG';
 
 export function formatDate(value?: string | Date | null): string {
@@ -7,6 +9,7 @@ export function formatDate(value?: string | Date | null): string {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return '—';
   return new Intl.DateTimeFormat(DATE_LOCALE, {
+    timeZone: GAZA_ZONE,
     year: 'numeric',
     month: 'long',
     day: 'numeric',
@@ -19,6 +22,7 @@ export function formatDateShort(value?: string | Date | null): string {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return '—';
   return new Intl.DateTimeFormat(DATE_LOCALE, {
+    timeZone: GAZA_ZONE,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -31,6 +35,7 @@ export function formatDateTime(value?: string | Date | null): string {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return '—';
   return new Intl.DateTimeFormat(DATE_LOCALE, {
+    timeZone: GAZA_ZONE,
     dateStyle: 'medium',
     timeStyle: 'short',
     numberingSystem: 'latn',
@@ -73,18 +78,11 @@ export function toInputDate(value?: string | Date | null): string {
 }
 
 export function toInputDateTime(value?: string | Date | null): string {
-  if (!value) return '';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return '';
-  // datetime-local expects local time, not UTC.
-  const offset = d.getTimezoneOffset() * 60000;
-  return new Date(d.getTime() - offset).toISOString().slice(0, 16);
+  return toGazaInputDateTime(value);
 }
 
 export function todayInput(): string {
-  const d = new Date();
-  const offset = d.getTimezoneOffset() * 60000;
-  return new Date(d.getTime() - offset).toISOString().slice(0, 10);
+  return toGazaInputDateTime(new Date()).slice(0, 10);
 }
 
 export function calcAge(birthDate?: string | null): string {

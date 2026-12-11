@@ -20,7 +20,7 @@ import { AccessControlService } from '../common/services/access-control.service'
 import { UploadsService } from '../uploads/uploads.service';
 
 /** Everyone who works at the school, as opposed to parents. */
-export const STAFF_ROLES: Role[] = [Role.ADMIN, Role.SUPERVISOR, Role.TEACHER, Role.EXAM_COMMITTEE, Role.SUPPORT];
+export const STAFF_ROLES: Role[] = [Role.ADMIN, Role.SUPERVISOR, Role.TEACHER, Role.SUPPORT];
 
 const USER_SELECT = {
   id: true,
@@ -55,7 +55,7 @@ export class UsersService {
   async findAll(query: QueryUsersDto) {
     const where: Prisma.UserWhereInput = {
       deletedAt: null,
-      role: query.role && query.role !== Role.PARENT ? query.role : { not: Role.PARENT },
+      role: { notIn: [Role.PARENT, Role.EXAM_COMMITTEE], ...(query.role && { equals: query.role }) },
       ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
       // Name, e-mail, phone, or the national id held on the teacher/parent profile.
       ...(query.search
@@ -110,6 +110,7 @@ export class UsersService {
 
   async create(actor: AuthUser, dto: CreateUserDto) {
     this.assertOwnerProtected(undefined, dto.role);
+    if (dto.role === Role.EXAM_COMMITTEE) throw new BadRequestException('حسابات اللجنة متوقفة');
     if (dto.role === Role.PARENT || dto.role === Role.STUDENT) {
       throw new BadRequestException('حسابات الطلاب تُنشأ تلقائياً من ملف الطالب، وحسابات ولي الأمر متوقفة');
     }
@@ -155,6 +156,7 @@ export class UsersService {
     const current = await this.prisma.user.findFirst({ where: { id, deletedAt: null } });
     if (!current) throw new NotFoundException('المستخدم غير موجود');
     this.assertOwnerProtected(current.role, dto.role);
+    if (current.role === Role.EXAM_COMMITTEE || dto.role === Role.EXAM_COMMITTEE) throw new BadRequestException('حسابات اللجنة متوقفة');
 
     if (dto.username && dto.username !== current.username) {
       await this.assertUsernameFree(dto.username);
@@ -245,6 +247,7 @@ export class UsersService {
     const user = await this.prisma.user.findFirst({ where: { id, deletedAt: null } });
     if (!user) throw new NotFoundException('المستخدم غير موجود');
     this.assertOwnerProtected(user.role);
+    if (user.role === Role.EXAM_COMMITTEE) throw new BadRequestException('حسابات اللجنة متوقفة');
     if (id === actor.id && !isActive) throw new BadRequestException('لا يمكنك إيقاف حسابك الشخصي');
     if (!isActive && user.role === Role.ADMIN) await this.assertNotLastAdmin(id);
 

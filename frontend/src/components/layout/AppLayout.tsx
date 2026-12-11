@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '@/store/auth';
 import { useRealtime } from '@/hooks/useRealtime';
-import { navigationFor } from '@/config/navigation';
+import { navigationFor, sidebarPath } from '@/config/navigation';
 import { ROLE_COLORS, ROLE_LABELS } from '@/lib/labels';
 import { Avatar, Badge, cx, LoadingState } from '@/components/ui';
 import AnnouncementBar from '@/components/AnnouncementBar';
@@ -37,6 +37,7 @@ export default function AppLayout() {
   const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
   const location = useLocation();
+  const selectedPath = sidebarPath(location.pathname);
   usePageScroll(user.id);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -70,9 +71,9 @@ export default function AppLayout() {
 
   useEffect(() => {
     const active = navigationFor(user.role).find(group => group.items.some(item =>
-      item.to === location.pathname || item.to !== '/' && location.pathname.startsWith(`${item.to}/`)));
+      item.to === selectedPath || item.to !== '/' && selectedPath.startsWith(`${item.to}/`)));
     if (active) setExpandedGroups(current => ({ ...current, [active.title]: true }));
-  }, [location.pathname, user.role]);
+  }, [selectedPath, user.role]);
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -115,7 +116,7 @@ export default function AppLayout() {
     notifications: unreadNotifications ?? 0,
     chat: unreadChat ?? 0,
     support:
-      user.role === 'SUPPORT' || user.role === 'ADMIN'
+      user.role === 'SUPPORT' || (user.role === 'ADMIN' || user.role === 'FOUNDER')
         ? (supportStats?.OPEN ?? 0) + (supportStats?.IN_PROGRESS ?? 0)
         : 0,
   };
@@ -124,7 +125,7 @@ export default function AppLayout() {
   const normalizeSearch = (value: string) => value.normalize('NFD').replace(/[\u064B-\u065F\u0670]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').trim();
   const searchTerm = normalizeSearch(navSearch);
   const groups = allGroups.map(group => ({ ...group, items: group.items.filter(item => !searchTerm || normalizeSearch(group.title + ' ' + item.label).includes(searchTerm)) })).filter(group => group.items.length);
-  const activeItem = allGroups.flatMap(group => group.items).filter(item => item.to === location.pathname || item.to !== '/' && location.pathname.startsWith(item.to + '/')).sort((a, b) => b.to.length - a.to.length)[0];
+  const activeItem = allGroups.flatMap(group => group.items).filter(item => item.to === selectedPath || item.to !== '/' && selectedPath.startsWith(item.to + '/')).sort((a, b) => b.to.length - a.to.length)[0];
 
   const activeGroup = allGroups.find(group => group.items.some(item => item.to === activeItem?.to));
 
@@ -398,7 +399,7 @@ export default function AppLayout() {
                       <IconUser size={17} /> الملف الشخصي
                     </NavLink>
                     <NavLink to="/profile/settings" className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-600 transition hover:bg-slate-50"><IconSettings size={17} /> إعدادات حسابي</NavLink>
-                    {user.role === 'ADMIN' && (
+                    {(user.role === 'ADMIN' || user.role === 'FOUNDER') && (
                       <NavLink
                         to="/settings"
                         className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-600 transition hover:bg-slate-50"

@@ -13,13 +13,14 @@ on:
       version_name:
         description: 'Release version (major.minor.patch)'
         required: true
-        default: '1.1.6'
+        default: '1.1.19'
       version_code:
         description: 'Increasing Android version code'
         required: true
-        default: '9'
+        default: '22'
 permissions:
   contents: read
+  actions: read
 jobs:
   signed-release:
     runs-on: ubuntu-latest
@@ -34,6 +35,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Validate new release version
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { releaseVersion } from './frontend/scripts/release-version.mjs';
+          import fs from 'node:fs';
+          const selected = releaseVersion();
+          const candidate = JSON.parse(fs.readFileSync('frontend/release-version.json', 'utf8'));
+          if (Number(selected.build) < Number(candidate.build)) throw new Error('Refusing an older/reused version code');
+          NODE
       - name: Prepare private signing material
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -50,9 +63,12 @@ jobs:
           fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'halaqat-release.jks'), Buffer.from(process.env.KEYSTORE_BASE64, 'base64'), { mode: 0o600 });
           NODE
       - run: npm ci --prefix frontend
+      - run: node --test frontend/src/lib/mushaf.test.ts frontend/src/lib/mushaf-native.test.ts
       - run: npm --prefix frontend run test:offline
       - run: npm --prefix frontend run test:full-offline
-      - run: npm --prefix frontend run build
+      - name: Build Android web assets
+        run: npm run typecheck && npm exec -- vite build --mode android
+        working-directory: frontend
         env:
           VERSION_NAME: ${{ inputs.version_name }}
           VERSION_CODE: ${{ inputs.version_code }}
@@ -62,12 +78,14 @@ jobs:
           VITE_SITE_URL: https://quran-frontend-sknr.onrender.com
       - run: npm run mobile:sync -- android
         working-directory: frontend
+      - name: Prepare on-demand Mushaf assets
+        run: node frontend/scripts/prepare-android-assets.mjs
       - name: Configure Firebase when provided
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           node -e "const fs=require('fs');const value=process.env.GOOGLE_SERVICES_JSON;if(value){JSON.parse(value);fs.writeFileSync('frontend/android/app/google-services.json',value);}"
-      - name: Build signed APK and Play bundle
+      - name: Build signed Play bundle
         working-directory: frontend/android
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/halaqat-release.jks
@@ -76,31 +94,92 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_VERSION_NAME: ${{ inputs.version_name }}
           ANDROID_VERSION_CODE: ${{ inputs.version_code }}
-        run: bash ./gradlew assembleRelease bundleRelease
+        run: bash ./gradlew bundleRelease
       - name: Verify release signature and manifest
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
         run: |
           set -euo pipefail
-          build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          apk="frontend/android/app/build/outputs/apk/release/app-release.apk"
-          "$build_tools/apksigner" verify --verbose --print-certs "$apk" > release-signature.txt
+          aab="frontend/android/app/build/outputs/bundle/release/app-release.aab"
+          jarsigner -J-Duser.language=en -verify -verbose -certs "$aab" > release-bundle-signature.txt
+          grep -q 'jar verified' release-bundle-signature.txt
+          keytool -J-Duser.language=en -printcert -jarfile "$aab" > release-signature.txt
           if grep -q 'CN=Android Debug' release-signature.txt; then echo 'Debug signature refused'; exit 1; fi
-          "$build_tools/aapt" dump badging "$apk" > release-manifest.txt
-          if grep -q 'application-debuggable' release-manifest.txt; then echo 'Debuggable release refused'; exit 1; fi
-          sha256sum "$apk" frontend/android/app/build/outputs/bundle/release/app-release.aab > SHA256SUMS.txt
+          tool="$RUNNER_TEMP/bundletool.jar"
+          curl -fsSL --retry 3 -o "$tool" https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar
+          java -jar "$tool" validate --bundle="$aab"
+          java -jar "$tool" dump manifest --bundle="$aab" --module=base > release-manifest.txt
+          python3 - <<'PY'
+          from os import environ
+          from xml.etree import ElementTree
+          manifest = ElementTree.parse('release-manifest.txt').getroot()
+          android = '{http://schemas.android.com/apk/res/android}'
+          assert manifest.get('package') == 'com.abdullahschool.myapp', 'Unexpected application ID'
+          assert manifest.get(android + 'versionCode') == environ['VERSION_CODE'], 'Unexpected version code'
+          assert manifest.get(android + 'versionName') == environ['VERSION_NAME'], 'Unexpected version name'
+          assert manifest.find('application').get(android + 'debuggable', 'false') == 'false', 'Debuggable release refused'
+          PY
+      - name: Download signing reference from 1.1.18 build 21
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 48065362506 --repo "$GITHUB_REPOSITORY" --name halaqat-release-report-1.1.18-21 --dir release-baseline
+      - name: Verify signing continuity and report actual size
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          def digest(path):
+              match = re.search(r'(?:certificate SHA-256 digest|SHA256):\s*([0-9a-fA-F:]+)', Path(path).read_text())
+              if not match: raise SystemExit('Signing certificate digest is missing')
+              return match.group(1).replace(':', '').lower()
+          if digest('release-signature.txt') != digest('release-baseline/release-signature.txt'):
+              raise SystemExit('Upload signing certificate changed; release refused')
+          PY
+          python3 frontend/scripts/android-release-report.py \
+            --aab frontend/android/app/build/outputs/bundle/release/app-release.aab \
+            --mapping frontend/android/app/build/outputs/mapping/release/mapping.txt \
+            --on-demand-mushaf --out release-download
+          cat release-download/size-report.md >> "$GITHUB_STEP_SUMMARY"
       - name: Prepare simple download package
         run: |
-          mkdir -p release-download
-          cp frontend/android/app/build/outputs/apk/release/app-release.apk release-download/Halaqat-${{ inputs.version_name }}.apk
-          cp frontend/android/app/build/outputs/bundle/release/app-release.aab release-download/Halaqat-${{ inputs.version_name }}.aab
-          cp release-signature.txt release-manifest.txt release-download/
+          cp frontend/android/app/build/outputs/bundle/release/app-release.aab release-download/Halaqat-${{ inputs.version_name }}-${{ inputs.version_code }}.aab
+          cp frontend/android/app/build/outputs/mapping/release/mapping.txt release-download/mapping.txt
+          cp release-signature.txt release-bundle-signature.txt release-manifest.txt release-download/
           cd release-download
-          sha256sum *.apk *.aab > SHA256SUMS.txt
+          sha256sum *.aab > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: halaqat-release-${{ inputs.version_name }}-${{ inputs.version_code }}
           path: release-download/*
           if-no-files-found: error
           retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: halaqat-mapping-${{ inputs.version_name }}-${{ inputs.version_code }}
+          path: frontend/android/app/build/outputs/mapping/release/*
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: halaqat-release-report-${{ inputs.version_name }}-${{ inputs.version_code }}
+          path: |
+            release-download/size-report.json
+            release-download/size-report.md
+            release-download/release-signature.txt
+            release-download/release-manifest.txt
+            release-download/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 90
+      - name: Build browser artifact
+        run: npm --prefix frontend run build
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          VITE_API_URL: https://quran-memorization-circles.onrender.com/api
+          VITE_SOCKET_URL: https://quran-memorization-circles.onrender.com
+          VITE_SITE_URL: https://quran-frontend-sknr.onrender.com
+          VITE_ANDROID_FCM_CONFIGURED: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
       - uses: actions/upload-artifact@v4
         with:
           name: halaqat-web-${{ inputs.version_name }}

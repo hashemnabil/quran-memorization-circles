@@ -96,9 +96,9 @@ test('school branding, the donation entry and mosque image render locally', asyn
   await page.addInitScript(() => localStorage.setItem('qc.onboarding.completed', '1'));
   await page.route('**/api/**', route => route.fulfill({ json: { name: 'مدرسة عبدالله بن عمر لتعلم القرآن الكريم والسنة النبوية' } }));
   await gotoWithLocalUnlock(page, '/login');
-  await expect(page.getByRole('heading', { name: school, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر', exact: true })).toBeVisible();
   await expect(page.getByRole('status', { name: 'بدء التطبيق', exact: true })).not.toBeVisible();
-  await expect(page.locator('.login-panel').getByRole('link', { name: 'المساهمة والتبرع', exact: true })).toBeVisible();
+  await expect(page.locator('.school-login').getByRole('link', { name: 'المساهمة', exact: true })).toBeVisible();
   for (const viewport of [{ width: 360, height: 640 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
     await page.setViewportSize(viewport);
     // Viewport changes trigger responsive layout and resize handlers. Observe
@@ -106,28 +106,30 @@ test('school branding, the donation entry and mosque image render locally', asyn
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     // A short viewport may legitimately scroll vertically to reach the donation link.
     // Horizontal overflow is the mobile layout regression we must prevent.
-    await expect(page.locator('.login-panel').getByRole('link', { name: 'المساهمة والتبرع', exact: true })).toBeAttached();
+    await expect(page.locator('.school-login').getByRole('link', { name: 'المساهمة', exact: true })).toBeAttached();
   }
   await page.screenshot({ path: info.outputPath('login-donation.png'), fullPage: true });
   const image = await page.request.get('/prayer-mosque.jpg');
   expect(image.ok()).toBe(true); expect(image.headers()['content-type']).toContain('image/jpeg');
 });
-test('the prayer card displays the mosque and keeps its asset available offline', async ({ page, context }, info) => {
+test('the prayer schedule shows the next prayer and keeps prayer assets available offline', async ({ page, context }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await setup(page);
   await gotoWithLocalUnlock(page, '/prayer-times');
   await expect(page.getByRole('status', { name: 'بدء التطبيق', exact: true })).not.toBeVisible();
-  const card = page.getByRole('region', { name: 'مواقيت الصلاة — غزة' });
-  await expect(card.locator('.prayer-slot')).toHaveCount(6);
-  await expect.poll(() => card.locator('.prayer-mosque').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+  await expect(page.getByRole('region', { name: 'الصلاة القادمة' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'إعدادات التذكير' })).toBeVisible();
+  await expect(page.locator('.prayer-row')).toHaveCount(6);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await expect.poll(() => page.evaluate(async () => !!await caches.match('/prayer-mosque.jpg'))).toBe(true);
-  await page.screenshot({ path: info.outputPath('prayer-mosque.png'), fullPage: true });
+  await page.screenshot({ path: info.outputPath('prayer-times.png'), fullPage: true });
+  // Wait for the full offline shell, including the actual bundled adhan recording, to finish caching.
+  await expect.poll(() => page.evaluate(async () => !!await caches.match('/sounds/adhan-nasser-alqatami.ogg'))).toBe(true);
   await context.setOffline(true);
   expect(await page.evaluate(async () => (await fetch('/prayer-mosque.jpg')).ok)).toBe(true);
   expect(await page.evaluate(async () => {
-    const response = await fetch('/sounds/adhan.ogg');
+    const response = await fetch('/sounds/adhan-nasser-alqatami.ogg');
     const bytes = new Uint8Array(await response.arrayBuffer());
     return response.ok && String.fromCharCode(...bytes.slice(0, 4)) === 'OggS' && bytes.length > 1000000;
   })).toBe(true);

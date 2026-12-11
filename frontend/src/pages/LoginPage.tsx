@@ -1,208 +1,223 @@
-import { FormEvent, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import '@/styles/school-login.css';
+import { compactSchoolPhoto, schoolPhoto, schoolPhotoCompactMedia } from '@/config/school-photos';
+import { flushSync } from 'react-dom';
+import axios from 'axios';
+import PasswordRequestModal from '@/components/PasswordRequestModal';
+import React, { FormEvent, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api, apiError } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import { Button, Input, Modal, Textarea } from '@/components/ui';
-import { IconAlert, IconLifeBuoy, IconLock, IconMosque, IconUser } from '@/components/ui/Icons';
-import { phoneError, PHONE_HINT, USERNAME_HINT } from '@/lib/validation';
+import { IconAlert, IconChevronLeft, IconEye, IconHeart, IconInfo, IconLifeBuoy, IconUser } from '@/components/ui/Icons';
+import { phoneError, PHONE_HINT } from '@/lib/validation';
 import type { AuthUser, SchoolSettings } from '@/types';
+import { savePendingSupport } from '@/lib/offline/pendingSupport';
+import { BRANDING_CACHE_KEY, DEFAULT_SCHOOL_LOGO } from '@/config/branding';
 
-/**
- * Single centred card rather than the old half-and-half split: on a wide screen
- * the two panels left a hard seam down the middle of the page.
- */
+const DONATION_CACHE_KEY = 'qc.publicDonationInfo';
+
 export default function LoginPage() {
   const navigate = useNavigate();
-  const [supportOpen, setSupportOpen] = useState(false);
+  const location = useLocation();
+  const [passwordRequestOpen, setPasswordRequestOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(() => new URLSearchParams(window.location.search).get('support') === '1');
 
   const { data: settings } = useQuery({
     queryKey: ['settings', 'public'],
     queryFn: async () => (await api.get<SchoolSettings>('/settings/public')).data,
     staleTime: 10 * 60 * 1000,
   });
+  useEffect(() => {
+    if (!settings?.name?.trim()) return;
+    try { localStorage.setItem(BRANDING_CACHE_KEY, JSON.stringify({ name: settings.name, logoUrl: settings.logoUrl || DEFAULT_SCHOOL_LOGO })); } catch { /* Branding is optional when device storage is full. */ }
+  }, [settings?.name, settings?.logoUrl]);
+  useEffect(() => {
+    if (!settings) return;
+    const donationInfo = Object.fromEntries(['donationsEnabled', 'donationTitle', 'donationDescription', 'donationGoalAmount', 'donationRaisedAmount', 'donationCurrency', 'donationMethod', 'donationLink', 'donationBankPalestine', 'donationIslamicBank', 'donationJawwal', 'donationPalPay'].map(key => [key, (settings as any)[key]]));
+    try { localStorage.setItem(DONATION_CACHE_KEY, JSON.stringify(donationInfo)); } catch { /* Public details are optional if storage is full. */ }
+  }, [settings]);
 
   const onAuthenticated = (user: AuthUser) => {
     toast.success(`أهلاً بك، ${user.fullName}`);
-    navigate('/', { replace: true });
+    const from=(location.state as {from?:{pathname?:string;search?:string}}|null)?.from;
+    navigate(from?.pathname ? `${from.pathname}${from.search || ''}` : '/', { replace: true });
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-primary-900 px-4 py-10">
-      {/* Decorative background: a soft glow plus a faint geometric tile. */}
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.06]"
-        style={{
-          backgroundImage:
-            "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cpath d='M30 0 45 15 30 30 15 15z M30 30 45 45 30 60 15 45z' fill='none' stroke='%23fff' stroke-width='1'/%3E%3C/svg%3E\")",
-        }}
-      />
-      <div className="pointer-events-none absolute -top-40 left-1/2 h-96 w-[46rem] -translate-x-1/2 rounded-full bg-gold-400/20 blur-3xl" />
-
-      <div className="relative mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-md flex-col justify-center">
-        <header className="mb-6 text-center">
-          {settings?.logoUrl ? (
-            /* The logo stands on the background on its own — no plate behind
-               it. A logo is rarely square either, so the height is fixed and
-               the width follows the artwork. */
-            <img
-              src={settings.logoUrl}
-              alt={settings.name ?? 'شعار المدرسة'}
-              className="mx-auto mb-5 h-28 w-auto max-w-[17rem] object-contain"
-            />
-          ) : (
-            <span className="mx-auto mb-5 grid h-24 w-24 place-items-center rounded-2xl bg-white/10 text-gold-300 ring-1 ring-white/15">
-              <IconMosque size={44} />
-            </span>
-          )}
-          <h1 className="text-2xl font-extrabold text-white">
-            {settings?.name ?? 'حلقات تحفيظ القرآن الكريم'}
-          </h1>
-          {settings?.mosqueName && (
-            <p className="mt-1 text-sm text-primary-200">{settings.mosqueName}</p>
-          )}
-          <p className="mt-4 text-lg font-extrabold leading-loose text-gold-200">
-            ﴿ وَلَقَدْ يَسَّرْنَا الْقُرْآنَ لِلذِّكْرِ فَهَلْ مِنْ مُدَّكِرٍ ﴾
-          </p>
-          <p className="mx-auto mt-3 max-w-sm text-sm leading-7 text-primary-100/85">
-            {settings?.about ??
-              'نظام متكامل لإدارة حلقات تحفيظ القرآن الكريم: متابعة الطلاب والحضور والتسميع والاختبارات، وتواصل مباشر بين المعلمين والمشرفين وأولياء الأمور.'}
-          </p>
+    <main className="school-login" dir="rtl">
+      <picture className="school-login-visual" aria-hidden="true">
+        <source media={schoolPhotoCompactMedia} srcSet={compactSchoolPhoto(schoolPhoto(3))} />
+        <img className="school-login-photo" src={schoolPhoto(3)} fetchPriority="high" decoding="async" alt=""
+          onLoad={event => { event.currentTarget.dataset.loaded = 'true'; }} />
+      </picture>
+      <div className="school-login-shell">
+        <header className="school-login-brand">
+          <img src="/onboarding/school-emblem-transparent.png" alt="شعار المدرسة" width={120} height={120} />
+          <h1>مدرسة عبدالله بن عمر</h1>
+          <p>رحلتك مع القرآن.. خطوة كل يوم</p>
         </header>
-
-        <div className="card p-6 sm:p-7">
+        <section className="school-login-content" aria-label="تسجيل الدخول">
+          <h2 className="school-login-title"><IconUser size={20} aria-hidden="true" /> تسجيل الدخول</h2>
           <CredentialsStep onAuthenticated={onAuthenticated} />
-        </div>
-
-        {/* What the system covers — the same four points the old side panel carried,
-            folded into the centred column so nothing is cut off. */}
-        <ul className="mt-5 grid grid-cols-2 gap-2 text-[11px]">
-          {[
-            'متابعة الحضور والتسميع اليومي',
-            'إدارة الحلقات والدورات التعليمية',
-            'اختبارات متسلسلة للأجزاء والأحزاب',
-            'بوابة خاصة لأولياء الأمور',
-          ].map((item) => (
-            <li
-              key={item}
-              className="flex items-center gap-1.5 rounded-xl bg-white/5 px-2.5 py-2 text-primary-100/90 ring-1 ring-white/10"
-            >
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold-400" />
-              {item}
-            </li>
-          ))}
-        </ul>
-
-        {/* Someone who cannot sign in is exactly the person who needs support,
-            so the way to reach it must not be behind the login. */}
-        <button
-          type="button"
-          onClick={() => setSupportOpen(true)}
-          className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-white/5 px-4 py-2.5 text-xs font-semibold text-primary-100 ring-1 ring-white/10 transition hover:bg-white/10 hover:text-white"
-        >
-          <IconLifeBuoy size={16} />
-          تواجه مشكلة في الدخول؟ تواصل مع الدعم الفني
-        </button>
-
-        <footer className="mt-4 text-center text-xs text-primary-200/70">
-          {settings?.phone && (
-            <p>
-              للاستفسار: <span className="numeric">{settings.phone}</span>
-            </p>
-          )}
-        </footer>
+          <button type="button" className="school-login-reset" onClick={() => setPasswordRequestOpen(true)}>طلب تغيير كلمة المرور</button>
+        </section>
+        <div className="school-login-ornament" aria-hidden="true"><span /></div>
+        <nav className="school-login-links" aria-label="روابط المدرسة">
+          <button type="button" onClick={() => setSupportOpen(true)}><IconLifeBuoy size={20} aria-hidden="true" /> الدعم الفني</button>
+          <Link to="/contribute"><IconHeart size={20} aria-hidden="true" /> المساهمة</Link>
+          <Link to="/about"><IconInfo size={20} aria-hidden="true" /> عن التطبيق</Link>
+        </nav>
       </div>
-
       <SupportModal open={supportOpen} onClose={() => setSupportOpen(false)} />
-    </div>
+      {passwordRequestOpen && <PasswordRequestModal open onClose={() => setPasswordRequestOpen(false)} />}
+    </main>
   );
 }
 
-// --- the form ---------------------------------------------------------------
-
 function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser) => void }) {
   const login = useAuthStore((s) => s.login);
-
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+  const [rememberUsername, setRememberUsername] = useState(() => {
+    try { return localStorage.getItem('qc.rememberUsername') !== '0'; } catch { return true; }
+  });
+  const usernameRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const loginInFlight = useRef(false);
+  const [step, setStep] = useState<'username' | 'password'>('username');
+  const [displayUsername, setDisplayUsername] = useState('');
+  const [savedUsername] = useState(() => {
+    try { return rememberUsername ? localStorage.getItem('qc.savedUsername') || '' : ''; } catch { return ''; }
+  });
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ field?: 'username' | 'password'; message: string }>();
   const [loading, setLoading] = useState(false);
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError('');
-
-    if (!username.trim() || !password) {
-      setError('يرجى إدخال اسم المستخدم وكلمة المرور');
+  const loginWithFields = async () => {
+    if (step !== 'password' || loginInFlight.current || !usernameRef.current || !passwordRef.current) return;
+    const normalizedUsername = usernameRef.current.value.trim().toLowerCase();
+    const password = passwordRef.current.value;
+    if (!normalizedUsername) {
+      flushSync(() => setStep('username'));
+      setError({ field: 'username', message: 'أدخل اسم المستخدم أولًا' });
+      usernameRef.current.focus();
+      return;
+    }
+    if (!password) {
+      setError({ field: 'password', message: 'أدخل كلمة المرور' });
+      passwordRef.current.focus();
       return;
     }
 
+    loginInFlight.current = true;
+    setError(undefined);
     setLoading(true);
     try {
-      onAuthenticated(await login(username.trim().toLowerCase(), password));
+      const user = await login(normalizedUsername, password);
+      try {
+        if (rememberUsername) localStorage.setItem('qc.savedUsername', normalizedUsername);
+        else localStorage.removeItem('qc.savedUsername');
+        localStorage.setItem('qc.rememberUsername', rememberUsername ? '1' : '0');
+      } catch { /* Username storage is optional. */ }
+      onAuthenticated(user);
     } catch (err) {
-      setError(apiError(err, 'تعذر تسجيل الدخول'));
+      setError({ message: apiError(err, 'تعذر تسجيل الدخول') });
     } finally {
+      loginInFlight.current = false;
       setLoading(false);
     }
   };
 
+  const updateRememberUsername = (checked: boolean) => {
+    setRememberUsername(checked);
+    try {
+      localStorage.setItem('qc.rememberUsername', checked ? '1' : '0');
+      if (!checked) localStorage.removeItem('qc.savedUsername');
+    } catch { /* Username storage is optional. */ }
+  };
+
+  const showUsername = () => {
+    setError(undefined);
+    flushSync(() => setStep('username'));
+    usernameRef.current?.focus();
+  };
+
+  const advance = () => {
+    const username = usernameRef.current?.value.trim();
+    if (!username) {
+      setError({ field: 'username', message: 'أدخل اسم المستخدم أولًا' });
+      usernameRef.current?.focus();
+      return;
+    }
+    setError(undefined);
+    setDisplayUsername(username);
+    flushSync(() => setStep('password'));
+    passwordRef.current?.focus();
+  };
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (step === 'username' || document.activeElement === usernameRef.current) {
+      advance();
+      return;
+    }
+    // Password managers and WebViews can submit the form after autofill.
+    // Only the explicit password-stage button may authenticate.
+  };
+
+  const keyAction = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || (event.key !== 'Enter' && event.key !== 'Next')) return;
+    event.preventDefault();
+    if (!event.repeat && event.currentTarget === usernameRef.current && step === 'username') advance();
+  };
+
   return (
-    <>
-      <h2 className="text-lg font-extrabold text-slate-800">تسجيل الدخول</h2>
-      <p className="mt-1 text-sm text-slate-500">أدخل اسم المستخدم وكلمة المرور للمتابعة</p>
-
-      <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
-        {error && <Alert>{error}</Alert>}
-
-        <div className="relative">
-          <Input
-            label="اسم المستخدم (رقم الطالب للطلاب)"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="رقم الطالب أو اسم المستخدم"
-            autoComplete="username"
-            autoFocus
-            dir="ltr"
-            className="[&_input]:pr-10"
-            hint={USERNAME_HINT}
-          />
-          <IconUser size={17} className="pointer-events-none absolute right-3 top-[38px] text-slate-400" />
+    <form onSubmit={submit} className="school-login-form" noValidate aria-busy={loading}>
+      <div className="school-login-step">
+        {step === 'username'
+          ? <label htmlFor="video-login-username">اسم المستخدم</label>
+          : <div className="school-login-identity">
+            <label htmlFor="video-login-password">كلمة المرور</label>
+            <button type="button" className="school-login-edit" onClick={showUsername} disabled={loading} aria-label="تعديل اسم المستخدم">
+              <bdi>{displayUsername}</bdi><span>تعديل</span>
+            </button>
+          </div>}
+        <div className="school-login-entry">
+          <input id="video-login-username" ref={usernameRef} className="input" type="text"
+            hidden={step !== 'username'} autoComplete="username" autoCapitalize="none" spellCheck={false} enterKeyHint="next" dir="ltr"
+            defaultValue={savedUsername} onChange={() => setError(undefined)} onKeyDown={keyAction}
+            aria-invalid={error?.field === 'username'} aria-describedby={error?.field === 'username' ? 'login-error' : undefined} />
+          <input id="video-login-password" ref={passwordRef} className="input" type={showPassword ? 'text' : 'password'}
+            hidden={step !== 'password'} autoComplete="current-password" enterKeyHint="done" dir="ltr"
+            onChange={() => setError(undefined)} onKeyDown={keyAction}
+            aria-invalid={error?.field === 'password'} aria-describedby={error?.field === 'password' ? 'login-error' : undefined} />
+          {step === 'password' && <button type="button" className="school-login-reveal"
+            aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'} aria-pressed={showPassword}
+            onClick={() => { setShowPassword(value => !value); passwordRef.current?.focus(); }}><IconEye size={19} /></button>}
         </div>
-
-        <div className="relative">
-          <Input
-            label="كلمة المرور"
-            type={showPassword ? 'text' : 'password'}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
-            autoComplete="current-password"
-            dir="ltr"
-            // Extra left padding keeps the text clear of the show/hide toggle.
-            className="[&_input]:pr-10 [&_input]:pl-16"
-          />
-          <IconLock size={17} className="pointer-events-none absolute right-3 top-[38px] text-slate-400" />
-          <button
-            type="button"
-            onClick={() => setShowPassword((v) => !v)}
-            className="absolute left-3 top-[36px] text-xs font-semibold text-slate-400 transition hover:text-slate-600"
-          >
-            {showPassword ? 'إخفاء' : 'إظهار'}
-          </button>
-        </div>
-
-        <Button type="submit" loading={loading} className="w-full">
-          دخول
-        </Button>
-      </form>
-    </>
+      </div>
+      {error?.field && <p id="login-error" className="school-login-error" role="alert">{error.message}</p>}
+      {error && !error.field && <Alert>{error.message}</Alert>}
+      <Button type="button" onClick={() => { if (step === 'username') advance(); else void loginWithFields(); }} className="school-login-action school-login-submit" loading={loading}
+        aria-label={step === 'username' ? 'التالي: كلمة المرور' : 'دخول'}>
+        {step === 'username' ? 'التالي' : 'تسجيل الدخول'}
+      </Button>
+      <label className="school-login-remember">
+        <input type="checkbox" checked={rememberUsername} disabled={loading} onChange={event => updateRememberUsername(event.target.checked)} />
+        تذكير
+      </label>
+    </form>
   );
 }
 
-// --- unauthenticated support request ----------------------------------------
+function Alert({ children }: { children: React.ReactNode }) {
+  return (
+    <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-100 bg-red-50 px-3.5 py-3 text-sm text-red-700">
+      <IconAlert size={18} className="mt-0.5 shrink-0" />
+      <span>{children}</span>
+    </div>
+  );
+}
 
 function SupportModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const empty = { contactName: '', contactPhone: '', contactEmail: '', subject: '', description: '' };
@@ -213,16 +228,10 @@ function SupportModal({ open, onClose }: { open: boolean; onClose: () => void })
 
   const set = (key: keyof typeof empty, value: string) => {
     setForm((f) => ({ ...f, [key]: value }));
-    // Clearing as they type: an error that outlives the mistake is noise.
     setErrors((e) => (e[key] ? { ...e, [key]: '' } : e));
   };
 
-  const close = () => {
-    setForm(empty);
-    setErrors({});
-    setTicketNumber(null);
-    onClose();
-  };
+  const close = () => { setForm(empty); setErrors({}); setTicketNumber(null); onClose(); };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -240,6 +249,21 @@ function SupportModal({ open, onClose }: { open: boolean; onClose: () => void })
 
     setLoading(true);
     try {
+      // If offline, save locally and inform the user.
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        const saved = await savePendingSupport({
+          contactName: form.contactName.trim(),
+          contactPhone: form.contactPhone.trim() || undefined,
+          contactEmail: form.contactEmail.trim() || undefined,
+          subject: form.subject.trim(),
+          description: form.description.trim(),
+        });
+        toast.success('تم حفظ طلب الدعم على هذا الجهاز وسيُرسل عند عودة الاتصال');
+        setTicketNumber(null);
+        setLoading(false);
+        return;
+      }
+
       const { data } = await api.post('/support/public', {
         contactName: form.contactName.trim(),
         contactPhone: form.contactPhone.trim() || undefined,
@@ -249,6 +273,24 @@ function SupportModal({ open, onClose }: { open: boolean; onClose: () => void })
       });
       setTicketNumber(data.number);
     } catch (err) {
+      // Network failure: save locally as fallback.
+      const isNetworkFailure = !navigator.onLine || (axios.isAxiosError(err) && !err.response);
+      if (isNetworkFailure) {
+        try {
+          const saved = await savePendingSupport({
+            contactName: form.contactName.trim(),
+            contactPhone: form.contactPhone.trim() || undefined,
+            contactEmail: form.contactEmail.trim() || undefined,
+            subject: form.subject.trim(),
+            description: form.description.trim(),
+          });
+          toast.success('تعذر الإرسال؛ تم حفظ طلب الدعم محلياً وسيُرسل عند العودة');
+          setLoading(false);
+          return;
+        } catch {
+          setErrors({ form: 'تعذر حفظ الطلب محلياً' });
+        }
+      }
       setErrors({ form: apiError(err, 'تعذر إرسال الطلب') });
     } finally {
       setLoading(false);
@@ -260,82 +302,29 @@ function SupportModal({ open, onClose }: { open: boolean; onClose: () => void })
       {ticketNumber ? (
         <div className="py-4 text-center">
           <p className="text-base font-bold text-slate-800">تم استلام طلبك</p>
-          <p className="mt-2 text-sm text-slate-600">
-            رقم الطلب: <span className="numeric font-bold text-primary-700">#{ticketNumber}</span>
-          </p>
+          <p className="mt-2 text-sm text-slate-600">رقم الطلب: <span className="numeric font-bold text-primary-700">#{ticketNumber}</span></p>
           <p className="mt-1 text-sm text-slate-500">سيتم التواصل معك في أقرب وقت بإذن الله.</p>
-          <Button className="mt-5" onClick={close}>
-            إغلاق
-          </Button>
+          <Button className="mt-5" onClick={close}>إغلاق</Button>
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-4" noValidate>
           {errors.form && <Alert>{errors.form}</Alert>}
-          <p className="text-sm text-slate-500">
-            إذا تعذّر عليك تسجيل الدخول، أرسل لنا المشكلة وسنتواصل معك.
-          </p>
+          <p className="text-sm text-slate-500">إذا تعذّر عليك تسجيل الدخول، أرسل لنا المشكلة وسنتواصل معك.</p>
 
-          <Input
-            label="الاسم"
-            value={form.contactName}
-            onChange={(e) => set('contactName', e.target.value)}
-            error={errors.contactName}
-            required
-          />
+          <Input label="الاسم" value={form.contactName} onChange={(e) => set('contactName', e.target.value)} error={errors.contactName} required />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              label="رقم الجوال"
-              value={form.contactPhone}
-              onChange={(e) => set('contactPhone', e.target.value)}
-              error={errors.contactPhone}
-              hint={PHONE_HINT}
-              dir="ltr"
-            />
-            <Input
-              label="البريد الإلكتروني"
-              type="email"
-              value={form.contactEmail}
-              onChange={(e) => set('contactEmail', e.target.value)}
-              error={errors.contactEmail}
-              dir="ltr"
-            />
+            <Input label="رقم الجوال" value={form.contactPhone} onChange={(e) => set('contactPhone', e.target.value)} error={errors.contactPhone} hint={PHONE_HINT} dir="ltr" />
+            <Input label="البريد الإلكتروني" type="email" value={form.contactEmail} onChange={(e) => set('contactEmail', e.target.value)} error={errors.contactEmail} dir="ltr" />
           </div>
-          <Input
-            label="الموضوع"
-            value={form.subject}
-            onChange={(e) => set('subject', e.target.value)}
-            error={errors.subject}
-            placeholder="مثال: نسيت كلمة المرور"
-            required
-          />
-          <Textarea
-            label="وصف المشكلة"
-            rows={4}
-            value={form.description}
-            onChange={(e) => set('description', e.target.value)}
-            error={errors.description}
-            required
-          />
+          <Input label="الموضوع" value={form.subject} onChange={(e) => set('subject', e.target.value)} error={errors.subject} placeholder="مثال: نسيت كلمة المرور" required />
+          <Textarea label="وصف المشكلة" rows={4} value={form.description} onChange={(e) => set('description', e.target.value)} error={errors.description} required />
 
           <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="ghost" onClick={close}>
-              إلغاء
-            </Button>
-            <Button type="submit" loading={loading}>
-              إرسال الطلب
-            </Button>
+            <Button type="button" variant="ghost" onClick={close}>إلغاء</Button>
+            <Button type="submit" loading={loading}>إرسال الطلب</Button>
           </div>
         </form>
       )}
     </Modal>
-  );
-}
-
-function Alert({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex items-start gap-2 rounded-xl border border-red-100 bg-red-50 px-3.5 py-3 text-sm text-red-700">
-      <IconAlert size={18} className="mt-0.5 shrink-0" />
-      <span>{children}</span>
-    </div>
   );
 }

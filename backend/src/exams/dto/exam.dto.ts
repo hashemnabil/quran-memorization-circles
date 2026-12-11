@@ -9,6 +9,8 @@ import {
   IsDateString,
   IsEnum,
   IsInt,
+  IsIn,
+  IsNumber,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -27,6 +29,11 @@ import { PaginationDto } from '../../common/dto/pagination.dto';
  * existing query keep working unchanged.
  */
 export class CreateExamRequestDto {
+  @IsOptional() @IsUUID('4')
+  preferredCommitteeId?: string;
+
+  @IsOptional() @IsString() @MaxLength(100)
+  combinedStage?: string;
   @ApiProperty()
   @IsUUID('4', { message: 'معرّف الطالب غير صالح' })
   studentId: string;
@@ -69,7 +76,27 @@ export class CreateExamRequestDto {
   note?: string;
 }
 
+export class SetExamPathDto {
+  @IsIn(['ALLOW', 'PASS', 'RESET'])
+  mode: 'ALLOW' | 'PASS' | 'RESET';
+
+  @IsOptional() @IsString() @MaxLength(100)
+  stageCode?: string;
+
+  @IsString() @MaxLength(32)
+  expectedRevision: string;
+
+  @IsArray() @ArrayMaxSize(250) @IsString({ each: true })
+  skippedCodes: string[];
+}
+
 export class UpdateExamMilestoneDto {
+  @IsOptional() @IsInt() @Min(0) @Max(500)
+  mistakes?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(500)
+  alerts?: number;
+  @IsOptional() @IsNumber() @Min(0) @Max(10)
+  tajweed?: number;
   @ApiProperty({ enum: ExamMilestoneStatus })
   @IsEnum(ExamMilestoneStatus)
   status: ExamMilestoneStatus;
@@ -77,7 +104,7 @@ export class UpdateExamMilestoneDto {
   @ApiPropertyOptional({ minimum: 0, maximum: 100 })
   @IsOptional()
   @Type(() => Number)
-  @IsInt()
+  @IsNumber()
   @Min(0)
   @Max(100)
   score?: number | null;
@@ -114,6 +141,9 @@ export class ReviewExamRequestDto {
 }
 
 export class ScheduleExamDto {
+  @ApiProperty({ description: 'اللجنة التي ستتولى الاختبار' })
+  @IsUUID('4')
+  committeeId: string;
   @ApiProperty({ example: '2026-09-01T10:00:00.000Z' })
   @IsDateString({}, { message: 'موعد الاختبار غير صالح' })
   scheduledAt: string;
@@ -150,9 +180,17 @@ export class RecordSectionScoreDto {
 }
 
 export class RecordResultDto {
+  @IsOptional() @IsNumber() @Min(0) @Max(10)
+  tajweed?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(500)
+  alerts?: number;
+  @IsOptional() @IsNumber() @Min(0) @Max(90)
+  mistakePenalty?: number;
+  @IsOptional() @IsNumber() @Min(0) @Max(90)
+  alertPenalty?: number;
   @ApiProperty({ minimum: 0, maximum: 100, description: 'الدرجة من 100 — وهي ما يحدد النجاح' })
   @Type(() => Number)
-  @IsInt({ message: 'الدرجة غير صالحة' })
+  @IsNumber({}, { message: 'الدرجة غير صالحة' })
   @Min(0)
   @Max(100)
   score: number;
@@ -183,7 +221,16 @@ export class RecordResultDto {
   notes?: string;
 }
 
+export class UpdateExamRequestNoteDto {
+  @IsString() @MaxLength(1000)
+  note: string;
+}
+
 export class UpdateExamDto {
+  @ApiPropertyOptional({ description: 'نقل الاختبار إلى لجنة أخرى' })
+  @IsOptional() @IsUUID('4')
+  committeeId?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsDateString()
@@ -212,7 +259,20 @@ export class UpdateExamDto {
   notes?: string;
 }
 
+export class HistoricalExamDto extends RecordResultDto {
+  @IsUUID('4') studentId: string;
+  @IsUUID('4') sectionId: string;
+  @IsUUID('4') committeeId: string;
+  @IsOptional() @IsString() @MaxLength(100) combinedStage?: string;
+}
+
 export class QueryExamRequestsDto extends PaginationDto {
+  @IsOptional() @IsUUID('4')
+  committeeId?: string;
+
+  @IsOptional() @IsIn(['HIZB', 'JUZ', 'COMBINED'])
+  examType?: 'HIZB' | 'JUZ' | 'COMBINED';
+
   @ApiPropertyOptional({ enum: ExamSectionKind, description: 'تصفية حسب نوع المقرر' })
   @IsOptional()
   @IsEnum(ExamSectionKind)
@@ -235,6 +295,8 @@ export class QueryExamRequestsDto extends PaginationDto {
 }
 
 export class QueryExamsDto extends PaginationDto {
+  @IsOptional() @IsUUID('4')
+  committeeId?: string;
   @ApiPropertyOptional({ description: 'بحث باسم الطالب أو رقمه أو اسم المقرر' })
   @IsOptional()
   @IsString()
@@ -305,7 +367,7 @@ export class CreateSectionDto {
   @IsBoolean()
   isRequired?: boolean;
 
-  @ApiPropertyOptional({ default: 60 })
+  @ApiPropertyOptional({ default: 80 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()

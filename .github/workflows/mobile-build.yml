@@ -38,8 +38,8 @@ jobs:
         run: npm --prefix frontend run build
 
         env:
-          VITE_API_URL: https://quran-memorization-circles.onrender.com/api
-          VITE_SOCKET_URL: https://quran-memorization-circles.onrender.com
+          VITE_API_URL: https://api.quranschoolps.com/api
+          VITE_SOCKET_URL: https://api.quranschoolps.com
           VITE_ANDROID_FCM_CONFIGURED: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
           VITE_SITE_URL: https://quran-frontend-sknr.onrender.com
 

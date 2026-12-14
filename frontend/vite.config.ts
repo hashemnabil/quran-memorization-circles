@@ -39,7 +39,7 @@ export default defineConfig({
     'import.meta.env.VITE_ANDROID_FCM_CONFIGURED': JSON.stringify(
       process.env.VITE_ANDROID_FCM_CONFIGURED === 'true' || existsSync(path.resolve(projectDir, 'android/app/google-services.json')) ? 'true' : 'false',
     ),
-    'import.meta.env.VITE_SITE_URL': JSON.stringify((process.env.VITE_SITE_URL || 'https://quran-frontend-sknr.onrender.com').replace(/\/$/, '')),
+    'import.meta.env.VITE_SITE_URL': JSON.stringify((process.env.VITE_SITE_URL || 'https://quranschoolps.com').replace(/\/$/, '')),
   },
   plugins: [react(), mushafSearchIndex(path.join(projectDir, 'public/mushaf')), {
     name: 'production-content-security-policy',
@@ -47,13 +47,11 @@ export default defineConfig({
     transformIndexHtml(html) {
       if (!/^\s*<!doctype html>/i.test(html)) throw new Error('index.html must start with the HTML doctype so the browser applies the head content security policy');
       const env = { ...loadEnv('production', process.cwd(), 'VITE_'), ...process.env };
-      const siteUrl = (env.VITE_SITE_URL || 'https://quran-frontend-sknr.onrender.com').replace(/\/$/, '');
+      const siteUrl = (env.VITE_SITE_URL || 'https://quranschoolps.com').replace(/\/$/, '');
       return {
         html: html.replace(/__SITE_URL__/g, siteUrl),
         tags: [
           { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: productionCsp(env.VITE_API_URL, env.VITE_SOCKET_URL) }, injectTo: 'head-prepend' as const },
-          { tag: 'link', attrs: { rel: 'canonical', href: `${siteUrl}/` } },
-          { tag: 'meta', attrs: { property: 'og:url', content: `${siteUrl}/` } },
         ],
       };
     },
@@ -74,9 +72,7 @@ export default defineConfig({
       const worker = template.replace('__SHELL_CACHE_NAME__', `quran-circles-shell-${digest.digest('hex').slice(0, 20)}`)
         .replace('__PRECACHE_ASSETS__', JSON.stringify([...assets, '/theme-init.js', '/favicon.svg', '/manifest.webmanifest', '/brand-logo.png', '/prayer-mosque.jpg', '/icons/icon-192.png', '/icons/icon-512.png', ...onboardingAssets, ...adhanAssets, '/sounds/calm.wav', '/sounds/electronic.wav', '/sounds/clear.wav', '/sounds/school.wav', '/sounds/soft.wav', '/sounds/bright.wav', '/sounds/pulse.wav']));
       this.emitFile({ type: 'asset', fileName: 'service-worker.js', source: worker });
-      const siteUrl = (process.env.VITE_SITE_URL || 'https://quran-frontend-sknr.onrender.com').replace(/\/$/, '');
-      this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\nSitemap: ${siteUrl}/sitemap.xml\n` });
-      this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${siteUrl}/</loc></url><url><loc>${siteUrl}/about</loc></url><url><loc>${siteUrl}/privacy</loc></url></urlset>\n` });
+      const siteUrl = (process.env.VITE_SITE_URL || 'https://quranschoolps.com').replace(/\/$/, '');
     },
     writeBundle(options) {
       const output = typeof options.dir === 'string' ? options.dir : path.resolve(projectDir, 'dist');

@@ -16,7 +16,7 @@ export function getSocket(): Socket | null {
 
   if (!socket) {
     const url = configuredUrl || (Capacitor.isNativePlatform()
-      ? (import.meta.env.VITE_API_URL?.trim() || 'https://quran-memorization-circles.onrender.com/api').replace(/\/api\/?$/, '')
+      ? (import.meta.env.VITE_API_URL?.trim() || 'https://api.quranschoolps.com/api').replace(/\/api\/?$/, '')
       : window.location.origin);
     socket = io(`${url}/realtime`, {
       path: '/socket.io',

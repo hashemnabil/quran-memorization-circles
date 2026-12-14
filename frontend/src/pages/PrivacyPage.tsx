@@ -21,7 +21,7 @@ export default function PrivacyPage() {
   ];
   return <main dir="rtl" className="school-public">
     <article className="mx-auto max-w-3xl">
-      <header className="mb-8"><p className="text-sm font-bold text-primary-700">{data?.name || DEFAULT_SCHOOL_NAME}</p><h1 className="mt-3 text-3xl font-extrabold text-slate-900">البيانات والخصوصية</h1></header>
+      <header className="mb-8"><p className="text-sm font-bold text-primary-700">{data?.name || DEFAULT_SCHOOL_NAME}</p><h1 className="mt-3 text-3xl font-extrabold text-slate-900">البيانات والخصوصية</h1><p className="mt-2 text-sm text-slate-600">سياسة الخصوصية لمدرسة عبدالله بن عمر لتعليم القرآن الكريم في غزة.</p></header>
       <div className="school-public-document">{sections.map(([title, body]) => <section key={title}><h2>{title}</h2><p>{body}</p></section>)}</div>
       <footer className="mt-7 flex flex-wrap items-center gap-3">
         <Link className="btn-secondary" to="/account-deletion">طلب حذف الحساب والبيانات</Link>

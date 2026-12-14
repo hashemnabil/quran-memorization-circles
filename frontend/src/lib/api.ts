@@ -21,9 +21,15 @@ const CONFIGURED_API_URL = import.meta.env?.VITE_API_URL?.trim();
 // Production browser and native builds always use the school's public API.
 // Local development may still override the URL or use the Vite /api proxy.
 const PRODUCTION_API_URL = 'https://api.quranschoolps.com/api';
-const BASE_URL = import.meta.env.PROD
-  ? PRODUCTION_API_URL
-  : (CONFIGURED_API_URL || (IS_NATIVE ? PRODUCTION_API_URL : '/api'));
+// The E2E build is served by Playwright's local preview and must use the
+// disposable local API seeded with synthetic browser accounts. Keep this mode
+// explicit so normal production browser/native builds cannot be redirected.
+const IS_E2E = import.meta.env.MODE === 'e2e';
+const BASE_URL = IS_E2E
+  ? (CONFIGURED_API_URL || '/api')
+  : import.meta.env.PROD
+    ? PRODUCTION_API_URL
+    : (CONFIGURED_API_URL || (IS_NATIVE ? PRODUCTION_API_URL : '/api'));
 
 export const ACCESS_TOKEN_KEY = 'qc.accessToken';
 export const REFRESH_TOKEN_KEY = 'qc.refreshToken';

@@ -34,10 +34,17 @@ export function configureApp(app: NestExpressApplication) {
     return (docsEnabled && req.path.startsWith(`/${prefix}/docs`) ? docsHeaders : apiHeaders)(req, res, next);
   });
 
-  const origins = (config.get<string>('CORS_ORIGINS') || 'http://localhost:5173')
+  const configuredOrigins = (config.get<string>('CORS_ORIGINS') || 'http://localhost:5173')
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);
+  // Keep the public school domains allowed even if the Render environment
+  // variable has not yet been updated.
+  const origins = [...new Set([
+    ...configuredOrigins,
+    'https://quranschoolps.com',
+    'https://www.quranschoolps.com',
+  ])];
 
   app.enableCors({
     origin: origins,

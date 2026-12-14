@@ -12,7 +12,9 @@ export function getSocket(): Socket | null {
   const token = tokenStore.access();
   if (!token) return null;
 
-  const configuredUrl = import.meta.env.VITE_SOCKET_URL?.trim();
+  const configuredUrl = import.meta.env.PROD
+    ? 'https://api.quranschoolps.com'
+    : import.meta.env.VITE_SOCKET_URL?.trim();
 
   if (!socket) {
     const url = configuredUrl || (Capacitor.isNativePlatform()

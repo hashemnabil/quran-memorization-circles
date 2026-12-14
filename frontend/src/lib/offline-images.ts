@@ -9,7 +9,7 @@ export async function cachedImage(url: string, expectedAccount?: string): Promis
   const existing = await db.responses.get(key);
   if (existing?.data instanceof Blob) return existing.data;
   if (!navigator.onLine) return undefined;
-  const base = (import.meta.env?.VITE_API_URL || 'https://quran-memorization-circles.onrender.com/api').replace(/\/api\/?$/, '');
+  const base = (import.meta.env?.VITE_API_URL || 'https://api.quranschoolps.com/api').replace(/\/api\/?$/, '');
   const source = Capacitor.isNativePlatform() && url.startsWith('/') ? `${base}${url}` : url;
   const response = await fetch(source, { credentials: 'same-origin', cache: 'no-store' });
   if (!response.ok || !response.headers.get('content-type')?.startsWith('image/')) return undefined;

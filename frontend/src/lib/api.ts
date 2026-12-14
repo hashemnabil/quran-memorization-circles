@@ -18,11 +18,12 @@ import { dependsOnPendingWrite, remapWriteReferences, writeReferenceIds } from '
 
 const IS_NATIVE = Capacitor.isNativePlatform();
 const CONFIGURED_API_URL = import.meta.env?.VITE_API_URL?.trim();
-// Android APKs must never send relative /api requests to the WebView's local
-// origin. Keep the deployed API as the native default while allowing builds to
-// override it explicitly. Browser development continues to use Vite's proxy.
-const NATIVE_API_URL = 'https://api.quranschoolps.com/api';
-const BASE_URL = CONFIGURED_API_URL || (IS_NATIVE ? NATIVE_API_URL : '/api');
+// Production browser and native builds always use the school's public API.
+// Local development may still override the URL or use the Vite /api proxy.
+const PRODUCTION_API_URL = 'https://api.quranschoolps.com/api';
+const BASE_URL = import.meta.env.PROD
+  ? PRODUCTION_API_URL
+  : (CONFIGURED_API_URL || (IS_NATIVE ? PRODUCTION_API_URL : '/api'));
 
 export const ACCESS_TOKEN_KEY = 'qc.accessToken';
 export const REFRESH_TOKEN_KEY = 'qc.refreshToken';

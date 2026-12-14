@@ -22,7 +22,11 @@ import { publicActivity } from './activity-policy';
  */
 @WebSocketGateway({
   cors: {
-    origin: (process.env.CORS_ORIGINS || 'http://localhost:5173').split(','),
+    origin: [...new Set([
+      ...(process.env.CORS_ORIGINS || 'http://localhost:5173').split(',').map(origin => origin.trim()).filter(Boolean),
+      'https://quranschoolps.com',
+      'https://www.quranschoolps.com',
+    ])],
     credentials: true,
   },
   namespace: '/realtime',

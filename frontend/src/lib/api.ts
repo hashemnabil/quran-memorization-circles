@@ -21,7 +21,7 @@ const CONFIGURED_API_URL = import.meta.env?.VITE_API_URL?.trim();
 // Android APKs must never send relative /api requests to the WebView's local
 // origin. Keep the deployed API as the native default while allowing builds to
 // override it explicitly. Browser development continues to use Vite's proxy.
-const NATIVE_API_URL = 'https://quran-memorization-circles.onrender.com/api';
+const NATIVE_API_URL = 'https://api.quranschoolps.com/api';
 const BASE_URL = CONFIGURED_API_URL || (IS_NATIVE ? NATIVE_API_URL : '/api');
 
 export const ACCESS_TOKEN_KEY = 'qc.accessToken';
@@ -177,7 +177,7 @@ api.defaults.adapter = async (config) => {
         if (conversationId && (await db.meta.get(`${account}:conversationListKnown`))?.value && !(await localConversation(`/chat/conversations/${conversationId}`))) throw error;
         const local = await localRead(path, { ...config.params });
         if (local !== undefined) return response(local);
-        if (/^\/support(?:\/[0-9a-f-]{36})?(?:\?|$)/i.test(path)) throw error;
+        if (/^\/support(?:\/[0-9a-f-]{36})?(?:\/reply)?$/i.test(path)) throw error;
         const cached = await db.responses.get(responseKey(account, path, config.params));
         if (cached) return response(cached.data);
         const url = new URL(path, 'https://local.invalid');

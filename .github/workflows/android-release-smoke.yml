@@ -36,8 +36,8 @@ jobs:
         working-directory: frontend
         run: npm run typecheck && npm exec -- vite build --mode android
         env:
-          VITE_API_URL: https://quran-memorization-circles.onrender.com/api
-          VITE_SOCKET_URL: https://quran-memorization-circles.onrender.com
+          VITE_API_URL: https://api.quranschoolps.com/api
+          VITE_SOCKET_URL: https://api.quranschoolps.com
           VITE_SITE_URL: https://quran-frontend-sknr.onrender.com
       - name: Sync Capacitor assets
         working-directory: frontend

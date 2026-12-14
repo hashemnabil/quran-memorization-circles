@@ -41,7 +41,7 @@ export default function AboutPage() {
     <Link to={user ? '/' : '/login'} className="school-public-back mb-3">العودة</Link>
     <header className="school-public-banner">
       <img src="/brand-logo.png" alt="شعار المدرسة" className="mb-4 h-16 w-16 rounded-xl bg-white p-1" />
-      <p className="mb-2 text-sm">{DEFAULT_SCHOOL_NAME}</p><h1 className="text-2xl font-extrabold leading-relaxed sm:text-3xl">معلومات عن البرنامج</h1>
+      <p className="mb-2 text-sm">{DEFAULT_SCHOOL_NAME}</p><h1 className="text-2xl font-extrabold leading-relaxed sm:text-3xl">معلومات عن مدرسة تحفيظ القرآن الكريم في غزة</h1>
       <p className="mt-4 max-w-2xl leading-8 text-emerald-50/85">مساحة واحدة لتنظيم التعليم في الحلقات؛ من أول تسجيل للطالب إلى متابعة الحفظ والاختبارات، وإدارة الكادر والتواصل والطلبات.</p>
       <nav aria-label="أقسام دليل البرنامج" className="mt-7 flex flex-wrap gap-2">{sections.map(section => <a key={section.mark} href={`#section-${section.mark}`} className="rounded-full border border-white/20 px-4 py-2 text-sm hover:bg-white/10">{section.title}</a>)}</nav>
     </header>

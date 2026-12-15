@@ -13,7 +13,7 @@ export function ForbiddenPage() {
         <p className="max-w-sm text-sm leading-7 text-slate-500">
           هذه الصفحة غير متاحة لدورك في النظام. إذا كنت تعتقد أن هذا خطأ يرجى مراجعة الإدارة أو الدعم الفني.
         </p>
-        <Link to="/">
+        <Link to="/dashboard">
           <Button variant="secondary">العودة إلى لوحة المعلومات</Button>
         </Link>
       </div>

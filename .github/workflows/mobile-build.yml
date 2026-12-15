@@ -35,10 +35,11 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci --prefix frontend
       - name: Verify deep-link routing and offline behavior
+        working-directory: frontend
         run: |
-          npm --prefix frontend exec -- tsx --test src/lib/app-links.test.ts
-          npm --prefix frontend run test:offline
-          npm --prefix frontend run test:full-offline
+          npm exec -- tsx --test src/lib/app-links.test.ts
+          npm run test:offline
+          npm run test:full-offline
       - name: Build web assets for native wrapper
         run: npm --prefix frontend run build
         env:

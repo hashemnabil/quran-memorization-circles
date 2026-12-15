@@ -23,7 +23,7 @@ test('untrusted origins, schemes, credentials, and non-chat paths are rejected',
     'https://evil.example/quranschoolps.com/chat',
     'https://user@quranschoolps.com/chat',
     'https://quranschoolps.com/profile',
-    'https://quranschoolps.com/chat/other',
+    'https://quranschoolps.com/chat/one/two',
     'javascript:alert(1)',
     'not a URL',
   ]) assert.equal(nativeRouteFromUrl(value), null, value);

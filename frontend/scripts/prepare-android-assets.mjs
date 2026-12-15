@@ -7,7 +7,7 @@ const staged = fileURLToPath(new URL('../android/app/src/main/assets/public', im
 const root = resolve(staged, 'mushaf');
 const fontDir = resolve(root, 'fonts');
 const marker = resolve(root, 'android-assets.json');
-const source = new URL(process.env.MUSHAF_ASSET_ORIGIN || process.env.VITE_SITE_URL || 'https://quran-frontend-sknr.onrender.com');
+const source = new URL(process.env.MUSHAF_ASSET_ORIGIN || process.env.VITE_SITE_URL || 'https://quranschoolps.com');
 if (source.protocol !== 'https:' || source.username || source.password || source.pathname !== '/' || source.search || source.hash) {
     throw Error('Mushaf assets require an HTTPS origin.');
 }

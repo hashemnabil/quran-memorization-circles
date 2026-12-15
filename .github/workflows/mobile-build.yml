@@ -34,15 +34,19 @@ jobs:
           java-version: '17'
       - name: Install frontend dependencies
         run: npm ci --prefix frontend
+      - name: Verify deep-link routing and offline behavior
+        working-directory: frontend
+        run: |
+          node --import tsx --test src/lib/app-links.test.ts
+          npm run test:offline
+          npm run test:full-offline
       - name: Build web assets for native wrapper
         run: npm --prefix frontend run build
-
         env:
           VITE_API_URL: https://api.quranschoolps.com/api
           VITE_SOCKET_URL: https://api.quranschoolps.com
           VITE_ANDROID_FCM_CONFIGURED: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
-          VITE_SITE_URL: https://quran-frontend-sknr.onrender.com
-
+          VITE_SITE_URL: https://quranschoolps.com
       - name: Generate Android project if missing
         if: ${{ hashFiles('frontend/android/app/build.gradle') == '' }}
         working-directory: frontend
@@ -50,6 +54,10 @@ jobs:
       - name: Sync Capacitor assets
         working-directory: frontend
         run: npm run mobile:sync -- android
+      - name: Prepare on-demand Mushaf assets
+        run: node frontend/scripts/prepare-android-assets.mjs
+        env:
+          VITE_SITE_URL: https://quranschoolps.com
       - name: Configure optional Firebase Android project
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -57,7 +65,26 @@ jobs:
           node -e "const fs=require('fs');const value=process.env.GOOGLE_SERVICES_JSON;if(value){JSON.parse(value);fs.writeFileSync('frontend/android/app/google-services.json',value);}"
       - name: Assemble debug APK
         working-directory: frontend/android
-        run: bash ./gradlew assembleDebug
+        run: |
+          set -o pipefail
+          # Retry only Maven Central HTTP 429 responses; fail immediately for build errors.
+          for attempt in 1 2 3; do
+            log="$RUNNER_TEMP/android-debug-gradle-$attempt.log"
+            if bash ./gradlew --no-daemon --max-workers=1 assembleDebug 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if ! grep -Eq 'status code 429|Too Many Requests' "$log"; then
+              echo "::error::Android debug build failed for a non-rate-limit reason."
+              exit 1
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 90))
+              echo "::warning::Maven repository returned HTTP 429; retrying Gradle after ${delay}s (attempt $attempt/3)."
+              sleep "$delay"
+            fi
+          done
+          echo "::error::Android debug build still receives Maven HTTP 429 after 3 attempts."
+          exit 1
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:

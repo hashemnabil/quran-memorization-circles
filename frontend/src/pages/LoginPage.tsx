@@ -69,7 +69,7 @@ export default function LoginPage() {
           <Link to="/contribute"><IconHeart size={20} aria-hidden="true" /> المساهمة</Link>
           <Link to="/about"><IconInfo size={20} aria-hidden="true" /> عن التطبيق</Link>
         </nav>
-        <footer className="school-login-footer"><p>quranschoolps.com</p></footer>
+        <footer className="school-login-footer mt-5 text-center text-xs text-white/80"><p>quranschoolps.com</p></footer>
       </div>
       <SupportModal open={supportOpen} onClose={() => setSupportOpen(false)} />
       {passwordRequestOpen && <PasswordRequestModal open onClose={() => setPasswordRequestOpen(false)} />}

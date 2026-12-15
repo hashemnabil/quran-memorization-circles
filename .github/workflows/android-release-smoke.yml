@@ -32,6 +32,24 @@ jobs:
           cache-cleanup: on-success
       - name: Install frontend dependencies
         run: npm ci --prefix frontend
+      - name: Verify the published Android App Links association
+        run: |
+          curl --fail --location --silent --show-error --retry 3 --retry-all-errors --retry-delay 5 \
+            https://quranschoolps.com/.well-known/assetlinks.json -o "$RUNNER_TEMP/live-assetlinks.json"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const local = JSON.parse(fs.readFileSync('frontend/public/.well-known/assetlinks.json', 'utf8'));
+          const live = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/live-assetlinks.json', 'utf8'));
+          const expected = local.find(item => item.target?.namespace === 'android_app' && item.target.package_name === 'com.abdullahschool.myapp');
+          const actual = live.find(item => item.target?.namespace === 'android_app' && item.target.package_name === 'com.abdullahschool.myapp');
+          assert(expected, 'Local assetlinks.json is missing the expected Android application');
+          assert(actual, 'The live domain is missing the expected Android application association');
+          for (const fingerprint of expected.target.sha256_cert_fingerprints) {
+            assert(actual.target.sha256_cert_fingerprints.includes(fingerprint), 'Live assetlinks.json is missing a retained SHA-256 fingerprint: ' + fingerprint);
+          }
+          console.log('Live assetlinks.json serves the expected package and all locally configured SHA-256 fingerprints.');
+          NODE
       - name: Verify deep-link routing and offline behavior
         working-directory: frontend
         run: |

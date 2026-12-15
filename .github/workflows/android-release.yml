@@ -75,16 +75,18 @@ jobs:
           VITE_API_URL: https://api.quranschoolps.com/api
           VITE_SOCKET_URL: https://api.quranschoolps.com
           VITE_ANDROID_FCM_CONFIGURED: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
-          VITE_SITE_URL: https://quran-frontend-sknr.onrender.com
+          VITE_SITE_URL: https://quranschoolps.com
       - run: npm run mobile:sync -- android
         working-directory: frontend
       - name: Prepare on-demand Mushaf assets
         run: node frontend/scripts/prepare-android-assets.mjs
+        env:
+          VITE_SITE_URL: https://quranschoolps.com
       - name: Configure Firebase when provided
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          node -e "const fs=require('fs');const value=process.env.GOOGLE_SERVICES_JSON;if(value){JSON.parse(value);fs.writeFileSync('frontend/android/app/google-services.json',value);}"
+          node -e "const fs=require('fs');const value=process.env.GOOGLE_SERVICES_JSON;if(value){JSON.parse(value);fs.writeFileSync('frontend/android/app/google-services.json',value);} "
       - name: Build signed Play bundle
         working-directory: frontend/android
         env:
@@ -178,7 +180,7 @@ jobs:
           VERSION_CODE: ${{ inputs.version_code }}
           VITE_API_URL: https://api.quranschoolps.com/api
           VITE_SOCKET_URL: https://api.quranschoolps.com
-          VITE_SITE_URL: https://quran-frontend-sknr.onrender.com
+          VITE_SITE_URL: https://quranschoolps.com
           VITE_ANDROID_FCM_CONFIGURED: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
       - uses: actions/upload-artifact@v4
         with:

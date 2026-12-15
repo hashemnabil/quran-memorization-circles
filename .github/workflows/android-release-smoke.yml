@@ -32,18 +32,25 @@ jobs:
           cache-cleanup: on-success
       - name: Install frontend dependencies
         run: npm ci --prefix frontend
+      - name: Verify deep-link routing and offline behavior
+        run: |
+          npm --prefix frontend exec -- tsx --test src/lib/app-links.test.ts
+          npm --prefix frontend run test:offline
+          npm --prefix frontend run test:full-offline
       - name: Build Android web assets
         working-directory: frontend
-        run: npm run typecheck && npm exec -- vite build --mode android
+        run: npm run typecheck && npm run build
         env:
           VITE_API_URL: https://api.quranschoolps.com/api
           VITE_SOCKET_URL: https://api.quranschoolps.com
-          VITE_SITE_URL: https://quran-frontend-sknr.onrender.com
+          VITE_SITE_URL: https://quranschoolps.com
       - name: Sync Capacitor assets
         working-directory: frontend
         run: npm run mobile:sync -- android
       - name: Prepare on-demand Mushaf assets
         run: node frontend/scripts/prepare-android-assets.mjs
+        env:
+          VITE_SITE_URL: https://quranschoolps.com
       - name: Generate disposable signing key
         run: |
           keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/pr-smoke.p12" -storetype PKCS12 -alias smoke -storepass smokeonly123 -keypass smokeonly123 -keyalg RSA -keysize 2048 -validity 2 -dname "CN=PR Build Smoke Test"

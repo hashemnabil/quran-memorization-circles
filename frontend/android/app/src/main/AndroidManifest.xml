@@ -41,7 +41,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
-                    android:host="quran-frontend-sknr.onrender.com"
+                    android:host="quranschoolps.com"
                     android:pathPrefix="/chat" />
             </intent-filter>
 

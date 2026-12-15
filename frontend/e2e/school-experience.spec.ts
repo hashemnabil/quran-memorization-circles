@@ -121,6 +121,8 @@ test('login restores its theme and keeps each step in the same position', async 
   await remember.uncheck();
   expect(await page.evaluate(() => localStorage.getItem('qc.savedUsername'))).toBeNull();
   await remember.check();
+  await page.evaluate(() => localStorage.setItem('qc.savedUsername', 'old-account'));
+  await page.reload();
   await expect(username).toBeVisible();
   await expect(username).toHaveValue('');
   await expect(password).toBeHidden();

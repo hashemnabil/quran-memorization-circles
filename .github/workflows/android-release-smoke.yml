@@ -50,6 +50,21 @@ jobs:
           }
           console.log('Live assetlinks.json serves the expected package and all locally configured SHA-256 fingerprints.');
           NODE
+      - name: Verify production API readiness and website CORS
+        run: |
+          curl --fail --location --silent --show-error --retry 3 --retry-all-errors --retry-delay 5 \
+            -H 'Origin: https://quranschoolps.com' \
+            -D "$RUNNER_TEMP/api-health-headers.txt" \
+            https://api.quranschoolps.com/api/health -o "$RUNNER_TEMP/api-health.json"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const health = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/api-health.json', 'utf8'));
+          const headers = fs.readFileSync(process.env.RUNNER_TEMP + '/api-health-headers.txt', 'utf8').toLowerCase();
+          assert.equal(health.status, 'ok', 'Production API health check did not report ready');
+          assert.match(headers, /access-control-allow-origin:\\s*https:\\/\\/quranschoolps\\.com/i, 'Production API did not allow the new website origin through CORS');
+          console.log('Production API is ready and returns the expected CORS origin for quranschoolps.com.');
+          NODE
       - name: Verify deep-link routing and offline behavior
         working-directory: frontend
         run: |

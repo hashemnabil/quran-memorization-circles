@@ -73,7 +73,7 @@ test('login restores its theme and keeps each step in the same position', async 
   await expect(login).toHaveCSS('background-color', 'rgb(245, 241, 232)');
   const username = page.locator('#video-login-username');
   const password = page.locator('#video-login-password');
-  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر - جامع السوسي', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'المساهمة', exact: true })).toHaveAttribute('href', '/contribute');
   await expect(page.getByRole('checkbox', { name: 'تذكير', exact: true })).toBeChecked();
   await expect(page.getByRole('group', { name: 'مظهر التطبيق' })).toHaveCount(0);

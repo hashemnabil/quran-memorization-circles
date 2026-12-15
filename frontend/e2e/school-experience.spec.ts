@@ -74,7 +74,7 @@ test('public website homepage is open to visitors and sends students to the exis
   await expect(page.locator('.app-topbar')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'دخول الطلاب', exact: true }).first()).toHaveAttribute('href', '/login');
   await page.getByRole('link', { name: 'دخول الطلاب', exact: true }).first().click();
-  await expect(page).toHaveURL(/\\/login$/);
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
 });
 
@@ -89,7 +89,7 @@ test('login restores its theme and keeps each step in the same position', async 
   await expect(login).toHaveCSS('background-color', 'rgb(245, 241, 232)');
   const username = page.locator('#video-login-username');
   const password = page.locator('#video-login-password');
-  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر - جامع السوسي', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'المساهمة', exact: true })).toHaveAttribute('href', '/contribute');
   await expect(page.getByRole('checkbox', { name: 'تذكر', exact: true })).toBeChecked();
   await expect(page.getByRole('group', { name: 'مظهر التطبيق' })).toHaveCount(0);
@@ -122,6 +122,7 @@ test('login restores its theme and keeps each step in the same position', async 
   expect(await page.evaluate(() => localStorage.getItem('qc.savedUsername'))).toBeNull();
   await remember.check();
   await expect(username).toBeVisible();
+  await expect(username).toHaveValue('');
   await expect(password).toBeHidden();
   await page.screenshot({ path: info.outputPath('login-light.png'), fullPage: true });
   await page.evaluate(() => localStorage.setItem('qc.theme', 'dark'));

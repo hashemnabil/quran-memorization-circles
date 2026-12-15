@@ -7,7 +7,7 @@ import { useAuthStore } from '@/store/auth';
 
 export function PrayerBackButton() {
   const navigate = useNavigate();
-  return <Button variant="secondary" onClick={() => (window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate('/')}>→ رجوع</Button>;
+  return <Button variant="secondary" onClick={() => (window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate('/dashboard')}>→ رجوع</Button>;
 }
 export default function PrayerTimesPage() {
   const date = usePrayerDay();

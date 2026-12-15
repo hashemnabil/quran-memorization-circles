@@ -37,7 +37,7 @@ jobs:
       - name: Verify deep-link routing and offline behavior
         working-directory: frontend
         run: |
-          npm exec -- tsx --test src/lib/app-links.test.ts
+          node --import tsx --test src/lib/app-links.test.ts
           npm run test:offline
           npm run test:full-offline
       - name: Build web assets for native wrapper

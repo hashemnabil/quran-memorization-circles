@@ -20,7 +20,7 @@ const IS_NATIVE = Capacitor.isNativePlatform();
 const CONFIGURED_API_URL = import.meta.env?.VITE_API_URL?.trim();
 // Production browser and native builds always use the school's public API.
 // Local development may still override the URL or use the Vite /api proxy.
-const PRODUCTION_API_URL = 'https://api.quranschoolps.com/api';
+const PRODUCTION_API_URL = 'https://quran-memorization-circles.onrender.com/api';
 // The E2E build is served by Playwright's local preview and must use the
 // disposable local API seeded with synthetic browser accounts. Keep this mode
 // explicit so normal production browser/native builds cannot be redirected.

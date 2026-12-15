@@ -65,7 +65,26 @@ jobs:
           node -e "const fs=require('fs');const value=process.env.GOOGLE_SERVICES_JSON;if(value){JSON.parse(value);fs.writeFileSync('frontend/android/app/google-services.json',value);}"
       - name: Assemble debug APK
         working-directory: frontend/android
-        run: bash ./gradlew assembleDebug
+        run: |
+          set -o pipefail
+          # Retry only Maven Central HTTP 429 responses; fail immediately for build errors.
+          for attempt in 1 2 3; do
+            log="$RUNNER_TEMP/android-debug-gradle-$attempt.log"
+            if bash ./gradlew --no-daemon --max-workers=1 assembleDebug 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if ! grep -Eq 'status code 429|Too Many Requests' "$log"; then
+              echo "::error::Android debug build failed for a non-rate-limit reason."
+              exit 1
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 90))
+              echo "::warning::Maven repository returned HTTP 429; retrying Gradle after ${delay}s (attempt $attempt/3)."
+              sleep "$delay"
+            fi
+          done
+          echo "::error::Android debug build still receives Maven HTTP 429 after 3 attempts."
+          exit 1
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:

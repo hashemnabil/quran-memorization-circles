@@ -227,10 +227,6 @@ test('administrators preview skipped stages and keep the Mushaf in the app shell
 });
 
 
-function bundledSchoolPhoto(number: number) {
-  return '/onboarding/school-' + number + '.webp';
-}
-
 test('visitors see the school login page directly with its school photo', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
@@ -247,7 +243,7 @@ test('login controls remain ready while the school background image is delayed',
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
   let release = () => {};
   const held = new Promise<void>(resolve => { release = resolve; });
-  await page.route(/school-3(?:-compact)?\\.webp$/, async route => {
+  await page.route(/school-3(?:-compact)?\.webp$/, async route => {
     await held;
     await route.continue();
   });

@@ -127,6 +127,7 @@ function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser
     setRememberUsername(checked);
     try {
       localStorage.setItem('qc.rememberUsername', checked ? '1' : '0');
+      if (!checked) localStorage.removeItem('qc.savedUsername');
     } catch { /* Username storage is optional. */ }
   };
 
@@ -197,7 +198,7 @@ function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser
         {step === 'username' ? 'التالي' : 'تسجيل الدخول'}
       </Button>
       <label className="school-login-remember">
-        <input type="checkbox" checked={rememberUsername} disabled={loading} onChange={event => updateRememberUsername(event.target.checked)} />
+        <input type="checkbox" aria-label="تذكير" checked={rememberUsername} disabled={loading} onChange={event => updateRememberUsername(event.target.checked)} />
         تذكر
       </label>
     </form>

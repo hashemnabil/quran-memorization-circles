@@ -34,7 +34,7 @@ for (const role of ['ADMIN', 'SUPERVISOR', 'TEACHER', 'SUPPORT', 'STUDENT']) {
     await card.click();
     await expect(page).toHaveURL(/\/prayer-times$/); await expect(page.locator('.prayer-row')).toHaveCount(6);
     await page.getByRole('button', { name: '→ رجوع', exact: true }).click();
-    await expect(page).toHaveURL(url => ['/dashboard', '/student'].includes(url.pathname));
+    await expect(page).toHaveURL(url => ['/', '/student'].includes(url.pathname));
     await page.getByRole('link', { name: /الصلاة القادمة.*عرض جميع المواقيت/ }).click();
     await page.getByRole('link', { name: 'إعدادات التذكير', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'إعدادات تذكيرات الصلاة', exact: true })).toBeVisible();

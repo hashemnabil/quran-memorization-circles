@@ -50,6 +50,6 @@ export function RedirectIfAuthenticated({ children }: { children: ReactNode }) {
   const location = useLocation();
   if (status === 'idle' || status === 'loading') return <FullScreenLoader />;
   const from=(location.state as {from?:{pathname?:string;search?:string}}|null)?.from;
-  if (user) return <Navigate to={from?.pathname ? `${from.pathname}${from.search || ''}` : '/dashboard'} replace />;
+  if (user) return <Navigate to={from?.pathname ? `${from.pathname}${from.search || ''}` : '/'} replace />;
   return <>{children}</>;
 }

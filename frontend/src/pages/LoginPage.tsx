@@ -42,7 +42,7 @@ export default function LoginPage() {
   const onAuthenticated = (user: AuthUser) => {
     toast.success(`أهلاً بك، ${user.fullName}`);
     const from=(location.state as {from?:{pathname?:string;search?:string}}|null)?.from;
-    navigate(from?.pathname ? `${from.pathname}${from.search || ''}` : '/dashboard', { replace: true });
+    navigate(from?.pathname ? `${from.pathname}${from.search || ''}` : '/', { replace: true });
   };
 
   return (
@@ -65,11 +65,10 @@ export default function LoginPage() {
         </section>
         <div className="school-login-ornament" aria-hidden="true"><span /></div>
         <nav className="school-login-links" aria-label="روابط المدرسة">
-          <Link to="/about"><IconInfo size={20} aria-hidden="true" /> عن التطبيق</Link>
-          <Link to="/contribute"><IconHeart size={20} aria-hidden="true" /> المساهمة</Link>
           <button type="button" onClick={() => setSupportOpen(true)}><IconLifeBuoy size={20} aria-hidden="true" /> الدعم الفني</button>
+          <Link to="/contribute"><IconHeart size={20} aria-hidden="true" /> المساهمة</Link>
+          <Link to="/about"><IconInfo size={20} aria-hidden="true" /> عن التطبيق</Link>
         </nav>
-        <footer className="school-login-footer mt-5 text-center text-xs text-white/80"><p>quranschoolps.com</p></footer>
       </div>
       <SupportModal open={supportOpen} onClose={() => setSupportOpen(false)} />
       {passwordRequestOpen && <PasswordRequestModal open onClose={() => setPasswordRequestOpen(false)} />}
@@ -113,8 +112,6 @@ function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser
     try {
       const user = await login(normalizedUsername, password);
       try {
-        if (rememberUsername) localStorage.setItem('qc.savedUsername', normalizedUsername);
-        else localStorage.removeItem('qc.savedUsername');
         localStorage.setItem('qc.rememberUsername', rememberUsername ? '1' : '0');
       } catch { /* Username storage is optional. */ }
       onAuthenticated(user);
@@ -130,7 +127,6 @@ function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser
     setRememberUsername(checked);
     try {
       localStorage.setItem('qc.rememberUsername', checked ? '1' : '0');
-      if (!checked) localStorage.removeItem('qc.savedUsername');
     } catch { /* Username storage is optional. */ }
   };
 

@@ -13,7 +13,7 @@ export default function ActivityPage() {
   const term = useDebounce(search, 250);
   const activity = useQuery({ queryKey: ['activity-history', page, term, sortOrder], queryFn: async () =>
     (await api.get('/dashboard/activity', { params: { page, limit: 50, search: term, sortBy: 'createdAt', sortOrder } })).data });
-  return <div dir="rtl"><PageHeader title="سجل النشاط" action={<Link to="/dashboard" className="btn-secondary">العودة للرئيسية</Link>} />
+  return <div dir="rtl"><PageHeader title="سجل النشاط" action={<Link to="/" className="btn-secondary">العودة للرئيسية</Link>} />
     <Card><div className="mb-5 grid gap-4 sm:grid-cols-2">
       <Input label="البحث في النشاط أو اسم المستخدم" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
       <Select label="ترتيب النشاطات" value={sortOrder} onChange={event => { setSortOrder(event.target.value); setPage(1); }}><option value="desc">الأحدث أولًا</option><option value="asc">الأقدم أولًا — من بداية السجل</option></Select>

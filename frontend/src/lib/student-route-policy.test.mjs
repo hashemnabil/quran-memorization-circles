@@ -6,10 +6,9 @@ test('students can reach their files/profile while management pages remain close
     assert.equal(canVisitStudentRoute(path), true, path);
     assert.equal(canVisitStudentRoute(path, true), false, path);
   }
-  for (const path of ['/dashboard', '/student', '/my-files', '/profile', '/notifications', '/verify-profile', '/chat', '/support', '/about', '/donations', '/settings/offline', '/chat/00000000-0000-4000-8000-000000000001', '/support/00000000-0000-4000-8000-000000000001']) assert.equal(canVisitStudentRoute(path), true, path);
+  for (const path of ['/student', '/my-files', '/profile', '/notifications', '/verify-profile', '/chat', '/support', '/about', '/donations', '/settings/offline', '/chat/00000000-0000-4000-8000-000000000001', '/support/00000000-0000-4000-8000-000000000001']) assert.equal(canVisitStudentRoute(path), true, path);
   for (const path of ['/students', '/users', '/settings', '/my-files/other-account', '/profile-reviews/students', '/chat/../users', '/support/one/extra']) assert.equal(canVisitStudentRoute(path), false, path);
   for (const path of ['/notifications', '/chat', '/verify-profile', '/support']) assert.equal(canVisitStudentRoute(path, true), false);
   assert.equal(canVisitStudentRoute('/my-files', true), false);
   assert.equal(canVisitStudentRoute('/student', true), true);
-  assert.equal(canVisitStudentRoute('/dashboard', true), true);
 });

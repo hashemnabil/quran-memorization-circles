@@ -113,7 +113,6 @@ jobs:
         env:
           NODE_ENV: production
           VITE_API_URL: http://127.0.0.1:3000/api
-          VITE_SOCKET_URL: http://127.0.0.1:3000
       - run: node backend/scripts/e2e-fixtures.mjs
       # Browser OS dependencies can take longer on a cold GitHub-hosted runner.
       # Allow the apt install to finish instead of failing before browser tests start.

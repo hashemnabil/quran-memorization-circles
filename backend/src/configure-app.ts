@@ -10,6 +10,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
 import { loginLimiter } from './auth/login-limiter';
+import { allowedCorsOrigins } from './cors-origins';
 
 
 export function configureApp(app: NestExpressApplication) {
@@ -34,17 +35,10 @@ export function configureApp(app: NestExpressApplication) {
     return (docsEnabled && req.path.startsWith(`/${prefix}/docs`) ? docsHeaders : apiHeaders)(req, res, next);
   });
 
-  const configuredOrigins = (config.get<string>('CORS_ORIGINS') || 'http://localhost:5173')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
-  // Keep the public school domains allowed even if the Render environment
-  // variable has not yet been updated.
-  const origins = [...new Set([
-    ...configuredOrigins,
-    'https://quranschoolps.com',
-    'https://www.quranschoolps.com',
-  ])];
+  // Capacitor 6 Android uses https://localhost by default; older Android
+  // wrappers may use http://localhost, while iOS can use capacitor://localhost.
+  // Keep these explicit origins available regardless of Render env drift.
+  const origins = allowedCorsOrigins(config.get<string>('CORS_ORIGINS'));
 
   app.enableCors({
     origin: origins,

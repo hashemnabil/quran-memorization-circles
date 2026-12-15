@@ -12,14 +12,14 @@ export function getSocket(): Socket | null {
   const token = tokenStore.access();
   if (!token) return null;
 
-  const configuredUrl = import.meta.env.PROD
-    ? 'https://api.quranschoolps.com'
-    : import.meta.env.VITE_SOCKET_URL?.trim();
+  const configuredUrl = import.meta.env.VITE_SOCKET_URL?.trim();
+  const isProductionApp = import.meta.env.PROD || Capacitor.isNativePlatform();
+  if (!configuredUrl && isProductionApp) {
+    throw new Error('VITE_SOCKET_URL is required for production and native builds');
+  }
 
   if (!socket) {
-    const url = configuredUrl || (Capacitor.isNativePlatform()
-      ? (import.meta.env.VITE_API_URL?.trim() || 'https://api.quranschoolps.com/api').replace(/\/api\/?$/, '')
-      : window.location.origin);
+    const url = configuredUrl || window.location.origin;
     socket = io(`${url}/realtime`, {
       path: '/socket.io',
       auth: { token },

@@ -65,9 +65,9 @@ export default function LoginPage() {
         </section>
         <div className="school-login-ornament" aria-hidden="true"><span /></div>
         <nav className="school-login-links" aria-label="روابط المدرسة">
-          <button type="button" onClick={() => setSupportOpen(true)}><IconLifeBuoy size={20} aria-hidden="true" /> الدعم الفني</button>
-          <Link to="/contribute"><IconHeart size={20} aria-hidden="true" /> المساهمة</Link>
           <Link to="/about"><IconInfo size={20} aria-hidden="true" /> عن التطبيق</Link>
+          <Link to="/contribute"><IconHeart size={20} aria-hidden="true" /> المساهمة</Link>
+          <button type="button" onClick={() => setSupportOpen(true)}><IconLifeBuoy size={20} aria-hidden="true" /> الدعم الفني</button>
         </nav>
         <footer className="school-login-footer mt-5 text-center text-xs text-white/80"><p>quranschoolps.com</p></footer>
       </div>

@@ -96,7 +96,7 @@ test('school branding, the donation entry and mosque image render locally', asyn
   await page.addInitScript(() => localStorage.setItem('qc.onboarding.completed', '1'));
   await page.route('**/api/**', route => route.fulfill({ json: { name: 'مدرسة عبدالله بن عمر لتعلم القرآن الكريم والسنة النبوية' } }));
   await gotoWithLocalUnlock(page, '/login');
-  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر - جامع السوسي', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر', exact: true })).toBeVisible();
   await expect(page.getByRole('status', { name: 'بدء التطبيق', exact: true })).not.toBeVisible();
   await expect(page.locator('.school-login').getByRole('link', { name: 'المساهمة', exact: true })).toBeVisible();
   for (const viewport of [{ width: 360, height: 640 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {

@@ -113,6 +113,8 @@ function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser
       const user = await login(normalizedUsername, password);
       try {
         localStorage.setItem('qc.rememberUsername', rememberUsername ? '1' : '0');
+        if (rememberUsername) localStorage.setItem('qc.savedUsername', normalizedUsername);
+        else localStorage.removeItem('qc.savedUsername');
       } catch { /* Username storage is optional. */ }
       onAuthenticated(user);
     } catch (err) {

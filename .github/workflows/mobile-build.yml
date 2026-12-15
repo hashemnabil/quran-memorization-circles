@@ -34,15 +34,18 @@ jobs:
           java-version: '17'
       - name: Install frontend dependencies
         run: npm ci --prefix frontend
+      - name: Verify deep-link routing and offline behavior
+        run: |
+          npm --prefix frontend exec -- tsx --test src/lib/app-links.test.ts
+          npm --prefix frontend run test:offline
+          npm --prefix frontend run test:full-offline
       - name: Build web assets for native wrapper
         run: npm --prefix frontend run build
-
         env:
           VITE_API_URL: https://api.quranschoolps.com/api
           VITE_SOCKET_URL: https://api.quranschoolps.com
           VITE_ANDROID_FCM_CONFIGURED: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
-          VITE_SITE_URL: https://quran-frontend-sknr.onrender.com
-
+          VITE_SITE_URL: https://quranschoolps.com
       - name: Generate Android project if missing
         if: ${{ hashFiles('frontend/android/app/build.gradle') == '' }}
         working-directory: frontend
@@ -50,6 +53,10 @@ jobs:
       - name: Sync Capacitor assets
         working-directory: frontend
         run: npm run mobile:sync -- android
+      - name: Prepare on-demand Mushaf assets
+        run: node frontend/scripts/prepare-android-assets.mjs
+        env:
+          VITE_SITE_URL: https://quranschoolps.com
       - name: Configure optional Firebase Android project
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}

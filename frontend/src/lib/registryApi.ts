@@ -9,7 +9,7 @@ export const registryToken = {
   clear: async () => { localStorage.removeItem(KEY); await credentialStorage.remove(KEY); },
 };
 
-export const registryApi = axios.create({ baseURL: api.defaults.baseURL, timeout: 30000 });
+export const registryApi = axios.create({ baseURL: api.defaults.baseURL, timeout: 90000 });
 registryApi.interceptors.request.use(async (config) => {
   const token = await registryToken.get();
   if (token) config.headers['X-Registry-Token'] = token;

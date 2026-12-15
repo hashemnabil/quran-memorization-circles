@@ -473,7 +473,7 @@ test('administrator creates a user and student account, resets password offline 
 test('returning website users reach login without repeating onboarding', async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({ json: { name: schoolName } }));
   await gotoWithLocalUnlock(page,'/login');
-  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر - جامع السوسي', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
   await expect(page.getByRole('status', { name: 'بدء التطبيق', exact: true })).toHaveCount(0);
   await expect(page.getByRole('main', { name: 'التعريف بالتطبيق', exact: true })).toHaveCount(0);
@@ -518,7 +518,7 @@ test('local Arabic font files and brand assets are cached before an offline logi
   expect(cached.filter(url => url.endsWith('.woff2')).length).toBe(4);
   expect(cached.some(url => url.endsWith('/brand-logo.png'))).toBe(true);
   await context.setOffline(true); await page.reload(); await unlockLocalGate(page);
-  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر - جامع السوسي', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
   expect(await page.evaluate(async () => { await document.fonts.load('16px Tajawal', 'العربية'); return document.fonts.check('16px Tajawal', 'العربية'); })).toBe(true);
 });

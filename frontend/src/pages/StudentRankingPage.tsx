@@ -27,7 +27,7 @@ export default function StudentRankingPage() {
   const currentPage = Math.min(page, pages);
   const start = (currentPage - 1) * 50;
   return <div dir="rtl" className="space-y-5">
-    <PageHeader title="ترتيب الطلاب" subtitle="جميع طلاب المدرسة من الأعلى نقاطًا إلى الأقل" breadcrumb={<Link to="/">الرئيسية</Link>} />
+    <PageHeader title="ترتيب الطلاب" subtitle="جميع طلاب المدرسة من الأعلى نقاطًا إلى الأقل" breadcrumb={<Link to="/dashboard">الرئيسية</Link>} />
     <Card><RankingFilters period={period} circleId={rankingCircle} onChange={(p,c)=>{setPeriod(p);setRankingCircle(c);setPage(1)}}/>
       <div className="flex flex-wrap items-end justify-between gap-4"><Input label="ابحث عن طالب أو شيخ أو حلقة" placeholder="اكتب الاسم هنا" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} className="w-full sm:max-w-md" /><div className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">إجمالي الطلاب: <strong>{all.length}</strong></div></div>
       <p className="mt-3 text-xs leading-6 text-slate-500">يشمل الترتيب جميع الطلاب المسجلين، حتى من لم يحصل على نقاط بعد. يتغير تلقائيًا مع النقاط، وعند التساوي يتساوى المركز وتُرتب الأسماء أبجديًا. البحث يحتفظ بمركز الطالب على مستوى المدرسة.</p>

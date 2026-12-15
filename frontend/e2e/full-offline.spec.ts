@@ -536,40 +536,18 @@ test('unexpected screen errors offer recovery without clearing the saved account
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('qc.offlineUser') || 'null')?.id)).toBe(account);
 });
 
-test('first launch introduces the app once and persists completion', async ({ page }) => {
+test('first launch opens the login screen directly without an introduction', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.addInitScript(() => {
-    (window as any).androidBridge = {};
-  });
-  await page.route('**/api/**', route => route.fulfill({ json: { name: 'حلقات التحفيظ' } }));
-  await page.goto('/login');
-  const splash = page.getByRole('status', { name: 'بدء التطبيق', exact: true });
-  const welcome = page.getByRole('main', { name: 'التعريف بالتطبيق', exact: true });
-  await expect(welcome.getByRole('heading', { name: 'تابع حلقاتك' })).toBeVisible();
-  await expect(welcome.getByRole('button', { name: 'تخطي' })).toBeVisible();
-  await expect(welcome.getByRole('button', { name: /عرض الخطوة/ })).toHaveCount(4);
-  expect(await page.evaluate(() => localStorage.getItem('qc.onboarding.completed'))).toBe(null);
-  await welcome.evaluate(element => {
-    const swipe = (type: string, x: number) => {
-      const touch = new Touch({ identifier: 1, target: element, clientX: x, clientY: 300 });
-      element.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: type === 'touchstart' ? [touch] : [], changedTouches: [touch] }));
-    };
-    swipe('touchstart', 55);
-    swipe('touchend', 230);
-  });
-  await expect(welcome.getByRole('heading', { name: 'المصحف معك' })).toBeVisible();
-  await welcome.getByRole('button', { name: 'التالي', exact: true }).click();
-  await expect(welcome.getByRole('heading', { name: 'اعرف أين وصلت' })).toBeVisible();
-  await welcome.getByRole('button', { name: 'السابق', exact: true }).click();
-  await expect(welcome.getByRole('heading', { name: 'المصحف معك' })).toBeVisible();
-  await welcome.getByRole('button', { name: 'عرض الخطوة 4' }).click();
-  await expect(welcome.getByRole('heading', { name: 'تواصل مع مدرستك' })).toBeVisible();
-  await page.getByRole('button', { name: 'ابدأ الآن', exact: true }).click();
+  await page.addInitScript(() => { (window as any).androidBridge = {}; });
+  await page.route('**/api/**', route => route.fulfill({ json: {} }));
+  await page.goto('/');
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
-  await page.reload(); await unlockLocalGate(page);
-  await expect(splash).not.toBeVisible();
-  await expect(page.getByRole('main', { name: 'التعريف بالتطبيق', exact: true })).toHaveCount(0);
+  await expect(page.locator('#video-login-username')).toHaveValue('');
+  await expect(page.getByRole('main', { name: 'التعريف بالتطبيق' })).toHaveCount(0);
+  await expect(page.locator('.school-login-photo')).toBeVisible();
+  await page.reload();
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
+  await expect(page.locator('#video-login-username')).toHaveValue('');
 });
 
 test('password recovery collects account identity and queues a request offline', async ({ page, context }) => {

@@ -62,7 +62,7 @@ jobs:
           const health = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/api-health.json', 'utf8'));
           const headers = fs.readFileSync(process.env.RUNNER_TEMP + '/api-health-headers.txt', 'utf8').toLowerCase();
           assert.equal(health.status, 'ok', 'Production API health check did not report ready');
-          assert.match(headers, /access-control-allow-origin:\s*https:\/\/quranschoolps\.com/i, 'Production API did not allow the new website origin through CORS');
+assert(headers.includes('access-control-allow-origin: https://quranschoolps.com'), 'Production API did not allow the new website origin through CORS');
           console.log('Production API is ready and returns the expected CORS origin for quranschoolps.com.');
           NODE
       - name: Verify deep-link routing and offline behavior

@@ -104,6 +104,22 @@ jobs:
           done
           echo "::error::Android debug build still receives Maven HTTP 429 after 3 attempts."
           exit 1
+      - name: Inspect final APK for legacy domains
+        run: |
+          set -euo pipefail
+          apk="frontend/android/app/build/outputs/apk/debug/app-debug.apk"
+          inspect="$RUNNER_TEMP/apk-inspect"
+          test -s "$apk"
+          mkdir -p "$inspect"
+          unzip -q "$apk" -d "$inspect"
+          if ! grep -R -a -Fq 'https://api.quranschoolps.com/api' "$inspect/assets/public"; then
+            echo "::error::The final APK is missing the required production API URL."
+            exit 1
+          fi
+          if grep -R -a -n -E 'quran-memorization-circles|quran-frontend-sknr\\.onrender\\.com|quran-memorization-circles\\.onrender\\.com' "$inspect"; then
+            echo "::error::The final APK contains a legacy domain/project hostname."
+            exit 1
+          fi
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:

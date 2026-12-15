@@ -30,7 +30,7 @@ export function NotFoundPage() {
         </span>
         <h1 className="text-xl font-extrabold text-slate-800">الصفحة غير موجودة</h1>
         <p className="text-sm text-slate-500">تعذر العثور على الصفحة المطلوبة.</p>
-        <Link to="/">
+        <Link to="/dashboard">
           <Button variant="secondary">العودة إلى لوحة المعلومات</Button>
         </Link>
       </div>

@@ -9,6 +9,7 @@ test('production app-link origin is the new school domain', () => {
 test('verified school chat links preserve conversation and invitation query parameters', () => {
   assert.equal(nativeRouteFromUrl('https://quranschoolps.com/chat?conversation=abc'), '/chat?conversation=abc');
   assert.equal(nativeRouteFromUrl('https://quranschoolps.com/chat?join=invite%201'), '/chat?join=invite%201');
+  assert.equal(nativeRouteFromUrl('https://quranschoolps.com/chat/conversation-123?from=notification'), '/chat/conversation-123?from=notification');
 });
 
 test('the previous Render website origin is no longer trusted for app links', () => {
@@ -30,5 +31,6 @@ test('untrusted origins, schemes, credentials, and non-chat paths are rejected',
 
 test('halaqat custom chat links remain supported and preserve their query', () => {
   assert.equal(nativeRouteFromUrl('halaqat://chat?join=legacy-code'), '/chat?join=legacy-code');
+  assert.equal(nativeRouteFromUrl('halaqat://chat/conversation-123'), '/chat/conversation-123');
   assert.equal(nativeRouteFromUrl('halaqat://other?join=legacy-code'), null);
 });

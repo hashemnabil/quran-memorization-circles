@@ -70,7 +70,7 @@ test('public website homepage is open to visitors and sends students to the exis
   await expect(page.getByRole('heading', { name: 'حلقات تحفيظ قرآن في جامع السوسي - غزة', exact: true })).toBeVisible();
   await expect(page.getByText(/مدرسة قرآن للأطفال في غزة/)).toBeVisible();
   await expect(page.getByText(/حلقات تحفيظ القرآن للصغار والكبار في جامع السوسي/)).toBeVisible();
-  await expect(page.getByText(/جامع عبدالله بن عمر/)).toBeVisible();
+  await expect(page.getByText(/جامع عبدالله بن عمر/).first()).toBeVisible();
   await expect(page.locator('.app-topbar')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'دخول الطلاب', exact: true }).first()).toHaveAttribute('href', '/login');
   await page.getByRole('link', { name: 'دخول الطلاب', exact: true }).first().click();

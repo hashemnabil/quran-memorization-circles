@@ -231,48 +231,36 @@ function bundledSchoolPhoto(number: number) {
   return '/onboarding/school-' + number + '.webp';
 }
 
-test('new visitors can swipe through the four school photos and skip the introduction', async ({ page }) => {
+test('visitors see the school login page directly with its school photo', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
-  await page.goto('/login');
-  const intro = page.getByRole('main', { name: 'التعريف بالتطبيق' });
-  const photo = intro.locator('.school-welcome-photo img');
-  await expect(intro).toBeVisible();
-  await expect(intro.getByRole('group', { name: 'خطوات الترحيب' }).getByRole('button')).toHaveCount(4);
-  expect(await photo.getAttribute('src')).toEqual(bundledSchoolPhoto(6));
-  await expect(photo).toHaveCSS('animation-name', 'none');
-  await expect(photo).toHaveCSS('object-fit', 'cover');
-  const fullWidth = await intro.evaluate(element => getComputedStyle(element).width);
-  await expect(photo).toHaveCSS('width', fullWidth);
-
-  await intro.evaluate(element => {
-    for (const [type, clientX] of [['touchstart', 25], ['touchend', 125]] as const) {
-      const touch = new Touch({ identifier: 1, target: element, clientX, clientY: 200 });
-      element.dispatchEvent(new TouchEvent(type, {
-        bubbles: true,
-        touches: type === 'touchstart' ? [touch] : [],
-        changedTouches: [touch],
-      }));
-    }
-  });
-  const images = [7, 2, 5];
-  for (const [index, image] of images.entries()) {
-    if (index > 0) await intro.getByRole('button', { name: 'التالي', exact: true }).click();
-    await expect(photo).toHaveAttribute('src', bundledSchoolPhoto(image));
-    await expect.poll(() => photo.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThanOrEqual(960);
-  }
-
-  await intro.getByRole('button', { name: 'تخطي', exact: true }).click();
+  await page.goto('/');
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('qc.onboarding.completed'))).toBe('1');
-  await page.reload();
-  await expect(intro).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر', exact: true })).toBeVisible();
+  await expect(page.getByText('رحلتك مع القرآن.. خطوة كل يوم')).toBeVisible();
+  await expect(page.locator('.school-login-photo')).toBeVisible();
+  await expect(page.locator('#video-login-username')).toHaveValue('');
+  await expect(page.getByRole('main', { name: 'التعريف بالتطبيق' })).toHaveCount(0);
 });
 
-test('welcome text and sign-in stay ready while a slide image is delayed', async ({ page }) => {
+test('login controls remain ready while the school background image is delayed', async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
   let release = () => {};
   const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/school-3(?:-compact)?\\.webp$/, async route => {
+    await held;
+    await route.continue();
+  });
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
+    await expect(page.locator('#video-login-username')).toBeEditable();
+    await expect(page.getByRole('button', { name: 'التالي', exact: true })).toBeVisible();
+  } finally {
+    release();
+  }
+});
+
   await page.route(/\/onboarding\/school-7(?:-compact)?\.webp$/, async route => {
     await held;
     await route.continue();

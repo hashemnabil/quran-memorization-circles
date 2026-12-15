@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nativeRouteFromUrl, productionSiteOrigin } from './app-links';
+import { groupInviteUrl, nativeRouteFromUrl, productionSiteOrigin, publicSiteOrigin } from './app-links';
 
 test('production app-link origin is the new school domain', () => {
   assert.equal(productionSiteOrigin, 'https://quranschoolps.com');
+});
+
+test('public invite and sharing URLs use the production site origin outside the browser', () => {
+  assert.equal(publicSiteOrigin(), 'https://quranschoolps.com');
+  assert.equal(groupInviteUrl('invite code'), 'https://quranschoolps.com/chat?join=invite%20code');
 });
 
 test('verified school chat links preserve conversation and invitation query parameters', () => {

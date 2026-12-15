@@ -26,6 +26,8 @@ import { publicActivity } from './activity-policy';
       ...(process.env.CORS_ORIGINS || 'http://localhost:5173').split(',').map(origin => origin.trim()).filter(Boolean),
       'https://quranschoolps.com',
       'https://www.quranschoolps.com',
+      'https://quran-memorization-circles.onrender.com',
+      'https://api.quranschoolps.com',
     ])],
     credentials: true,
   },

@@ -261,17 +261,3 @@ test('login controls remain ready while the school background image is delayed',
   }
 });
 
-  await page.route(/\/onboarding\/school-7(?:-compact)?\.webp$/, async route => {
-    await held;
-    await route.continue();
-  });
-  try {
-    await page.goto('/login', { waitUntil: 'domcontentloaded' });
-    await page.locator('.school-welcome-actions button:last-child').click();
-    await expect(page.locator('.school-welcome-progress button').nth(1)).toHaveAttribute('aria-current', 'step', { timeout: 1200 });
-    await page.locator('.school-onboarding-skip').click();
-    await expect(page.locator('#video-login-username')).toBeEditable();
-  } finally {
-    release();
-  }
-});

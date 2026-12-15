@@ -49,7 +49,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: 'الرئيسية',
     items: [
-      { to: '/', label: 'الرئيسية', icon: <IconDashboard size={19} />, roles: ALL },
+      { to: '/dashboard', label: 'الرئيسية', icon: <IconDashboard size={19} />, roles: ALL },
       { to: '/student-ranking', label: 'ترتيب الطلاب', icon: <IconAward size={19} />, roles: ALL },
     ],
   },

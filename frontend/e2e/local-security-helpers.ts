@@ -14,7 +14,7 @@ export async function unlockLocalGate(page: Page) {
   await page.waitForFunction(() => {
     if (document.querySelector('.school-login-form[aria-busy="true"]')) return false;
     const screen = document.querySelector('.security-screen');
-    return screen ? !!screen.querySelector('form') : !!document.querySelector('.school-login, .app-topbar');
+    return screen ? !!screen.querySelector('form') : !!document.querySelector('.school-login, .app-topbar') || (location.pathname === '/' && !!document.querySelector('main h1'));
   });
   const panel = page.locator('.security-panel');
   if (!await panel.isVisible()) return;

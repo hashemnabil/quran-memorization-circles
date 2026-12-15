@@ -27,7 +27,7 @@ test('honor roll shows ten students from different circles and refreshes the win
     if (['/api/notifications', '/api/preparations', '/api/sync-all'].includes(path)) return route.fulfill({ json: { data: [], meta: { hasNextPage: false } } });
     return route.fulfill({ json: [] });
   });
-  await gotoWithLocalUnlock(page, '/');
+  await gotoWithLocalUnlock(page, '/dashboard');
   const board = page.getByRole('region', { name: 'لوحة شرف المدرسة', exact: true });
   await expect(board.locator('li[data-student-id]')).toHaveCount(3);
   const circleBoard = page.getByRole('region', { name: 'لوحة شرف الحلقة', exact: true });

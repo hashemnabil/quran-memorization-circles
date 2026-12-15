@@ -42,7 +42,7 @@ export default function LoginPage() {
   const onAuthenticated = (user: AuthUser) => {
     toast.success(`أهلاً بك، ${user.fullName}`);
     const from=(location.state as {from?:{pathname?:string;search?:string}}|null)?.from;
-    navigate(from?.pathname ? `${from.pathname}${from.search || ''}` : '/', { replace: true });
+    navigate(from?.pathname ? `${from.pathname}${from.search || ''}` : '/dashboard', { replace: true });
   };
 
   return (
@@ -55,13 +55,7 @@ export default function LoginPage() {
       <div className="school-login-shell">
         <header className="school-login-brand">
           <img src="/onboarding/school-emblem-transparent.png" alt="شعار المدرسة" width={120} height={120} />
-          <h1>مدرسة عبدالله بن عمر - جامع السوسي</h1>
-          <p className="mx-auto mt-3 max-w-xl text-center text-sm leading-7 text-white/90">
-            مدرسة عبدالله بن عمر في جامع السوسي، المعروفة أيضًا باسم مدرسة السوسي وجامع عبدالله بن عمر، تهتم بتحفيظ القرآن الكريم في غزة.
-            نوفر حلقات تحفيظ قرآن للأطفال والكبار ضمن بيئة تعليمية تشجع على الحفظ والمراجعة.
-            وتُعد المدرسة مركز تحفيظ قرآن يخدم العائلات الراغبة في تعليم أبنائها القرآن الكريم.
-            نسعى إلى تيسير رحلة كل طالب مع القرآن بخطوات ثابتة ومتابعة مستمرة.
-          </p>
+          <h1>مدرسة عبدالله بن عمر</h1>
           <p>رحلتك مع القرآن.. خطوة كل يوم</p>
         </header>
         <section className="school-login-content" aria-label="تسجيل الدخول">
@@ -71,20 +65,11 @@ export default function LoginPage() {
         </section>
         <div className="school-login-ornament" aria-hidden="true"><span /></div>
         <nav className="school-login-links" aria-label="روابط المدرسة">
-          <button type="button" onClick={() => setSupportOpen(true)}><IconLifeBuoy size={20} aria-hidden="true" /> الدعم الفني</button>
-          <Link to="/contribute"><IconHeart size={20} aria-hidden="true" /> المساهمة</Link>
           <Link to="/about"><IconInfo size={20} aria-hidden="true" /> عن التطبيق</Link>
+          <Link to="/contribute"><IconHeart size={20} aria-hidden="true" /> المساهمة</Link>
+          <button type="button" onClick={() => setSupportOpen(true)}><IconLifeBuoy size={20} aria-hidden="true" /> الدعم الفني</button>
         </nav>
-        <section aria-labelledby="mosque-quran-circles" className="mx-auto mt-8 w-full max-w-2xl rounded-2xl border border-white/15 bg-black/20 p-5 text-center text-white">
-          <h2 id="mosque-quran-circles" className="text-lg font-bold">حلقات تحفيظ قرآن في جامع السوسي غزة</h2>
-          <p className="mt-2 text-sm leading-7 text-white/85">تعرّف على مدرسة قرآن للأطفال في غزة، وحلقات تحفيظ القرآن للصغار والكبار في جامع السوسي، جامع عبدالله بن عمر.</p>
-          <Link to="/about" className="mt-3 inline-flex font-semibold text-amber-200 underline underline-offset-4">تعرف على المدرسة وبرامجها</Link>
-        </section>
-        <footer className="mx-auto mt-7 w-full max-w-3xl border-t border-white/15 pt-5 text-center text-xs leading-7 text-white/75">
-          <p>مدرسة عبدالله بن عمر · جامع السوسي · جامع عبدالله بن عمر · مدرسة السوسي · تحفيظ السوسي · تحفيظ عبدالله بن عمر</p>
-          <p>تحفيظ قرآن غزة · مدرسة قرآن غزة · حلقات تحفيظ قرآن غزة · جامع السوسي غزة · تحفيظ قرآن للأطفال غزة · مركز تحفيظ قرآن · مدرسة قرآن للأطفال</p>
-          <p className="mt-2"><Link to="/about" className="underline">عن المدرسة</Link> · <Link to="/privacy" className="underline">سياسة الخصوصية</Link></p>
-        </footer>
+        <footer className="school-login-footer mt-5 text-center text-xs text-white/80"><p>quranschoolps.com</p></footer>
       </div>
       <SupportModal open={supportOpen} onClose={() => setSupportOpen(false)} />
       {passwordRequestOpen && <PasswordRequestModal open onClose={() => setPasswordRequestOpen(false)} />}
@@ -102,9 +87,6 @@ function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser
   const loginInFlight = useRef(false);
   const [step, setStep] = useState<'username' | 'password'>('username');
   const [displayUsername, setDisplayUsername] = useState('');
-  const [savedUsername] = useState(() => {
-    try { return rememberUsername ? localStorage.getItem('qc.savedUsername') || '' : ''; } catch { return ''; }
-  });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<{ field?: 'username' | 'password'; message: string }>();
   const [loading, setLoading] = useState(false);
@@ -201,7 +183,7 @@ function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser
         <div className="school-login-entry">
           <input id="video-login-username" ref={usernameRef} className="input" type="text"
             hidden={step !== 'username'} autoComplete="username" autoCapitalize="none" spellCheck={false} enterKeyHint="next" dir="ltr"
-            defaultValue={savedUsername} onChange={() => setError(undefined)} onKeyDown={keyAction}
+            defaultValue="" onChange={() => setError(undefined)} onKeyDown={keyAction}
             aria-invalid={error?.field === 'username'} aria-describedby={error?.field === 'username' ? 'login-error' : undefined} />
           <input id="video-login-password" ref={passwordRef} className="input" type={showPassword ? 'text' : 'password'}
             hidden={step !== 'password'} autoComplete="current-password" enterKeyHint="done" dir="ltr"
@@ -220,7 +202,7 @@ function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser
       </Button>
       <label className="school-login-remember">
         <input type="checkbox" checked={rememberUsername} disabled={loading} onChange={event => updateRememberUsername(event.target.checked)} />
-        تذكير
+        تذكر
       </label>
     </form>
   );

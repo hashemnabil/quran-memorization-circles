@@ -5,6 +5,7 @@ import { activeMobileSection } from './mobile-navigation.ts';
 test('mobile navigation prioritizes the actual route, including profile aliases and children', () => {
   const routes = [
     ['/', 'home'],
+    ['/dashboard', 'home'],
     ['/student', 'home'],
     ['/community/stories/new', 'posts'],
     ['/community/school', 'school'],

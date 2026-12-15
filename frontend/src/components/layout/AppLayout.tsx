@@ -318,7 +318,7 @@ export default function AppLayout() {
         <header className="app-topbar sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
           <div className="flex items-center gap-2 px-4 py-3.5 sm:gap-3 sm:px-6">
             <button type="button" className="app-icon-button" aria-label="الرجوع للصفحة السابقة"
-              onClick={() => { if (window.history.state?.idx > 0) navigate(-1); else navigate(user.role === 'STUDENT' ? '/student' : '/'); }}>
+              onClick={() => { if (window.history.state?.idx > 0) navigate(-1); else navigate(user.role === 'STUDENT' ? '/student' : '/dashboard'); }}>
               <IconChevronRight size={20} />
             </button>
             <button

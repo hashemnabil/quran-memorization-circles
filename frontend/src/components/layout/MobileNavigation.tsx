@@ -4,7 +4,7 @@ import { activeMobileSection, type MobileSection } from '@/lib/mobile-navigation
 import { useAuthStore } from '@/store/auth';
 
 const items = [
-  { section: 'home', to: '/', label: 'الرئيسية', Icon: IconDashboard },
+  { section: 'home', to: '/dashboard', label: 'الرئيسية', Icon: IconDashboard },
   { section: 'posts', to: '/community', label: 'المنشورات', Icon: IconPost },
   { section: 'school', to: '/community/school', label: 'المدرسة', Icon: IconSchool },
   { section: 'profile', to: '/profile', label: 'ملفي الشخصي', Icon: IconUser },

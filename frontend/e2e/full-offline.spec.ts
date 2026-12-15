@@ -251,7 +251,7 @@ test('student first password change preserves offline login with the new passwor
   await fillLoginCredentials(page, user.username, newPassword);
   await page.getByRole('button', { name: 'دخول', exact: true }).click();
     await unlockLocalGate(page);
-  await expect(page).toHaveURL(url => url.pathname === '/' || url.pathname === '/student');
+  await expect(page).toHaveURL(url => url.pathname === '/dashboard' || url.pathname === '/student');
   // Offline login is successful when routing leaves the login screen; the student home
   // layout can render different headings while its cached records hydrate.
   await expect(page.getByLabel('كلمة المرور', { exact: true })).toHaveCount(0);
@@ -300,7 +300,7 @@ for (const width of [1280, 390]) {
       }
       return route.fulfill({ json: { data: [], meta: { page: 1, total: 0, totalPages: 1, hasNextPage: false } } });
     });
-    await gotoWithLocalUnlock(page,'/');
+    await gotoWithLocalUnlock(page,'/dashboard');
     await expect(page.getByRole('button', { name: 'قائمة الحساب', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'قائمة الحساب', exact: true }).click();
     await page.getByRole('link', { name: 'الإشعارات', exact: true }).first().click();
@@ -473,7 +473,7 @@ test('administrator creates a user and student account, resets password offline 
 test('returning website users reach login without repeating onboarding', async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({ json: { name: schoolName } }));
   await gotoWithLocalUnlock(page,'/login');
-  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر - جامع السوسي', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
   await expect(page.getByRole('status', { name: 'بدء التطبيق', exact: true })).toHaveCount(0);
   await expect(page.getByRole('main', { name: 'التعريف بالتطبيق', exact: true })).toHaveCount(0);
@@ -518,7 +518,7 @@ test('local Arabic font files and brand assets are cached before an offline logi
   expect(cached.filter(url => url.endsWith('.woff2')).length).toBe(4);
   expect(cached.some(url => url.endsWith('/brand-logo.png'))).toBe(true);
   await context.setOffline(true); await page.reload(); await unlockLocalGate(page);
-  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر - جامع السوسي', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
   expect(await page.evaluate(async () => { await document.fonts.load('16px Tajawal', 'العربية'); return document.fonts.check('16px Tajawal', 'العربية'); })).toBe(true);
 });
@@ -980,7 +980,7 @@ test('cold offline navigation opens downloaded core screens and searches locally
     return route.fulfill({ status: 403, json: { message: 'Unused in this offline test' } });
   });
   // Opening the app must prepare offline data without visiting settings or pressing a button.
-  await gotoWithLocalUnlock(page,'/');
+  await gotoWithLocalUnlock(page,'/dashboard');
   await expect(page.locator('main h1').first()).toBeVisible();
   await expect.poll(() => page.evaluate(() => new Promise((resolve) => {
     const request = indexedDB.open('halaqatFull');
@@ -1068,7 +1068,7 @@ test('cold offline navigation opens downloaded core screens and searches locally
   await expect(page.getByText('طالب بعد التحديث', { exact: true })).toBeVisible();
   const row = page.locator('li').filter({ has: page.getByText('طالب بعد التحديث', { exact: true }) });
   await expect(row.locator('button[aria-pressed="true"]')).toContainText('غياب');
-  await gotoWithLocalUnlock(page,'/');
+  await gotoWithLocalUnlock(page,'/dashboard');
   await expect(page.locator('main h1').first()).toBeVisible();
   await expect(page.getByRole('status', { name: 'بدء التطبيق', exact: true })).not.toBeVisible();
   await page.screenshot({ path: 'test-results/design-desktop.png', fullPage: true, animations: 'disabled' });

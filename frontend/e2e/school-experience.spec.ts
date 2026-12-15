@@ -63,6 +63,22 @@ async function signIn(page: Page, role: 'STUDENT' | 'ADMIN', write: (path: strin
   await unlockLocalGate(page);
 }
 
+
+test('public website homepage is open to visitors and sends students to the existing login', async ({ page }) => {
+  await page.route('**/api/**', route => route.fulfill({ json: {} }));
+  await gotoWithLocalUnlock(page, '/');
+  await expect(page.getByRole('heading', { name: 'حلقات تحفيظ قرآن في جامع السوسي - غزة', exact: true })).toBeVisible();
+  await expect(page.getByText(/مدرسة قرآن للأطفال في غزة/)).toBeVisible();
+  await expect(page.getByText(/حلقات تحفيظ القرآن للصغار والكبار في جامع السوسي/)).toBeVisible();
+  await expect(page.getByText(/جامع عبدالله بن عمر/).first()).toBeVisible();
+  await expect(page.locator('.app-topbar')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'دخول الطلاب', exact: true }).first()).toHaveAttribute('href', '/login');
+  await page.getByRole('link', { name: 'دخول الطلاب', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
+});
+
+
 test('login restores its theme and keeps each step in the same position', async ({ page }, info) => {
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
@@ -73,9 +89,9 @@ test('login restores its theme and keeps each step in the same position', async 
   await expect(login).toHaveCSS('background-color', 'rgb(245, 241, 232)');
   const username = page.locator('#video-login-username');
   const password = page.locator('#video-login-password');
-  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر - جامع السوسي', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'المساهمة', exact: true })).toHaveAttribute('href', '/contribute');
-  await expect(page.getByRole('checkbox', { name: 'تذكير', exact: true })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'تذكر', exact: true })).toBeChecked();
   await expect(page.getByRole('group', { name: 'مظهر التطبيق' })).toHaveCount(0);
   const background = login.locator('.school-login-photo');
   const narrowLogin = await page.evaluate(() => matchMedia('(max-width: 760px)').matches);
@@ -100,12 +116,15 @@ test('login restores its theme and keeps each step in the same position', async 
   }
   expect(await background.getAttribute('src')).toEqual(bundledSchoolPhoto(3));
   await expect(login.getByRole('img', { name: 'شعار المدرسة' })).toHaveAttribute('src', '/onboarding/school-emblem-transparent.png');
-  const remember = page.getByRole('checkbox', { name: 'تذكير', exact: true });
+  const remember = page.getByRole('checkbox', { name: 'تذكر', exact: true });
   await page.evaluate(() => localStorage.setItem('qc.savedUsername', 'old-account'));
   await remember.uncheck();
   expect(await page.evaluate(() => localStorage.getItem('qc.savedUsername'))).toBeNull();
   await remember.check();
+  await page.evaluate(() => localStorage.setItem('qc.savedUsername', 'old-account'));
+  await page.reload();
   await expect(username).toBeVisible();
+  await expect(username).toHaveValue('');
   await expect(password).toBeHidden();
   await page.screenshot({ path: info.outputPath('login-light.png'), fullPage: true });
   await page.evaluate(() => localStorage.setItem('qc.theme', 'dark'));

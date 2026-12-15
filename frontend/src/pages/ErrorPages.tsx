@@ -13,7 +13,7 @@ export function ForbiddenPage() {
         <p className="max-w-sm text-sm leading-7 text-slate-500">
           هذه الصفحة غير متاحة لدورك في النظام. إذا كنت تعتقد أن هذا خطأ يرجى مراجعة الإدارة أو الدعم الفني.
         </p>
-        <Link to="/">
+        <Link to="/dashboard">
           <Button variant="secondary">العودة إلى لوحة المعلومات</Button>
         </Link>
       </div>
@@ -30,7 +30,7 @@ export function NotFoundPage() {
         </span>
         <h1 className="text-xl font-extrabold text-slate-800">الصفحة غير موجودة</h1>
         <p className="text-sm text-slate-500">تعذر العثور على الصفحة المطلوبة.</p>
-        <Link to="/">
+        <Link to="/dashboard">
           <Button variant="secondary">العودة إلى لوحة المعلومات</Button>
         </Link>
       </div>

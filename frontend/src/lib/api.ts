@@ -20,7 +20,7 @@ const IS_NATIVE = Capacitor.isNativePlatform();
 const CONFIGURED_API_URL = import.meta.env?.VITE_API_URL?.trim();
 // Production browser and native builds always use the school's public API.
 // Local development may still override the URL or use the Vite /api proxy.
-const PRODUCTION_API_URL = 'https://api.quranschoolps.com/api';
+const PRODUCTION_API_URL = 'https://quran-memorization-circles.onrender.com/api';
 // The E2E build is served by Playwright's local preview and must use the
 // disposable local API seeded with synthetic browser accounts. Keep this mode
 // explicit so normal production browser/native builds cannot be redirected.
@@ -39,7 +39,7 @@ export const tokenStore = createSessionStore(credentialStorage, localStorage);
 export const api = axios.create({
   baseURL: BASE_URL,
   headers: { 'Content-Type': 'application/json' },
-  timeout: 45000,
+  timeout: 90000,
 });
 
 const networkAdapter = axios.getAdapter(api.defaults.adapter!);
@@ -271,7 +271,7 @@ async function refreshAccessToken(): Promise<string> {
   const refreshToken = tokenStore.refresh();
   if (!refreshToken) throw new Error('no refresh token');
 
-  const { data } = await axios.post(`${BASE_URL}/auth/refresh`, { refreshToken }, { timeout: 45000 });
+  const { data } = await axios.post(`${BASE_URL}/auth/refresh`, { refreshToken }, { timeout: 90000 });
   const owner = tokenStore.owner();
   if (owner && data.user?.id !== owner) { await tokenStore.clear(); throw new Error('Refresh account mismatch'); }
   await tokenStore.set(data.accessToken, data.refreshToken, data.user?.id);
@@ -340,14 +340,45 @@ api.interceptors.response.use(
   },
 );
 
-/** Extracts the Arabic message the API returns, with a sensible fallback. */
+/** Extracts a useful Arabic message for API, timeout, and network failures. */
 export function apiError(error: unknown, fallback = 'حدث خطأ، يرجى المحاولة مرة أخرى'): string {
-  if (error instanceof Error && ((error as any).localWriteRejected || (error as any).offlineLoginError)) return error.message;
-  if (axios.isAxiosError(error)) {
-    const data = error.response?.data as { message?: string | string[] } | undefined;
-    if (data?.message) return Array.isArray(data.message) ? data.message[0] : data.message;
-    if (error.code === 'ECONNABORTED') return 'انتهت مهلة الاتصال بالخادم';
-    if (!error.response) return 'تعذر الاتصال بالخادم، تحقق من الاتصال';
+  if (error instanceof Error && ((error as any).localWriteRejected || (error as any).offlineLoginError)) {
+    return error.message;
   }
+
+  if (!axios.isAxiosError(error)) return fallback;
+
+  const data = error.response?.data as { message?: string | string[] } | undefined;
+  if (data?.message) return Array.isArray(data.message) ? data.message[0] : data.message;
+
+  if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+    return 'انتهت مهلة الاتصال بالخادم، حاول مرة أخرى';
+  }
+
+  if (error.code === 'ERR_INTERNET_DISCONNECTED' ||
+      (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+    return 'لا يوجد اتصال بالإنترنت، تحقق من الشبكة';
+  }
+
+  const networkDetails = [
+    error.code,
+    error.message,
+    (error as any).cause?.message,
+  ].filter(Boolean).join(' ').toLowerCase();
+
+  if (/err_name_not_resolved|enotfound|eai_again|dns.*fail|name.*not.*resolved/.test(networkDetails)) {
+    return 'تعذر العثور على عنوان الخادم DNS، تحقق من إعدادات الدومين';
+  }
+  if (/err_connection_refused|econnrefused/.test(networkDetails)) {
+    return 'الخادم يرفض الاتصال حالياً';
+  }
+
+  const status = error.response?.status;
+  if (status && status >= 500) return `حدث خطأ في الخادم (${status})، حاول لاحقاً`;
+  if (status === 429) return 'طلبات كثيرة، انتظر قليلاً ثم حاول مجدداً';
+  if (!error.response) {
+    return `فشل الوصول إلى الخادم (${error.code || 'NETWORK_ERROR'}). تحقق من DNS وHTTPS والاتصال`;
+  }
+
   return fallback;
 }

@@ -44,6 +44,8 @@ export function configureApp(app: NestExpressApplication) {
     ...configuredOrigins,
     'https://quranschoolps.com',
     'https://www.quranschoolps.com',
+    'https://quran-memorization-circles.onrender.com',
+    'https://api.quranschoolps.com',
   ])];
 
   app.enableCors({

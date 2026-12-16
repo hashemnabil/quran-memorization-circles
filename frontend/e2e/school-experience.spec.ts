@@ -63,6 +63,10 @@ async function signIn(page: Page, role: 'STUDENT' | 'ADMIN', write: (path: strin
   await unlockLocalGate(page);
 }
 
+function bundledSchoolPhoto(number: number) {
+  return '/onboarding/school-' + number + '.webp';
+}
+
 test('login restores its theme and keeps each step in the same position', async ({ page }, info) => {
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
@@ -251,7 +255,7 @@ test('login controls remain ready while the school background image is delayed',
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
     await expect(page.locator('#video-login-username')).toBeEditable();
-    await expect(page.getByRole('button', { name: 'التالي', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'التالي: كلمة المرور', exact: true })).toBeVisible();
   } finally {
     release();
   }

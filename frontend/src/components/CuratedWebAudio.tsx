@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { useAuthStore } from '@/store/auth';
 import { calculateGazaTimes, readPrayerPreferences } from '@/lib/prayer-times';
+import { adhanRecordingUrl, defaultAdhanRecording, resolveAdhanSource } from '@/lib/adhan-recordings';
+import { readImportedAudio } from '@/lib/notification-sounds';
 import { useCuratedBackground } from './CuratedBackground';
 import { Card } from './ui';
 
@@ -41,7 +43,13 @@ export default function CuratedWebAudio() {
       if (!prayer) return;
       const key = `qc.web-adhan.${account}.${prayer.at.toISOString()}`;
       if (localStorage.getItem(key)) return;
-      localStorage.setItem(key, '1'); play(adhan.url || '/sounds/adhan.ogg');
+      localStorage.setItem(key, '1');
+      const source = resolveAdhanSource(preferences.adhanSource);
+      if (source !== 'custom') { play(adhanRecordingUrl(source)); return; }
+      const fallback = adhan.url || adhanRecordingUrl(defaultAdhanRecording);
+      void readImportedAudio(account, 'prayer').catch(() => undefined).then(recording => {
+        if (canPlay() && readPrayerPreferences(account).adhanSource === 'custom') play(recording?.data || fallback);
+      });
     };
     const stop = () => { if (!canPlay()) audio.pause(); };
     const observer = new MutationObserver(stop); observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-app-locked'] });

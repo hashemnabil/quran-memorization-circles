@@ -48,10 +48,11 @@ test('reminders are opt-in, exclude sunrise and support lead times', () => {
   assert.ok(prayerReminders(prefs, new Date('2026-10-25T23:00:00Z'), 1).every(p => p.remindAt.getTime() > new Date('2026-10-25T23:00:00Z').getTime()));
 });
 test('adhan happens at prayer time independently from an early reminder without duplicate on-time events', () => {
-  const prefs = defaultPrayerPreferences(); prefs.enabled = true; prefs.adhanEnabled = true; prefs.prayers.fajr.before = 10;
+  const prefs = defaultPrayerPreferences(); prefs.enabled = true; prefs.adhanEnabled = true; prefs.adhanSource = 'omar-hisham'; prefs.prayers.fajr.before = 10;
   const events = prayerAlarmEvents(prefs, new Date('2026-10-25T00:00:00Z'), 1);
   assert.equal(events.length, 6); assert.equal(events.filter(event => event.adhan).length, 5);
   assert.ok(events.filter(event => event.adhan).every(event => event.at.getTime() === event.remindAt.getTime()));
+  assert.ok(events.filter(event => event.adhan).every(event => event.adhanSource === 'omar-hisham'));
   assert.equal(events.filter(event => event.id === 'fajr' && !event.adhan).length, 1);
   const afterEarlyReminder = new Date(calculateGazaTimes('2026-10-25')[0].at.getTime() - 5 * 60000);
   assert.equal(prayerAlarmEvents(prefs, afterEarlyReminder, 1).filter(event => event.id === 'fajr' && event.adhan).length, 1);
@@ -71,5 +72,9 @@ test('account preferences stay separate and invalid values fall back safely', ()
     assert.equal(readPrayerPreferences('alice').adhanEnabled, true); assert.equal(readPrayerPreferences('alice').adhanSource, 'custom');
     store.set('qc.prayers.v1:alice', JSON.stringify({ enabled: true, sound: 'custom', adhanEnabled: false }));
     assert.equal(readPrayerPreferences('alice').adhanEnabled, false);
+    store.set('qc.prayers.v1:alice', JSON.stringify({ adhanEnabled: true, adhanSource: 'islam-sobhi' }));
+    assert.equal(readPrayerPreferences('alice').adhanSource, 'islam-sobhi');
+    store.set('qc.prayers.v1:alice', JSON.stringify({ adhanEnabled: true, adhanSource: 'builtin' }));
+    assert.equal(readPrayerPreferences('alice').adhanSource, 'nasser-alqatami');
   } finally { Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: original }); }
 });

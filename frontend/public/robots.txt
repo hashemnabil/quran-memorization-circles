@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /founder/
+Sitemap: https://quranschoolps.com/sitemap.xml

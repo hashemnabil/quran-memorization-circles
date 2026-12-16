@@ -70,6 +70,18 @@ export async function save(table: EntityTable, data: Record<string, any>, action
     row.sections=(data.sectionIds||[]).map((id:string)=>({section:sections.find((section:any)=>section.id===id)})).filter((entry:any)=>entry.section);
     row.section=row.sections[0]?.section; row.sectionId=row.section?.id; row.teacher ||= {user:{fullName:'محفوظ محليًا'}};
   }
+  if (table === 'exams' && action === 'update' && (data.examinerId !== undefined || data.committeeId !== undefined)) {
+    const committee = (await get('examCommittees')).find(entry => entry.id === row.committeeId);
+    const member = committee?.members?.find((entry: { userId?: string }) => entry.userId && entry.userId === row.examinerId);
+    if (member) {
+      row.examiner = { id: member.userId, fullName: member.name };
+      row.committee = committee;
+      if (data.committeeId) {
+        row.scheduledAt = committee?.heldAt;
+        row.location = committee?.location;
+      }
+    }
+  }
   if (table === 'exams' && action === 'result') {
     if (data.tajweed !== undefined) { row.grading=calculateExamGrade({mistakes:data.mistakes??0,alerts:data.alerts??0,mistakePenalty:data.mistakePenalty??1,alertPenalty:data.alertPenalty??0.5,tajweed:data.tajweed});row.score=row.grading.score; }
     row.status='COMPLETED';row.result=row.score>=80?'PASSED':'FAILED';

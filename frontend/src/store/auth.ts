@@ -20,7 +20,7 @@ import toast from 'react-hot-toast';
 import { cacheReconnectCredentials, restoreReconnectCredentials, clearReconnectCredentials, type ReconnectCredentials } from '@/lib/reconnect-credentials';
 
 const OFFLINE_USER_KEY = 'qc.offlineUser';
-const allowedRoles: Role[] = ['FOUNDER', 'ADMIN', 'SUPERVISOR', 'TEACHER', 'EXAM_COMMITTEE', 'STUDENT', 'SUPPORT'];
+const allowedRoles: Role[] = ['FOUNDER', 'ADMIN', 'SUPERVISOR', 'TEACHER', 'STUDENT', 'SUPPORT'];
 // Supplied password stays in RAM plus encrypted tab storage until verification;
 // it is never included in tokens, IndexedDB, localStorage, exports or logs.
 let reconnectCredentials: ReconnectCredentials | undefined;
@@ -67,6 +67,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const unlock = async () => {
       try {
         const session = await unlockOfflineLogin(username, password);
+        if (!allowedRoles.includes(session.user.role)) throw new Error('تم إيقاف هذا الحساب');
         await protectLocalAccount(session.user.id);
         if (!await offlineAccessAllowed(session.user.id)) throw new Error('يلزم الاتصال للتحقق من الحساب كل 30 يومًا؛ بياناتك وتعديلاتك المحلية محفوظة');
         await persistDataSession(session.user.id).catch(() => undefined);
@@ -86,7 +87,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     let data;
     try { ({ data } = await api.post('/auth/login', { username, password })); }
     catch (error) {
-      if (axios.isAxiosError(error) && !error.response) return unlock();
+      if (axios.isAxiosError(error) && !error.response) {
+        // Preserve the server connection error if offline access cannot unlock.
+        return unlock().catch(() => { throw error; });
+      }
       throw error;
     }
     await restoreDataSession(data.user.id).catch(() => undefined);

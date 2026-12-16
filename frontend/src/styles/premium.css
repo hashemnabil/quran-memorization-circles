@@ -1,27 +1,10 @@
 /* Shared Quran school design tokens; imported after the existing interface. */
 :root {
-  --emerald: #176b52;
-  --forest: #103f32;
-  --gold: #d5b36a;
-  --sage: #e5f0e9;
-  --canvas: #f8f7f2;
-  --surface: #fff;
-  --ink: #18372d;
-  --muted: #64748b;
-  --line: #dfe7df;
   --radius-card: 18px;
   --motion-press: 150ms;
   --motion-panel: 220ms;
   --motion-page: 280ms;
   --ease-natural: cubic-bezier(.2, .7, .2, 1);
-}
-[data-theme='dark'] {
-  --canvas: #0b1914;
-  --surface: #152a21;
-  --ink: #e8f2ec;
-  --muted: #b0bfb6;
-  --line: #334b3e;
-  --sage: #243f32;
 }
 body, .app-shell { background-color: var(--canvas); color: var(--ink); }
 .app-shell { --interface-radius: var(--radius-card); }
@@ -41,9 +24,8 @@ body, .app-shell { background-color: var(--canvas); color: var(--ink); }
 }
 :is(.btn-primary, .btn-secondary, .btn-ghost, .app-icon-button):active:not(:disabled) { transform: scale(.97); }
 button:disabled { cursor: not-allowed; }
-:is(button, a, input, textarea, select, summary):focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }
-[data-theme='dark'] :is(button, a, input, textarea, select, summary):focus-visible { outline-color: var(--gold); }
-.app-shell .input:focus { border-color: var(--emerald); box-shadow: 0 0 0 3px #176b5215; }
+:is(button, a, input, textarea, select, summary):focus-visible { outline: 3px solid var(--accent-ring); outline-offset: 3px; }
+.app-shell .input:focus { border-color: var(--accent-ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent); }
 .mobile-navigation-active { background-color: var(--sage); color: var(--emerald); }
 .mobile-navigation-active .app-icon { animation: icon-select 220ms var(--ease-natural); }
 .app-dialog { animation: panel-arrive var(--motion-panel) var(--ease-natural); }

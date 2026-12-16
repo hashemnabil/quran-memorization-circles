@@ -18,11 +18,18 @@ import { dependsOnPendingWrite, remapWriteReferences, writeReferenceIds } from '
 
 const IS_NATIVE = Capacitor.isNativePlatform();
 const CONFIGURED_API_URL = import.meta.env?.VITE_API_URL?.trim();
-// Android APKs must never send relative /api requests to the WebView's local
-// origin. Keep the deployed API as the native default while allowing builds to
-// override it explicitly. Browser development continues to use Vite's proxy.
-const NATIVE_API_URL = 'https://quran-memorization-circles.onrender.com/api';
-const BASE_URL = CONFIGURED_API_URL || (IS_NATIVE ? NATIVE_API_URL : '/api');
+const IS_E2E = import.meta.env.MODE === 'e2e';
+const IS_PRODUCTION_APP = IS_NATIVE || import.meta.env.PROD;
+if (!IS_E2E && IS_PRODUCTION_APP && !CONFIGURED_API_URL) {
+  throw new Error('VITE_API_URL is required for production and native builds');
+}
+// The E2E build is served by Playwright's local preview and uses its disposable
+// local API. Production/native builds never silently substitute another host.
+const BASE_URL = IS_E2E
+  ? (CONFIGURED_API_URL || '/api')
+  : IS_PRODUCTION_APP
+    ? CONFIGURED_API_URL!
+    : (CONFIGURED_API_URL || '/api');
 
 export const ACCESS_TOKEN_KEY = 'qc.accessToken';
 export const REFRESH_TOKEN_KEY = 'qc.refreshToken';
@@ -177,7 +184,7 @@ api.defaults.adapter = async (config) => {
         if (conversationId && (await db.meta.get(`${account}:conversationListKnown`))?.value && !(await localConversation(`/chat/conversations/${conversationId}`))) throw error;
         const local = await localRead(path, { ...config.params });
         if (local !== undefined) return response(local);
-        if (/^\/support(?:\/[0-9a-f-]{36})?(?:\?|$)/i.test(path)) throw error;
+        if (/^\/support(?:\/[0-9a-f-]{36})?(?:\/reply)?$/i.test(path)) throw error;
         const cached = await db.responses.get(responseKey(account, path, config.params));
         if (cached) return response(cached.data);
         const url = new URL(path, 'https://local.invalid');

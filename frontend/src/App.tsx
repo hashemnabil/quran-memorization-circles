@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+import PublicSchoolHome from '@/pages/PublicSchoolHome';
 import { ThemeProvider } from '@/components/ThemeSelect';
 import AppSecurityGate from '@/components/AppSecurityGate';
 import ProfileVerificationPage, { ProfileReviewsPage } from '@/pages/ProfileVerificationPage';
@@ -124,6 +126,7 @@ export default function App() {
       <Route path="/register" element={<RegistryLoginPage />} />
       <Route path="/register/data" element={<RegistryDataPage />} />
       <Route path="/login" element={<RedirectIfAuthenticated><LoginPage /></RedirectIfAuthenticated>} />
+      {!Capacitor.isNativePlatform() && !currentUser && <Route path="/" element={<PublicSchoolHome />} />}
       <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route path="founder" element={<RequireRole roles={['FOUNDER']}><FounderPage /></RequireRole>} />
         <Route path="founder/users" element={<RequireRole roles={['FOUNDER']}><UsersPage /></RequireRole>} />

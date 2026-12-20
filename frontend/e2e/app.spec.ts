@@ -96,7 +96,7 @@ test('all administration pages stay inside phone, tablet and desktop viewports',
   test.setTimeout(300000);
   await login(page, 'ADMIN');
   const paths = [...new Set([
-    '/', '/profile', '/notifications', '/chat', '/support',
+    '/app', '/profile', '/notifications', '/chat', '/support',
     ...destinations.ADMIN,
     ...reports.map(report => `/documents/${report}`),
   ])];

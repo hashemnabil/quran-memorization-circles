@@ -251,7 +251,7 @@ test('student first password change preserves offline login with the new passwor
   await fillLoginCredentials(page, user.username, newPassword);
   await page.getByRole('button', { name: 'دخول', exact: true }).click();
     await unlockLocalGate(page);
-  await expect(page).toHaveURL(url => url.pathname === '/' || url.pathname === '/student');
+  await expect(page).toHaveURL(url => url.pathname === '/app' || url.pathname === '/student');
   // Offline login is successful when routing leaves the login screen; the student home
   // layout can render different headings while its cached records hydrate.
   await expect(page.getByLabel('كلمة المرور', { exact: true })).toHaveCount(0);
@@ -973,7 +973,7 @@ test('cold offline navigation opens downloaded core screens and searches locally
   await page.clock.resume();
   await page.evaluate(async () => { await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise<void>((resolve) => navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true })); });
   await context.setOffline(true);
-  for (const path of ['/students', '/circles', '/teachers', '/attendance', '/recitations', '/reports', '/media-schedule', '/teacher-duties', '/support', '/settings/offline', '/']) {
+  for (const path of ['/students', '/circles', '/teachers', '/attendance', '/recitations', '/reports', '/media-schedule', '/teacher-duties', '/support', '/settings/offline', '/app']) {
     await gotoWithLocalUnlock(page,path);
     await expect(page.locator('main h1').first(), `${path}: ${errors.join('; ')}`).toBeVisible();
     await expect(page.locator('main')).not.toContainText('تعذر تحميل');

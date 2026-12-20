@@ -56,7 +56,7 @@ function ContentSearch({ list, placeholder }) {
 function Status({ query }) {
   if (query.isPending) return <p role="status">جارٍ تحميل المحتوى…</p>;
   if (query.isError) return <p role="alert">تعذّر تحميل المحتوى.</p>;
-  if (!query.data?.items.length) return <p>لا توجد نتائج.</p>;
+  if (!query.data?.items?.length) return <p>لا توجد نتائج.</p>;
   return null;
 }
 
@@ -189,7 +189,7 @@ function PublicList({ collection }) {
 
 function SupplementalContent({ kind, title }) {
   const list = useContentList({ kind }, false);
-  if (!list.data?.items.length) return null;
+  if (!list.data?.items?.length) return null;
   return <section>
     {title && <div className="section-title"><h2>{title}</h2></div>}
     <div className="grid">{list.data.items.map(item => <article className="box" key={item.id}>
@@ -214,7 +214,7 @@ export function PublicManagedContent({ route, collection }) {
 
 function PrivacyPolicy({ collection }) {
   const list = useContentList(collection, false);
-  const policy = list.data?.items[0];
+  const policy = list.data?.items?.[0];
   if (!policy) return <Status query={list} />;
   return <article className="box">
     <h2>{policy.title}</h2><p>{policy.summary}</p>

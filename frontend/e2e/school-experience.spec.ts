@@ -255,7 +255,7 @@ test('login controls remain ready while the school background image is delayed',
     await route.continue();
   });
   try {
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/login', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
     await expect(page.locator('#video-login-username')).toBeEditable();
     await expect(page.getByRole('button', { name: 'التالي: كلمة المرور', exact: true })).toBeVisible();

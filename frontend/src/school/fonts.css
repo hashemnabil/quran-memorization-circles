@@ -1,0 +1,13 @@
+@font-face {
+  font-family: "School Arabic";
+  src: url("../school-preview/5ea711f6a396.ttf") format("truetype");
+  font-weight: 100 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "School Arabic";
+  src: url("../school-preview/3de983424bd6.ttf") format("truetype");
+  font-weight: 600 900;
+  font-display: swap;
+}

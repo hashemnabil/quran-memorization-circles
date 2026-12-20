@@ -85,7 +85,16 @@ const RegistryDataPage = lazy(() => import('@/pages/RegistryDataPage'));
 const RegistryAdminPage = lazy(() => import('@/pages/RegistryAdminPage'));
 import DonationsPage from '@/pages/DonationsPage';
 
+const SchoolSite = lazy(() => import('@/school/SchoolSite.jsx'));
+
 export default function App() {
+  return <Routes>
+    <Route path="/website/*" element={<Suspense fallback={<LoadingState />}><SchoolSite /></Suspense>} />
+    <Route path="*" element={<SchoolApplication />} />
+  </Routes>;
+}
+
+function SchoolApplication() {
   const loadSession = useAuthStore((s) => s.loadSession);
   const currentUser = useAuthStore((s) => s.user);
 

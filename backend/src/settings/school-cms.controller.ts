@@ -1,7 +1,7 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, Patch, Post } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsString, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { Public, Roles } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -30,6 +30,8 @@ class SiteConfigDraft extends SiteConfigRevision {
   @Transform(trim) @IsString() @MaxLength(140) tagline!: string;
   @Transform(trim) @IsString() @MaxLength(160) title!: string;
   @Transform(trim) @IsString() @MaxLength(300) description!: string;
+  @IsOptional() @IsUUID() logoMediaId?: string | null;
+  @IsOptional() @IsUUID() heroMediaId?: string | null;
   @IsArray() @ArrayMaxSize(navigationLinks.length) @ValidateNested({ each: true })
   @Type(() => NavigationSetting) navigation!: NavigationSetting[];
   @IsArray() @ArrayMaxSize(homeBlocks.length) @ValidateNested({ each: true })
@@ -69,10 +71,11 @@ export class SchoolCmsController {
 
   @Roles(Role.ADMIN, Role.FOUNDER)
   @Patch('manage')
-  async save(@Body() { revision, name, tagline, title, description, navigation, blocks }: SiteConfigDraft) {
+  async save(@Body() { revision, name, tagline, title, description, navigation, blocks, logoMediaId, heroMediaId }: SiteConfigDraft) {
     if (new Set(navigation.map(item => item.route)).size !== navigation.length
       || new Set(blocks.map(item => item.id)).size !== blocks.length) throw new BadRequestException('Duplicate site configuration item');
-    const draft = { name, tagline, title, description, navigation, blocks } as unknown as Prisma.InputJsonObject;
+    await this.validateImages([logoMediaId, heroMediaId]);
+    const draft = { name, tagline, title, description, navigation, blocks, logoMediaId: logoMediaId ?? null, heroMediaId: heroMediaId ?? null } as unknown as Prisma.InputJsonObject;
     await this.prisma.schoolSiteConfiguration.upsert({ where: { id: 1 }, create: {}, update: {} });
     const result = await this.prisma.schoolSiteConfiguration.updateMany({
       where: { id: 1, revision }, data: { revision: { increment: 1 }, draft },
@@ -86,11 +89,21 @@ export class SchoolCmsController {
   async publish(@Body() { revision }: SiteConfigRevision) {
     const row = await this.prisma.schoolSiteConfiguration.findUnique({ where: { id: 1 } });
     if (!row || row.revision !== revision) throw new ConflictException('Site draft changed. Reload before publishing.');
+    const draft = row.draft as Prisma.JsonObject;
+    await this.validateImages([draft.logoMediaId, draft.heroMediaId]);
     const result = await this.prisma.schoolSiteConfiguration.updateMany({
       where: { id: 1, revision },
       data: { revision: { increment: 1 }, published: row.draft as Prisma.InputJsonValue },
     });
     if (!result.count) throw new ConflictException('Site draft changed. Reload before publishing.');
     return { revision: revision + 1 };
+  }
+  private async validateImages(values: unknown[]) {
+    const ids = [...new Set(values.filter((value): value is string => typeof value === 'string'))];
+    if (!ids.length) return;
+    const count = await this.prisma.schoolMedia.count({
+      where: { id: { in: ids }, published: true, deletedAt: null, mime: { startsWith: 'image/' } },
+    });
+    if (count !== ids.length) throw new BadRequestException('Select published images from the media library');
   }
 }

@@ -1,15 +1,14 @@
 import { Fragment, createElement, useCallback, useEffect, useLayoutEffect, useReducer, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import referencePhoto from '../school-preview/3c216b8c071f.jpg?url';
+import interactionsCss from './interactions.css?inline';
 import approvedCss from '../school-preview/design.css?inline';
 import { createSchoolDesign } from './design';
 import { createHandlers } from './actions';
 import { schoolPath, schoolRoutes } from './routes';
 import { ContentManagement, PublicManagedContent, SchoolCollectionPreview, SchoolNewsPreview, adminCollection, publicCollection } from './ManagedContent';
-import { RequireAuth, RequireRole } from '@/components/RouteGuards';
-import AppSecurityGate from '@/components/AppSecurityGate';
-import { useAuthStore } from '@/store/auth';
-import { SchoolMediaManagement } from './SchoolMedia';
+import { SchoolMediaManagement, schoolMediaUrl } from './SchoolMedia';
 import { AdmissionAdmin, AdmissionPublic, isAdmissionAdmin, isAdmissionPublic } from './Admissions';
 import { SchoolReviewsPreview, SchoolService, SchoolServiceAdmin, isSchoolService, isSchoolServiceAdmin } from './SchoolServices';
 import { SchoolCmsAdmin, isCmsAdmin, usePublishedSchoolConfiguration } from './SchoolCms';
@@ -24,6 +23,7 @@ const scopedCss = ':host{all:initial}' + approvedCss
   + '@media(max-width:600px){.adminheader{height:auto;min-height:70px;padding-block:8px;flex-wrap:wrap;row-gap:8px}.adminheader>.actions,.adminheader>.lefttools{min-width:0;flex-wrap:wrap}}';
 
 const routesByPath = new Map(schoolRoutes.map(id => [schoolPath(id), id]));
+routesByPath.set('/website', 'home');
 const eventProps = {
   'data-school-action-click': 'onClick',
   'data-school-action-submit': 'onSubmit',
@@ -56,6 +56,10 @@ function renderNode(node, key, invoke, managed) {
     return <Fragment key={key}>{slot && managed ? managed[slot] : managed}</Fragment>;
   }
   const props = { key };
+  if (node.hasAttribute('data-published-image')) {
+    props.onLoad = event => { event.currentTarget.dataset.loaded = 'true'; };
+    props.onError = event => { delete event.currentTarget.dataset.loaded; };
+  }
   for (const { name, value } of node.attributes) {
     if (eventProps[name]) {
       props[eventProps[name]] = event => invoke(value, event);
@@ -149,8 +153,18 @@ function useSchoolMetadata(route, configuration, pageLabel) {
   }, [route, configuration?.title, configuration?.name, configuration?.description, pageLabel]);
 }
 
+function setPublishedImage(container, id) {
+  if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/i.test(id)) return;
+  const image = container.ownerDocument.createElement('img');
+  image.src = schoolMediaUrl('/api/school-media/files/' + id);
+  image.alt = '';
+  image.setAttribute('data-published-image', '');
+  container.append(image);
+}
+
 function customizeHeader(template, configuration) {
   for (const brand of template.content.querySelectorAll('.brand')) {
+    setPublishedImage(brand.querySelector('.brand-mark'), configuration.logoMediaId);
     if (configuration.name) brand.querySelector('b').textContent = configuration.name;
     if (configuration.tagline !== undefined) brand.querySelector('small').textContent = configuration.tagline;
   }
@@ -168,11 +182,13 @@ function customizeHeader(template, configuration) {
   }
 }
 
-function DesignElements({ html, invoke, managed, header, blocks }) {
+function DesignElements({ html, invoke, managed, header, blocks, heroMediaId }) {
   const template = document.createElement('template');
   // Convert the reference actions to inert metadata before the browser parses the markup.
   template.innerHTML = html.replace(/\son(click|submit|change|input)=/g, ' data-school-action-$1=');
   if (header) customizeHeader(template, header);
+  const hero = template.content.querySelector('.hero-photo');
+  if (hero) setPublishedImage(hero, heroMediaId);
   if (blocks?.length) {
     const elements = Array.from(template.content.children);
     for (const item of blocks) {
@@ -199,6 +215,7 @@ function PublicSchoolLayout({ design, route, invoke, configuration }) {
         <PublicManagedContent key={route} route={route} collection={collection} />
       </> : <DesignElements html={design.publicContent(route)} invoke={invoke}
         blocks={route === 'home' ? configuration?.blocks : null}
+        heroMediaId={route === 'home' ? configuration?.heroMediaId : undefined}
         managed={route === 'home' ? {
           news: <SchoolNewsPreview />,
           programs: <SchoolCollectionPreview route="programs" />,
@@ -207,7 +224,7 @@ function PublicSchoolLayout({ design, route, invoke, configuration }) {
           reviews: <SchoolReviewsPreview />,
         } : null} />}
     </main>
-    <DesignElements html={design.publicFooter()} invoke={invoke} />
+    <DesignElements html={design.publicFooter()} invoke={invoke} header={configuration} />
   </>;
 }
 
@@ -231,12 +248,29 @@ function SchoolAdministration({ design, route, invoke }) {
   />;
 }
 
-function AdministrationGate({ children }) {
-  const loadSession = useAuthStore(state => state.loadSession);
-  useEffect(() => { void loadSession(); }, [loadSession]);
-  return <RequireAuth><RequireRole roles={['ADMIN', 'FOUNDER']}>
-    <AppSecurityGate>{children}</AppSecurityGate>
-  </RequireRole></RequireAuth>;
+function useScrollReveal(root, route) {
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const observed = new WeakSet();
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.dataset.schoolEntered = '';
+        observer.unobserve(entry.target);
+      }
+    }, { threshold: 0.1 });
+    const observe = () => {
+      for (const node of root.querySelectorAll('.section-title, .card, .box, .split, .metricsgrid')) {
+        if (observed.has(node)) continue;
+        observed.add(node);
+        if (node.getBoundingClientRect().top >= window.innerHeight) observer.observe(node);
+      }
+    };
+    observe();
+    const changes = new MutationObserver(observe);
+    changes.observe(root, { childList: true, subtree: true });
+    return () => { changes.disconnect(); observer.disconnect(); };
+  }, [root, route]);
 }
 
 function SchoolDocument({ root, route, navigate }) {
@@ -245,6 +279,7 @@ function SchoolDocument({ root, route, navigate }) {
   const [design] = useState(() => createSchoolDesign(root, refresh, id => navigate(schoolPath(id)), setOverlay));
   const [invoke] = useState(() => createHandlers(design));
   const { data: configuration } = usePublishedSchoolConfiguration();
+  useScrollReveal(root, route);
   useSchoolMetadata(route, configuration, design.pageLabel(route));
   useLayoutEffect(() => {
     setOverlay(null);
@@ -261,8 +296,8 @@ function SchoolDocument({ root, route, navigate }) {
     return () => root.removeEventListener('keydown', escape);
   }, [root]);
   return <>
-    <style>{scopedCss}</style>
-    <aside className="preview-notice">المدرسة — نموذج تصميم · بيانات تجريبية</aside>
+    <style>{scopedCss + ':host{--school-reference-photo:url("' + referencePhoto + '")}' + interactionsCss}</style>
+    {!route.startsWith('admin') && route === 'guide' && <aside className="preview-notice">المدرسة — نموذج تصميم · بيانات تجريبية</aside>}
     <div id="root" data-school-route={route} key={route + revision}>
       {route.startsWith('admin')
         ? <SchoolAdministration design={design} route={route} invoke={invoke} />
@@ -283,7 +318,7 @@ export default function SchoolSite() {
   const [root, setRoot] = useState(null);
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const route = routesByPath.get(pathname.replace(/\/$/, '') || '/website');
+  const route = routesByPath.get(pathname.replace(/\/$/, '') || '/');
   const host = useCallback(element => {
     setRoot(element ? element.shadowRoot ?? element.attachShadow({ mode: 'open' }) : null);
   }, []);
@@ -294,5 +329,5 @@ export default function SchoolSite() {
       root,
     )}
   </div>;
-  return route?.startsWith('admin') ? <AdministrationGate>{document}</AdministrationGate> : document;
+  return document;
 }

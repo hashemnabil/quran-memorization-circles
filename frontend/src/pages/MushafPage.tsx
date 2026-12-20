@@ -11,6 +11,6 @@ export default function MushafPage() {
     rules={resolveRules()}
     errors={[]}
     range={{ from: 1, fromAyah: 1, to: 114, toAyah: 6 }}
-    onClose={() => navigate('/', { replace: true })}
+    onClose={() => navigate('/app', { replace: true })}
   /></div>;
 }

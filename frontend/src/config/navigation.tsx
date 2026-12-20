@@ -49,7 +49,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: 'الرئيسية',
     items: [
-      { to: '/', label: 'الرئيسية', icon: <IconDashboard size={19} />, roles: ALL },
+      { to: '/app', label: 'الرئيسية', icon: <IconDashboard size={19} />, roles: ALL },
+      { to: '/admin/website', label: 'إدارة الموقع الإلكتروني', icon: <IconBook size={19} />, roles: ['ADMIN', 'FOUNDER'] },
       { to: '/student-ranking', label: 'ترتيب الطلاب', icon: <IconAward size={19} />, roles: ALL },
     ],
   },
@@ -160,7 +161,7 @@ export const NAV_GROUPS: NavGroup[] = [
 ];
 NAV_GROUPS.push({ title: 'المشاركة', items: [{ to: '/donations', label: 'التبرعات', icon: <IconHeart size={19} />, roles: ALL }] });
 const SECTION_PATHS = [
-  ['الرئيسية', ['/','/student-ranking']],
+  ['الرئيسية', ['/app','/student-ranking']],
   ['العبادات', ['/mushaf','/adhkar','/prayer-times','/allah-names','/hadiths','/tasbih']],
   ['المتابعة اليومية', ['/attendance','/recitations','/exams','/staff/attendance','/teacher-duties']],
   ['الأذونات', ['/absence-permissions','/student-summons']],
@@ -168,7 +169,7 @@ const SECTION_PATHS = [
   ['ملفي الدراسي', ['/student','/student/achievements','/my-files']],
   ['التقارير والشهادات', ['/reports']],
   ['التواصل', ['/community','/community/posts','/community/stories','/community/school','/community/users/me','/notifications','/chat','/support']],
-  ['الكادر والإدارة', ['/teachers','/supervisors','/staff','/meetings','/profile-reviews/students','/profile-reviews/teachers','/admin/password-requests','/admin/notifications','/admin/sms','/admin/activity','/moderation']],
+  ['الكادر والإدارة', ['/teachers','/supervisors','/staff','/meetings','/profile-reviews/students','/profile-reviews/teachers','/admin/password-requests','/admin/notifications','/admin/sms','/admin/activity','/admin/website','/moderation']],
   ['الإعلام والمشاركة', ['/announcements','/media-schedule','/media-activities','/donations']],
   ['الإعدادات والحساب', ['/users','/settings','/profile','/verify-profile','/about']],
 ] as const;

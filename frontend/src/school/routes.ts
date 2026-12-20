@@ -57,8 +57,8 @@ export const schoolRoutes = [
 ] as const;
 
 export function schoolPath(id: string): string {
-  if (id === "home") return "/website";
-  if (id === "admin") return "/website/admin";
-  if (id.startsWith("admin-")) return "/website/admin/" + id.slice(6);
+  if (id === "home") return "/";
+  if (id === "admin") return "/admin/website";
+  if (id.startsWith("admin-")) return "/admin/website/" + id.slice(6);
   return "/website/" + id;
 }

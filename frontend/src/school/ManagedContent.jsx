@@ -61,8 +61,9 @@ function Status({ query }) {
 }
 
 function ContentPhoto({ url, large = false }) {
-  if (!url) return <div className={large ? 'photo p1 bigphoto' : 'photo p1'} role="img" aria-label="صورة توضيحية" />;
-  return <img src={schoolMediaUrl(url)} alt="" className={large ? 'photo bigphoto' : 'photo'} loading="lazy" style={{ display: 'block', width: '100%', objectFit: 'cover' }} />;
+  const [failedUrl, setFailedUrl] = useState(null);
+  if (!url || failedUrl === url) return <div className={large ? 'photo p1 bigphoto' : 'photo p1'} role="img" aria-label="صورة توضيحية" />;
+  return <img src={schoolMediaUrl(url)} alt="" className={large ? 'photo bigphoto' : 'photo'} loading="lazy" onError={() => setFailedUrl(url)} style={{ display: 'block', width: '100%', objectFit: 'cover' }} />;
 }
 
 function StaffIllustration({ large = false }) {

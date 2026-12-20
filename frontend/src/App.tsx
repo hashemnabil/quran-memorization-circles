@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { ThemeProvider } from '@/components/ThemeSelect';
 import AppSecurityGate from '@/components/AppSecurityGate';
 import ProfileVerificationPage, { ProfileReviewsPage } from '@/pages/ProfileVerificationPage';
@@ -14,7 +15,7 @@ const HadithPage = lazy(() => import('@/pages/HadithPage'));
 const TasbihPage = lazy(() => import('@/pages/TasbihPage'));
 import PrayerReminderSettingsPage from '@/pages/PrayerReminderSettingsPage';
 import NotificationSoundSettingsPage from '@/pages/NotificationSoundSettingsPage';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/store/auth';
 import { startHeartbeat } from '@/lib/session';
 import { queryClient } from '@/lib/queryClient';
@@ -89,9 +90,16 @@ const SchoolSite = lazy(() => import('@/school/SchoolSite.jsx'));
 
 export default function App() {
   return <Routes>
+    {!Capacitor.isNativePlatform() && <Route path="/" element={<Suspense fallback={<LoadingState />}><SchoolSite /></Suspense>} />}
+    <Route path="/website/admin/*" element={<LegacySchoolAdminRedirect />} />
     <Route path="/website/*" element={<Suspense fallback={<LoadingState />}><SchoolSite /></Suspense>} />
     <Route path="*" element={<SchoolApplication />} />
   </Routes>;
+}
+
+function LegacySchoolAdminRedirect() {
+  const { pathname, search, hash } = useLocation();
+  return <Navigate to={pathname.replace(/^\/website\/admin/, '/admin/website') + search + hash} replace />;
 }
 
 function SchoolApplication() {
@@ -155,6 +163,8 @@ function SchoolApplication() {
         <Route path="meetings" element={<RequireRole roles={['ADMIN']}><MeetingsPage /></RequireRole>} />
         <Route path="admin/activity" element={<RequireRole roles={['ADMIN']}><ActivityPage /></RequireRole>} />
         <Route path="admin/password-requests" element={<RequireRole roles={['ADMIN']}><PasswordRequestsPage /></RequireRole>} />
+        <Route path="admin/website/*" element={<RequireRole roles={['ADMIN', 'FOUNDER']}><SchoolSite /></RequireRole>} />
+        <Route path="app" element={currentUser?.role === 'FOUNDER' ? <FounderPage /> : currentUser?.role === 'STUDENT' ? <StudentHomePage /> : <DashboardPage />} />
         <Route index element={currentUser?.role === 'FOUNDER' ? <FounderPage /> : currentUser?.role === 'STUDENT' ? <StudentHomePage /> : <DashboardPage />} />
         <Route path="student/achievements" element={<RequireRole roles={['STUDENT']}><StudentPersonalAchievementsPage /></RequireRole>} />
         <Route path="student" element={<RequireRole roles={['STUDENT']}><StudentPortalPage /></RequireRole>} />

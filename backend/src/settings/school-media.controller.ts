@@ -120,7 +120,15 @@ export class SchoolMediaController {
     const reference = await this.prisma.schoolContent.findFirst({
       where: { OR: [{ imageUrl: path }, { resourceUrl: path }, { images: { has: path } }] }, select: { id: true },
     });
-    if (reference) throw new ConflictException('Remove content references before unpublishing this file');
+    const branding = await this.prisma.schoolSiteConfiguration.findFirst({
+      where: { OR: [
+        { draft: { path: ['logoMediaId'], equals: id } },
+        { draft: { path: ['heroMediaId'], equals: id } },
+        { published: { path: ['logoMediaId'], equals: id } },
+        { published: { path: ['heroMediaId'], equals: id } },
+      ] }, select: { id: true },
+    });
+    if (reference || branding) throw new ConflictException('Remove website references before unpublishing this file');
   }
 
   private async send(id: string, response: Response, publicOnly: boolean, thumbnail = false) {

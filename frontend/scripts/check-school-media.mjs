@@ -46,6 +46,26 @@ try {
   const thumb = await fetch(read + '?size=thumb');
   assert.equal(thumb.status, 200);
   assert(Buffer.from(await thumb.arrayBuffer()).length < original.length);
+  const cms = root + '/school-cms/';
+  const configuration = {name:'Visual fixture',tagline:'',title:'',description:'',navigation:[],blocks:[]};
+  const save = async (revision, refs = {}) => fetch(cms + 'manage', {
+    method: 'PATCH', headers: { ...headers, ...jsonHeaders },
+    body: JSON.stringify({ ...configuration, revision, ...refs }),
+  });
+  const publish = async revision => fetch(cms + 'publish', {
+    method: 'POST', headers: { ...headers, ...jsonHeaders }, body: JSON.stringify({ revision }),
+  });
+  const initial = await (await fetch(cms + 'manage', { headers })).json();
+  assert.equal((await save(initial.revision, { logoMediaId: '00000000-0000-4000-8000-000000000000' })).status, 400);
+  assert.equal((await save(initial.revision, { logoMediaId: id, heroMediaId: id })).status, 200);
+  assert.notEqual((await (await fetch(cms + 'published')).json()).logoMediaId, id);
+  assert.equal((await publish(initial.revision + 1)).status, 201);
+  const branding = await (await fetch(cms + 'published')).json();
+  assert.equal(branding.logoMediaId, id);
+  assert.equal(branding.heroMediaId, id);
+  assert.equal((await fetch(manage, { method: 'DELETE', headers })).status, 409);
+  assert.equal((await save(initial.revision + 2)).status, 200);
+  assert.equal((await publish(initial.revision + 3)).status, 201);
 } finally {
   assert.equal((await fetch(manage, { method: 'DELETE', headers })).status, 204);
   assert.equal((await fetch(read + '?size=thumb')).status, 404);

@@ -14,7 +14,24 @@ const browser = await chromium.launch({ channel: process.env.SCHOOL_BROWSER ?? '
 await mkdir(output, { recursive: true });
 
 async function capture(page, section, width) {
-  await page.evaluate(() => document.fonts.ready.then(() => {}));
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const host = Array.from(document.querySelectorAll('div')).find(node => node.shadowRoot?.querySelector('[data-school-route]'));
+    const root = host?.shadowRoot ?? document;
+    const images = Array.from(root.querySelectorAll('img'));
+    for (const photo of root.querySelectorAll('.photo')) {
+      const url = getComputedStyle(photo).backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1];
+      if (url && !images.some(image => image.src === url)) {
+        const image = new Image();
+        image.src = url;
+        images.push(image);
+      }
+    }
+    await Promise.allSettled(images.map(image => {
+      image.loading = 'eager';
+      return image.decode();
+    }));
+  });
   await page.screenshot({ path: resolve(output, section + '-' + width + '.png'), animations: 'disabled', fullPage: true });
 }
 
@@ -33,7 +50,7 @@ try {
     await page.getByRole('button', { name: 'التالي: كلمة المرور' }).click();
     await page.locator('#video-login-password').fill(password);
     await page.getByRole('button', { name: 'دخول', exact: true }).click();
-    await page.waitForURL('**/website/admin/support');
+    await page.waitForURL('**/admin/website/support');
     await page.getByLabel('رمز التطبيق', { exact: true }).fill('642751');
     await page.getByLabel('تأكيد الرمز').fill('642751');
     await page.getByRole('button', { name: 'حفظ الحماية والمتابعة' }).click();

@@ -42,7 +42,7 @@ export default function LoginPage() {
   const onAuthenticated = (user: AuthUser) => {
     toast.success(`أهلاً بك، ${user.fullName}`);
     const from=(location.state as {from?:{pathname?:string;search?:string}}|null)?.from;
-    navigate(from?.pathname ? `${from.pathname}${from.search || ''}` : '/', { replace: true });
+    navigate(from?.pathname ? `${from.pathname}${from.search || ''}` : '/app', { replace: true });
   };
 
   return (

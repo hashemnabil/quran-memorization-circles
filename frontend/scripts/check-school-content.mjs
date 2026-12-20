@@ -65,6 +65,9 @@ try {
   for (const width of [390, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
     page.setDefaultTimeout(15000);
+    page.on('pageerror', error => console.error('Browser error:', error.message));
+    await page.goto(origin + '/');
+    await page.locator('[data-school-route=home]').waitFor();
     for (const [, title, route] of routes) {
       await page.goto(origin + route);
       await page.getByText(title + ' ' + suffix, { exact: true }).waitFor();
@@ -79,10 +82,15 @@ try {
     await page.getByRole('button', { name: 'التالي: كلمة المرور' }).click();
     await page.locator('#video-login-password').fill(password);
     await page.getByRole('button', { name: 'دخول', exact: true }).click();
-    await page.waitForURL('**/website/admin/news');
+    await page.waitForURL('**/admin/website/news');
     await page.getByLabel('رمز التطبيق', { exact: true }).fill('642751');
     await page.getByLabel('تأكيد الرمز').fill('642751');
     await page.getByRole('button', { name: 'حفظ الحماية والمتابعة' }).click();
+    await page.locator('#app-content [data-school-route=admin-news]').waitFor().catch(async error => {
+      console.error('Admin route state:', new URL(page.url()).pathname, await page.locator('body').innerText({ timeout: 2000 }).then(text => text.slice(0, 350)).catch(() => 'unavailable'));
+      throw error;
+    });
+    await page.locator('#app-content .school-admin-links').waitFor();
     await page.getByRole('heading', { name: 'المحتوى الإعلامي' }).waitFor();
     const browserTitle = 'خبر من الإدارة ' + width + ' ' + suffix;
     await page.getByRole('button', { name: 'إضافة', exact: true }).click();

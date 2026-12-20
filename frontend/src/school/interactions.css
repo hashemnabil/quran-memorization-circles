@@ -1,0 +1,33 @@
+.photo[class*=" p"], .photo[class^="photo p"] {
+  background-image: var(--school-reference-photo);
+}
+
+.brand-mark, .hero-photo { position: relative; }
+[data-published-image] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  border-radius: inherit;
+  transition: opacity 180ms ease-out;
+}
+.brand-mark [data-published-image] {
+  object-fit: contain;
+  background: var(--ivory);
+}
+[data-published-image][data-loaded] { opacity: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-school-entered] { animation: school-enter 360ms ease-out both; }
+  .menu:not(.hidden) { animation: school-enter 180ms ease-out both; }
+  .btn:not(:disabled):active { transform: translateY(1px); }
+}
+@keyframes school-enter {
+  from { opacity: 0.35; translate: 0 12px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-published-image], .btn, .card, .menu { transition: none; }
+}

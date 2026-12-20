@@ -1,6 +1,12 @@
 import { PrismaClient } from '@prisma/client';
 import { createHash } from 'node:crypto';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
+
+const [outputPath, ...extraArgs] = process.argv.slice(2);
+if (extraArgs.length || outputPath?.startsWith('-')) {
+  console.error('Usage: node scripts/inspect-school-database.mjs [report.json]');
+  process.exit(2);
+}
 
 const connection = process.env.SCHOOL_PRODUCTION_READONLY_URL;
 if (!connection) {
@@ -62,7 +68,13 @@ try {
     pendingOnDatabase: names.filter(name => !appliedNames.has(name)),
     unfinished: report.migrations.filter(row => !row.finished_at && !row.rolled_back_at).map(row => row.migration_name),
   };
-  console.log(JSON.stringify({ ...report, migrationComparison }, null, 2));
+  const json = JSON.stringify({ ...report, migrationComparison }, null, 2) + '\n';
+  if (outputPath) {
+    await writeFile(outputPath, json, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+    console.log('Complete schema report saved.');
+  } else {
+    process.stdout.write(json);
+  }
 } catch (error) {
   console.error('Read-only inspection failed. Error code:', error.code ?? error.name);
   process.exitCode = 1;

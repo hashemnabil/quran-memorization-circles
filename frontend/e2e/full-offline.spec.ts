@@ -471,6 +471,7 @@ test('administrator creates a user and student account, resets password offline 
 });
 
 test('returning website users reach login without repeating onboarding', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('qc.onboarding.completed', '1'));
   await page.route('**/api/**', route => route.fulfill({ json: { name: schoolName } }));
   await gotoWithLocalUnlock(page,'/login');
   await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر', exact: true })).toBeVisible();

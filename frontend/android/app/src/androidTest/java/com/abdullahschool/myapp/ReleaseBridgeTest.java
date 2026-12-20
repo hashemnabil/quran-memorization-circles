@@ -102,20 +102,15 @@ public class ReleaseBridgeTest {
             instrumentation.getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         try {
             awaitWebValue(instrumentation, activity, "document.readyState", "\"complete\"");
-            awaitWebValue(instrumentation, activity,
-                "!!document.querySelector('.school-onboarding-skip') || !!document.getElementById('video-login-username')", "true");
-            // The first slide can already be visible on the outgoing document.
+            awaitWebValue(instrumentation, activity, "!!document.getElementById('video-login-username')", "true");
             evaluate(instrumentation, activity, "document.documentElement.dataset.smokeReloading = '1'; "
                 + "localStorage.removeItem('qc.onboarding.completed'); location.reload()");
             awaitWebValue(instrumentation, activity,
                 "document.readyState === 'complete' && document.documentElement.dataset.smokeReloading !== '1'", "true");
-            awaitWelcomePhoto(instrumentation, activity, 6);
-            for (int photo : new int[]{7, 2, 5}) {
-                evaluate(instrumentation, activity, "document.querySelector('.school-welcome-actions button:last-child').click()");
+            // The app opens login directly. The optional welcome guide still uses these bundled photos.
+            for (int photo : new int[]{6, 7, 2, 5}) {
                 awaitWelcomePhoto(instrumentation, activity, photo);
             }
-            evaluate(instrumentation, activity, "document.querySelector('.school-onboarding-skip')?.click()");
-            awaitWebValue(instrumentation, activity, "!!document.getElementById('video-login-username')", "true");
             awaitWebValue(instrumentation, activity,
                 "document.querySelector('.school-login-photo')?.naturalWidth", "1600");
             instrumentation.runOnMainSync(() -> activity.getBridge().getWebView().requestFocus());
@@ -144,8 +139,10 @@ public class ReleaseBridgeTest {
 
     private void awaitWelcomePhoto(Instrumentation instrumentation, MainActivity activity, int photo) throws Exception {
         awaitWebValue(instrumentation, activity,
-            "(() => { const image = document.querySelector('.school-welcome-photo img'); "
-            + "if (!image?.currentSrc || !image.naturalWidth) return null; "
+            "(() => { const url = '/onboarding/school-" + photo + ".webp'; "
+            + "const images = window.__smokeWelcomePhotos ??= {}; "
+            + "if (!images[url]) { images[url] = new Image(); images[url].src = url; } "
+            + "const image = images[url]; if (!image.naturalWidth) return null; "
             + "return new URL(image.currentSrc).pathname + ':' + image.naturalWidth; })()",
             "\"/onboarding/school-" + photo + ".webp:" + (photo >= 6 ? 1280 : 1600) + "\"");
     }

@@ -192,7 +192,7 @@ function ReviewQuotes({ items, report }) {
 
 export function SchoolReviewsPreview() {
   const list = usePublishedReviews();
-  return <ReviewQuotes items={(list.data ?? []).slice(0, 3)} />;
+  return <ReviewQuotes items={(Array.isArray(list.data) ? list.data : []).slice(0, 3)} />;
 }
 
 function Reviews() {

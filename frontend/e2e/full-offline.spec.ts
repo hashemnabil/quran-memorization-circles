@@ -300,7 +300,7 @@ for (const width of [1280, 390]) {
       }
       return route.fulfill({ json: { data: [], meta: { page: 1, total: 0, totalPages: 1, hasNextPage: false } } });
     });
-    await gotoWithLocalUnlock(page,'/');
+    await gotoWithLocalUnlock(page,'/app');
     await expect(page.getByRole('button', { name: 'قائمة الحساب', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'قائمة الحساب', exact: true }).click();
     await page.getByRole('link', { name: 'الإشعارات', exact: true }).first().click();
@@ -541,7 +541,7 @@ test('first launch opens the login screen directly without an introduction', asy
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => { (window as any).androidBridge = {}; });
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
-  await page.goto('/');
+  await page.goto('/app');
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
   await expect(page.locator('#video-login-username')).toHaveValue('');
   await expect(page.getByRole('main', { name: 'التعريف بالتطبيق' })).toHaveCount(0);
@@ -959,7 +959,7 @@ test('cold offline navigation opens downloaded core screens and searches locally
     return route.fulfill({ status: 403, json: { message: 'Unused in this offline test' } });
   });
   // Opening the app must prepare offline data without visiting settings or pressing a button.
-  await gotoWithLocalUnlock(page,'/');
+  await gotoWithLocalUnlock(page,'/app');
   await expect(page.locator('main h1').first()).toBeVisible();
   await expect.poll(() => page.evaluate(() => new Promise((resolve) => {
     const request = indexedDB.open('halaqatFull');
@@ -1047,7 +1047,7 @@ test('cold offline navigation opens downloaded core screens and searches locally
   await expect(page.getByText('طالب بعد التحديث', { exact: true })).toBeVisible();
   const row = page.locator('li').filter({ has: page.getByText('طالب بعد التحديث', { exact: true }) });
   await expect(row.locator('button[aria-pressed="true"]')).toContainText('غياب');
-  await gotoWithLocalUnlock(page,'/');
+  await gotoWithLocalUnlock(page,'/app');
   await expect(page.locator('main h1').first()).toBeVisible();
   await expect(page.getByRole('status', { name: 'بدء التطبيق', exact: true })).not.toBeVisible();
   await page.screenshot({ path: 'test-results/design-desktop.png', fullPage: true, animations: 'disabled' });

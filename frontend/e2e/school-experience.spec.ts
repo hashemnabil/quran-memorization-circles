@@ -231,10 +231,13 @@ test('administrators preview skipped stages and keep the Mushaf in the app shell
 });
 
 
-test('visitors see the school login page directly with its school photo', async ({ page }) => {
+test('visitors can open the retained school login from the public homepage', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
   await page.goto('/');
+  await expect(page.locator('[data-school-route=home]')).toBeVisible();
+  await page.locator('[data-school-route=home] header a[href="/login"]').click();
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'مدرسة عبدالله بن عمر', exact: true })).toBeVisible();
   await expect(page.getByText('رحلتك مع القرآن.. خطوة كل يوم')).toBeVisible();

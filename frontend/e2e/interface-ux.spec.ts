@@ -13,6 +13,9 @@ async function authenticate(page: Page, role: 'ADMIN' | 'SUPERVISOR' | 'STUDENT'
     const url = new URL(route.request().url());
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: user });
     if (url.pathname === '/api/settings/public') return route.fulfill({ json: { name: 'مدرسة المصحف' } });
+    if (['/api/circles', '/api/students'].includes(url.pathname)) return route.fulfill({ json: {
+      data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPreviousPage: false },
+    } });
     if (url.pathname === '/api/reports') return route.fulfill({ json: { type: url.searchParams.get('type'), stats: {}, rows: [] } });
     return route.fulfill({ json: [] });
   });

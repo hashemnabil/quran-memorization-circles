@@ -190,6 +190,10 @@ test('role workflows and production security regressions over HTTP', { timeout: 
           const directory = await request('GET', '/users/directory', rule.role);
           for (const target of rule.allowed) {
             assert(directory.some((person: any) => person.id === target), `${rule.role} must see ${target}`);
+            if (rule.role === Role.SUPERVISOR) {
+              await request('POST', '/chat/conversations/direct', rule.role, { userId: target }, 403);
+              continue;
+            }
             const thread = await request('POST', '/chat/conversations/direct', rule.role, { userId: target });
             conversations.push(thread.id);
             await request('POST', `/chat/conversations/${thread.id}/messages`, rule.role, { body: 'Authorized contact' });

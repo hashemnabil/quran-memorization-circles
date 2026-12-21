@@ -1,6 +1,6 @@
 export function supervisorCanVisit(path: string) {
   const clean = path.split(/[?#]/)[0].replace(/\/+$/, '');
-  return /^\/(?:circles(?:\/[^/]+)?|students(?:\/[^/]+)?|students\/achievements\/[^/]+|profile\/settings)$/.test(clean);
+  return /^\/(?:app|circles(?:\/[^/]+)?|students(?:\/[^/]+)?|students\/achievements\/[^/]+|profile\/settings(?:\/notifications\/sound)?|prayer-times(?:\/reminders)?|mushaf|adhkar|allah-names|hadiths|tasbih)$/.test(clean);
 }
 
 export function supervisorCanRequest(method: string, url: string) {

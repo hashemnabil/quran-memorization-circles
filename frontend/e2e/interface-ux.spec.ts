@@ -34,16 +34,20 @@ test('administrator uses one reports destination and old links retain their repo
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
 });
 
-test('supervisor has a reports shortcut without access to restricted reports', async ({ page }) => {
+test('supervisor can browse circles and achievements without opening administrative reports', async ({ page }) => {
   await authenticate(page, 'SUPERVISOR');
   const restrictedRequests: string[] = [];
   page.on('request', request => {
     if (new URL(request.url()).pathname === '/api/reports') restrictedRequests.push(request.url());
   });
   await gotoWithLocalUnlock(page, '/reports');
-  await expect(page.getByRole('navigation', { name: 'سجلات المتابعة' }).getByRole('link')).toHaveCount(3);
+  await expect(page).toHaveURL(/\/circles$/);
+  const nav = page.getByRole('navigation', { name: 'التنقل الرئيسي للجوال' });
+  await expect(nav.getByRole('link')).toHaveText(['الحلقات', 'بيانات الطلاب', 'الإنجازات']);
+  await nav.getByRole('link', { name: 'الإنجازات', exact: true }).click();
+  await expect(page).toHaveURL(/\/students\/achievements$/);
   await gotoWithLocalUnlock(page, '/documents/attendance');
-  await expect(page).toHaveURL(/\/forbidden$/);
+  await expect(page).toHaveURL(/\/circles$/);
   expect(restrictedRequests).toEqual([]);
 });
 

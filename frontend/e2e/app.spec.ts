@@ -13,7 +13,7 @@ async function login(page: Page, role: string) {
 }
 const destinations: Record<string, string[]> = {
   ADMIN: ['/profile-reviews/students', '/profile-reviews/teachers', '/student-accounts', '/students', '/circles', '/teachers', '/supervisors', '/staff', '/staff/attendance', '/attendance', '/recitations', '/exams', '/courses', '/certificates-admin', '/users', '/settings', '/media-schedule', '/media-activities', '/announcements', '/teacher-duties', '/transfers', '/suspensions'],
-  SUPERVISOR: ['/students', '/circles', '/teachers', '/staff', '/staff/attendance', '/attendance', '/recitations', '/exams', '/courses', '/media-activities', '/teacher-duties', '/transfers', '/suspensions'],
+  SUPERVISOR: ['/students', '/circles', '/students/achievements'],
   TEACHER: ['/students', '/circles', '/attendance', '/recitations', '/exams', '/courses', '/teacher-duties', '/transfers', '/suspensions', '/verify-profile'],
   SUPPORT: [],
   STUDENT: ['/student', '/my-files', '/verify-profile'],
@@ -29,7 +29,7 @@ for (const [role, paths] of Object.entries(destinations)) {
     const initialSidebar = page.getByRole('navigation', { name: 'أقسام التطبيق', exact: true });
     while (await initialSidebar.getByRole('button', { expanded: false }).count()) await initialSidebar.getByRole('button', { expanded: false }).first().click();
     const visiblePaths = await initialSidebar.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')!));
-    const allPaths = [...new Set([...paths, ...visiblePaths, ...(role === 'ADMIN' ? reports.map(report => `/documents/${report}`) : []), '/notifications', '/chat', '/support', '/profile'])];
+    const allPaths = [...new Set([...paths, ...visiblePaths, ...(role === 'ADMIN' ? reports.map(report => `/documents/${report}`) : []), ...(role === 'SUPERVISOR' ? [] : ['/notifications', '/chat', '/support', '/profile'])])];
     for (const path of allPaths) {
       const sidebar = page.getByRole('navigation', { name: 'أقسام التطبيق', exact: true });
       while (await sidebar.getByRole('button', { expanded: false }).count()) await sidebar.getByRole('button', { expanded: false }).first().click();
@@ -52,11 +52,15 @@ for (const [role, paths] of Object.entries(destinations)) {
     }
     // Check the account menu from a known authorized page rather than the last
     // visited destination (which may render with a different page shell).
-    await gotoWithLocalUnlock(page,role === 'STUDENT' ? '/student' : role === 'SUPPORT' ? '/support' : '/profile');
+    await gotoWithLocalUnlock(page,role === 'STUDENT' ? '/student' : role === 'SUPPORT' ? '/support' : role === 'SUPERVISOR' ? '/circles' : '/profile');
     await expect(page.getByRole('button', { name: 'قائمة الحساب', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'قائمة الحساب', exact: true }).click();
-    await page.locator('header').getByRole('link', { name: 'الإشعارات', exact: true }).click();
-    await expect(page).toHaveURL(/\/notifications$/);
+    const notificationLink = page.locator('header').getByRole('link', { name: 'الإشعارات', exact: true });
+    if (role === 'SUPERVISOR') await expect(notificationLink).toHaveCount(0);
+    else {
+      await notificationLink.click();
+      await expect(page).toHaveURL(/\/notifications$/);
+    }
     expect(errors).toEqual([]);
   });
 }

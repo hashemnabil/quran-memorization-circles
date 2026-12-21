@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { DEFAULT_SCHOOL_LOGO } from '@/config/branding';
+import { DEFAULT_SCHOOL_LOGO, SCHOOL_DISPLAY_LOGO } from '@/config/branding';
 
 export function useSchoolIdentity() {
   const settings = useQuery({
@@ -14,14 +14,15 @@ export function useSchoolIdentity() {
     queryFn: async ({ signal }) => (await api.get<{ logoMediaId?: string }>('/school-cms/published', { signal })).data,
     retry: false,
   });
-  const fallback = settings.data?.logoUrl || DEFAULT_SCHOOL_LOGO;
+  const configuredLogo = settings.data?.logoUrl;
+  const fallback = configuredLogo && configuredLogo !== DEFAULT_SCHOOL_LOGO ? configuredLogo : SCHOOL_DISPLAY_LOGO;
   const id = cms.data?.logoMediaId;
   const logo = id && /^[a-f0-9-]{36}$/i.test(id)
     ? new URL(api.defaults.baseURL || '/api', window.location.origin).href.replace(/\/$/, '') + '/school-media/files/' + id + '?size=thumb'
     : fallback;
   useEffect(() => {
     const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    if (!link || logo === DEFAULT_SCHOOL_LOGO) return;
+    if (!link || logo === SCHOOL_DISPLAY_LOGO) return;
     let active = true;
     const original = link.getAttribute('href');
     const type = link.getAttribute('type');

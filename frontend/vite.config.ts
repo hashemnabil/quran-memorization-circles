@@ -67,7 +67,12 @@ export default defineConfig({
       const assets = Object.keys(bundle).filter((name) => /\.(?:js|css|woff2)$/.test(name)).sort().map((name) => `/${name}`);
       const adhanAssets = (Object.keys(adhanRecordings) as AdhanRecording[]).map(adhanRecordingUrl);
       assets.push(...schoolPhotos);
-      const onboardingAssets = ['/onboarding/school-emblem-transparent.png'];
+      const onboardingAssets = [
+        '/onboarding/school-emblem-transparent.png',
+        '/onboarding/school-logo.webp',
+        '/onboarding/login-background.webp',
+        '/onboarding/login-background-mobile.webp',
+      ];
       const digest = createHash('sha256').update(template).update(JSON.stringify(assets));
       for (const recording of [...adhanAssets, ...onboardingAssets]) digest.update(recording).update(readFileSync(path.join(projectDir, 'public', recording)));
       const worker = template.replace('__SHELL_CACHE_NAME__', `quran-circles-shell-${digest.digest('hex').slice(0, 20)}`)

@@ -1,6 +1,6 @@
 import { useSchoolIdentity } from '@/school/useSchoolIdentity';
 import '@/styles/school-login.css';
-import { compactSchoolPhoto, schoolLoginPhotoFallback, schoolPhoto, schoolPhotoCompactMedia } from '@/config/school-photos';
+import { schoolLoginPhoto, schoolLoginPhotoCompact, schoolLoginPhotoFallback, schoolPhotoCompactMedia } from '@/config/school-photos';
 import { flushSync } from 'react-dom';
 import axios from 'axios';
 import PasswordRequestModal from '@/components/PasswordRequestModal';
@@ -15,7 +15,7 @@ import { IconAlert, IconChevronLeft, IconEye, IconHeart, IconInfo, IconLifeBuoy,
 import { phoneError, PHONE_HINT } from '@/lib/validation';
 import type { AuthUser, SchoolSettings } from '@/types';
 import { savePendingSupport } from '@/lib/offline/pendingSupport';
-import { BRANDING_CACHE_KEY, DEFAULT_SCHOOL_LOGO } from '@/config/branding';
+import { BRANDING_CACHE_KEY, DEFAULT_SCHOOL_LOGO, SCHOOL_DISPLAY_LOGO } from '@/config/branding';
 
 const DONATION_CACHE_KEY = 'qc.publicDonationInfo';
 
@@ -52,8 +52,8 @@ export default function LoginPage() {
     <main className="school-login" dir="rtl">
       {background !== 'unavailable' && <picture key={background} className="school-login-visual" aria-hidden="true">
         {background === 'webp' && <>
-          <source type="image/webp" media={schoolPhotoCompactMedia} srcSet={compactSchoolPhoto(schoolPhoto(3))} />
-          <source type="image/webp" srcSet={schoolPhoto(3)} />
+          <source type="image/webp" media={schoolPhotoCompactMedia} srcSet={schoolLoginPhotoCompact} />
+          <source type="image/webp" srcSet={schoolLoginPhoto} />
         </>}
         <img className="school-login-photo" src={schoolLoginPhotoFallback} fetchPriority="high" decoding="async" alt=""
           onLoad={event => { event.currentTarget.dataset.loaded = 'true'; }}
@@ -61,7 +61,7 @@ export default function LoginPage() {
       </picture>}
       <div className="school-login-shell">
         <header className="school-login-brand">
-          <img src={logo} onError={event => { if (!event.currentTarget.src.endsWith(DEFAULT_SCHOOL_LOGO)) event.currentTarget.src = DEFAULT_SCHOOL_LOGO; }} alt="شعار المدرسة" width={120} height={120} />
+          <img src={logo} fetchPriority="high" onError={event => { if (!event.currentTarget.src.endsWith(SCHOOL_DISPLAY_LOGO)) event.currentTarget.src = SCHOOL_DISPLAY_LOGO; }} alt="شعار المدرسة" width={120} height={120} />
           <h1>مدرسة عبدالله بن عمر</h1>
           <p>رحلتك مع القرآن.. خطوة كل يوم</p>
         </header>

@@ -15,4 +15,6 @@ export function preloadSchoolPhoto(photo: string) {
   image.fetchPriority = 'low';
   image.src = matchMedia(schoolPhotoCompactMedia).matches ? compactSchoolPhoto(photo) ?? photo : photo;
 }
+export const schoolLoginPhoto = '/onboarding/login-background.webp';
+export const schoolLoginPhotoCompact = '/onboarding/login-background-mobile.webp';
 export const schoolLoginPhotoFallback = '/onboarding/login-background.jpg';

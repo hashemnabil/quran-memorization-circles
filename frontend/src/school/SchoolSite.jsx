@@ -3,7 +3,6 @@ import { Fragment, createElement, useCallback, useEffect, useLayoutEffect, useRe
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { IconPost, IconCamera, IconSettings, IconClipboard } from '@/components/ui/Icons';
-import referencePhoto from '../school-preview/3c216b8c071f.jpg?url';
 import interactionsCss from './interactions.css?inline';
 import approvedCss from '../school-preview/design.css?inline';
 import { createSchoolDesign } from './design';
@@ -35,7 +34,7 @@ const eventProps = {
 const propertyNames = {
   class: 'className', for: 'htmlFor', tabindex: 'tabIndex', readonly: 'readOnly',
   maxlength: 'maxLength', colspan: 'colSpan', rowspan: 'rowSpan', autocomplete: 'autoComplete',
-  autofocus: 'autoFocus', viewbox: 'viewBox', inputmode: 'inputMode',
+  autofocus: 'autoFocus', viewbox: 'viewBox', inputmode: 'inputMode', srcset: 'srcSet',
 };
 const booleanAttributes = new Set(['disabled', 'required', 'multiple', 'readonly', 'hidden', 'autofocus', 'download']);
 
@@ -64,7 +63,17 @@ function renderNode(node, key, invoke, managed) {
     props.loading = 'eager';
     props.decoding = 'async';
     props.onLoad = event => { event.currentTarget.dataset.loaded = 'true'; };
-    props.onError = event => { delete event.currentTarget.dataset.loaded; };
+    props.onError = event => {
+      const image = event.currentTarget;
+      delete image.dataset.loaded;
+      if (image.closest('.hero-photo')) {
+        const url = new URL(image.currentSrc || image.src);
+        if (!url.searchParams.has('size')) {
+          url.searchParams.set('size', 'thumb');
+          image.src = url.href;
+        }
+      }
+    };
   }
   for (const { name, value } of node.attributes) {
     if (eventProps[name]) {
@@ -162,10 +171,20 @@ function useSchoolMetadata(route, configuration, pageLabel) {
 function setPublishedImage(container, id) {
   if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/i.test(id)) return;
   const image = container.ownerDocument.createElement('img');
-  image.src = schoolMediaUrl('/api/school-media/files/' + id, container.classList.contains('brand-mark'));
+  const path = '/api/school-media/files/' + id;
+  const logo = container.classList.contains('brand-mark');
+  image.src = schoolMediaUrl(path, logo);
   image.alt = '';
   image.setAttribute('data-published-image', '');
-  container.append(image);
+  if (logo) container.append(image);
+  else {
+    const picture = container.ownerDocument.createElement('picture');
+    const source = container.ownerDocument.createElement('source');
+    source.media = '(max-width: 520px)';
+    source.srcset = schoolMediaUrl(path, true);
+    picture.append(source, image);
+    container.append(picture);
+  }
 }
 
 function customizeHeader(template, configuration) {
@@ -221,7 +240,11 @@ function DesignElements({ html, invoke, managed, header, blocks, heroMediaId, co
     else node.remove();
   });
   const hero = template.content.querySelector('.hero-photo');
-  if (hero && heroMediaId) { hero.replaceChildren(); setPublishedImage(hero, heroMediaId); }
+  if (hero && heroMediaId) {
+    hero.className = 'hero-photo';
+    hero.replaceChildren();
+    setPublishedImage(hero, heroMediaId);
+  }
   else hero?.remove();
   if (blocks?.length) {
     const elements = Array.from(template.content.children);
@@ -367,7 +390,7 @@ function SchoolDocument({ root, route, navigate }) {
     return () => root.removeEventListener('keydown', escape);
   }, [root]);
   return <>
-    <style>{scopedCss + ':host{--school-reference-photo:url("' + referencePhoto + '")}' + interactionsCss}</style>
+    <style>{scopedCss + interactionsCss}</style>
     <div id="root" data-school-route={route} key={route + revision}>
       {route.startsWith('admin')
         ? <SchoolAdministration route={route} />

@@ -1,6 +1,6 @@
 import { useSchoolIdentity } from '@/school/useSchoolIdentity';
 import '@/styles/school-login.css';
-import { compactSchoolPhoto, schoolPhoto, schoolPhotoCompactMedia } from '@/config/school-photos';
+import { compactSchoolPhoto, schoolLoginPhotoFallback, schoolPhoto, schoolPhotoCompactMedia } from '@/config/school-photos';
 import { flushSync } from 'react-dom';
 import axios from 'axios';
 import PasswordRequestModal from '@/components/PasswordRequestModal';
@@ -22,6 +22,7 @@ const DONATION_CACHE_KEY = 'qc.publicDonationInfo';
 export default function LoginPage() {
   const navigate = useNavigate();
   const { logo } = useSchoolIdentity();
+  const [background, setBackground] = useState<'webp' | 'jpeg' | 'unavailable'>('webp');
   const location = useLocation();
   const [passwordRequestOpen, setPasswordRequestOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(() => new URLSearchParams(window.location.search).get('support') === '1');
@@ -49,11 +50,15 @@ export default function LoginPage() {
 
   return (
     <main className="school-login" dir="rtl">
-      <picture className="school-login-visual" aria-hidden="true">
-        <source media={schoolPhotoCompactMedia} srcSet={compactSchoolPhoto(schoolPhoto(3))} />
-        <img className="school-login-photo" src={schoolPhoto(3)} fetchPriority="high" decoding="async" alt=""
-          onLoad={event => { event.currentTarget.dataset.loaded = 'true'; }} />
-      </picture>
+      {background !== 'unavailable' && <picture key={background} className="school-login-visual" aria-hidden="true">
+        {background === 'webp' && <>
+          <source type="image/webp" media={schoolPhotoCompactMedia} srcSet={compactSchoolPhoto(schoolPhoto(3))} />
+          <source type="image/webp" srcSet={schoolPhoto(3)} />
+        </>}
+        <img className="school-login-photo" src={schoolLoginPhotoFallback} fetchPriority="high" decoding="async" alt=""
+          onLoad={event => { event.currentTarget.dataset.loaded = 'true'; }}
+          onError={() => setBackground(background === 'webp' ? 'jpeg' : 'unavailable')} />
+      </picture>}
       <div className="school-login-shell">
         <header className="school-login-brand">
           <img src={logo} onError={event => { if (!event.currentTarget.src.endsWith(DEFAULT_SCHOOL_LOGO)) event.currentTarget.src = DEFAULT_SCHOOL_LOGO; }} alt="شعار المدرسة" width={120} height={120} />

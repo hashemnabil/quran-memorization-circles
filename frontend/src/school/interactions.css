@@ -1,6 +1,4 @@
-.photo[class*=" p"], .photo[class^="photo p"] {
-  background-image: var(--school-reference-photo);
-}
+.photo { background-image: none; }
 
 .brand-mark, .hero-photo { position: relative; }
 [data-published-image] {

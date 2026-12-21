@@ -59,6 +59,7 @@ export default defineConfig({
     name: 'complete-offline-shell',
     generateBundle(_options, bundle) {
       const schoolPhotos = [...welcomeImages, '/onboarding/school-3.webp'].flatMap(photo => [photo, photo.replace('.webp', '-compact.webp')]);
+      schoolPhotos.push('/onboarding/login-background.jpg');
       const photoDigest = createHash('sha256');
       for (const photo of schoolPhotos) photoDigest.update(readFileSync(path.join(projectDir, 'public', photo)));
       const template = readFileSync(path.resolve(projectDir, 'src/service-worker.template.js'), 'utf8')

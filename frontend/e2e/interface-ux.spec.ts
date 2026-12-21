@@ -36,15 +36,20 @@ test('administrator uses one reports destination and old links retain their repo
 
 test('supervisor can browse circles and achievements without opening administrative reports', async ({ page }) => {
   await authenticate(page, 'SUPERVISOR');
+  await page.setViewportSize({ width: 1440, height: 900 });
   const restrictedRequests: string[] = [];
   page.on('request', request => {
     if (new URL(request.url()).pathname === '/api/reports') restrictedRequests.push(request.url());
   });
   await gotoWithLocalUnlock(page, '/reports');
   await expect(page).toHaveURL(/\/circles$/);
-  const nav = page.getByRole('navigation', { name: 'التنقل الرئيسي للجوال' });
-  await expect(nav.getByRole('link')).toHaveText(['الحلقات', 'بيانات الطلاب', 'الإنجازات']);
-  await nav.getByRole('link', { name: 'الإنجازات', exact: true }).click();
+  const nav = page.getByRole('navigation', { name: 'أقسام التطبيق', exact: true });
+  await expect(nav).toBeVisible();
+  while (await nav.getByRole('button', { expanded: false }).count()) await nav.getByRole('button', { expanded: false }).first().click();
+  await expect(nav.locator('a[href="/circles"]')).toBeVisible();
+  await expect(nav.locator('a[href="/students"]')).toBeVisible();
+  await expect(nav.locator('a[href="/reports"]')).toHaveCount(0);
+  await nav.locator('a[href="/students/achievements"]').click();
   await expect(page).toHaveURL(/\/students\/achievements$/);
   await gotoWithLocalUnlock(page, '/documents/attendance');
   await expect(page).toHaveURL(/\/circles$/);

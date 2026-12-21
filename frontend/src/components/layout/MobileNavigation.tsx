@@ -1,30 +1,30 @@
 import { Link, useLocation } from 'react-router-dom';
-import { IconBook, IconChat, IconCircleGroup, IconClipboard, IconDashboard, IconGraduation, IconPost, IconSchool, IconSettings } from '@/components/ui/Icons';
-import { activeMobileTab, mobileNavigationFor } from '@/lib/mobile-navigation';
+import { IconDashboard, IconSettings, IconUser, IconPost, IconSchool } from '@/components/ui/Icons';
+import { activeMobileSection, type MobileSection } from '@/lib/mobile-navigation';
 import { useAuthStore } from '@/store/auth';
 
-const icons = {
-  home: IconDashboard, settings: IconSettings, book: IconBook, chat: IconChat,
-  profile: IconGraduation, students: IconGraduation, circles: IconCircleGroup,
-  report: IconClipboard, recitations: IconBook, post: IconPost, school: IconSchool,
-};
+const items = [
+  { section: 'home', to: '/app', label: 'الرئيسية', Icon: IconDashboard },
+  { section: 'posts', to: '/community', label: 'المنشورات', Icon: IconPost },
+  { section: 'school', to: '/community/school', label: 'المدرسة', Icon: IconSchool },
+  { section: 'profile', to: '/profile', label: 'ملفي الشخصي', Icon: IconUser },
+  { section: 'settings', to: '/profile/settings', label: 'الإعدادات', Icon: IconSettings },
+] satisfies Array<{ section: MobileSection; to: string; label: string; Icon: typeof IconDashboard }>;
 
 export default function MobileNavigation() {
   const { pathname } = useLocation();
-  const role = useAuthStore(state => state.user?.role);
-  if (!role) return null;
-
-  const items = mobileNavigationFor(role);
-  const activeIndex = activeMobileTab(role, pathname);
-  return <nav aria-label="التنقل الرئيسي للجوال" className="mobile-navigation mobile-navigation-sliding grid grid-cols-5 gap-0 px-2 lg:hidden" dir="rtl">
-    <span aria-hidden="true" className="mobile-navigation-pill" style={{ insetInlineStart: `calc(8px + (100% - 16px) * ${Math.max(0, activeIndex)} / 5)`, opacity: activeIndex < 0 ? 0 : 1 }} />
-    {items.map((item, index) => {
-      const Icon = icons[item.icon];
-      const active = activeIndex === index;
-      return <Link key={item.to} to={item.to} aria-current={active ? 'page' : undefined} className={`mobile-navigation-item mobile-navigation-sliding-item min-w-0 px-0.5 text-center ${active ? 'mobile-navigation-active' : ''}`}>
-        <span className="mobile-navigation-icon" aria-hidden="true"><Icon /></span>
-        <span className="block w-full truncate text-[10px] sm:text-xs">{item.label}</span>
-      </Link>;
-    })}
+  const userId = useAuthStore(state => state.user?.id);
+  const supervisor = useAuthStore(state => state.user?.role === 'SUPERVISOR');
+  const active = activeMobileSection(pathname, userId);
+  const visible = supervisor ? [
+    { to: '/circles', label: 'الحلقات', Icon: IconSchool },
+    { to: '/students', label: 'بيانات الطلاب', Icon: IconUser },
+    { to: '/students/achievements', label: 'الإنجازات', Icon: IconPost },
+  ] : items;
+  return <nav aria-label="التنقل الرئيسي للجوال" className="mobile-navigation school-mobile-navigation" dir="rtl">
+    {visible.map(item => <Link key={item.to} to={item.to}
+      aria-current={('section' in item ? item.section === active : pathname === item.to) ? 'page' : undefined}>
+      <item.Icon aria-hidden="true" size={21} /><span>{item.label}</span>
+    </Link>)}
   </nav>;
 }

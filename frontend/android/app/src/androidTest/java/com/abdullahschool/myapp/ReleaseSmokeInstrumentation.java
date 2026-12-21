@@ -13,18 +13,20 @@ public class ReleaseSmokeInstrumentation extends Instrumentation {
     @Override public void onStart() {
         int failures = 0;
         ReleaseBridgeTest tests = new ReleaseBridgeTest();
-        for (int current = 1; current <= 2; current++) {
-            String name = current == 1 ? "offlineAssetsAndNotificationResources" : "nativeBridgeAndDurableStorage";
+        String[] names = {"offlineAssetsAndNotificationResources", "nativeBridgeAndDurableStorage", "loginKeyboardActions"};
+        for (int current = 1; current <= names.length; current++) {
+            String name = names[current - 1];
             Bundle result = new Bundle();
             result.putString("id", "ReleaseSmokeInstrumentation");
             result.putString("class", ReleaseBridgeTest.class.getName());
             result.putString("test", name);
-            result.putInt("numtests", 2);
+            result.putInt("numtests", names.length);
             result.putInt("current", current);
             sendStatus(1, result);
             try {
                 if (current == 1) tests.releaseRetainsQuranDataAndDynamicNotificationResources(this);
-                else tests.optimizedReleaseRegistersPluginsAndPersistsThroughNativeBridgeOffline(this);
+                else if (current == 2) tests.optimizedReleaseRegistersPluginsAndPersistsThroughNativeBridgeOffline(this);
+                else tests.loginUsesHardwareEnterAndImeActions(this);
                 result.putString("stream", ".");
                 sendStatus(0, result);
             } catch (Throwable error) {
@@ -36,7 +38,7 @@ public class ReleaseSmokeInstrumentation extends Instrumentation {
             }
         }
         Bundle summary = new Bundle();
-        summary.putString("stream", "Tests run: 2, Failures: " + failures + "\n");
+        summary.putString("stream", "Tests run: " + names.length + ", Failures: " + failures + "\n");
         finish(failures == 0 ? Activity.RESULT_OK : Activity.RESULT_CANCELED, summary);
     }
 }

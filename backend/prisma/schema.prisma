@@ -520,6 +520,7 @@ model Student {
   memberships  CircleMembership[]
   suspensions  SuspensionRequest[]
   examRequests ExamRequest[]
+  examPathOverride ExamPathOverride?
   exams        Exam[]
   examMilestoneRecords ExamMilestoneRecord[]
   evaluations  StudentEvaluation[]
@@ -870,6 +871,21 @@ model ExamSectionOnExam {
   @@map("exam_sections_on_exams")
 }
 
+enum ExamPathDecisionMode {
+  ALLOW
+  PASS
+}
+
+model ExamPathOverride {
+  studentId String @id @map("id")
+  stageCode String
+  mode ExamPathDecisionMode
+  updatedAt DateTime @updatedAt
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@map("exam_path_overrides")
+}
+
 model ExamRequest {
   id         String            @id @default(uuid())
   studentId  String
@@ -881,6 +897,7 @@ model ExamRequest {
   requestedJuz      Int?
   requestedCombined Int?
   combinedStage String?
+  preferredCommitteeId String?
   reviewedById String?
   reviewedAt DateTime?
   reviewNote String?
@@ -893,6 +910,7 @@ model ExamRequest {
   reviewedBy User?          @relation("ExamRequestReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   exam       Exam?
   sections   ExamRequestSection[]
+  preferredCommittee ExamCommittee? @relation(fields: [preferredCommitteeId], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
   @@index([studentId])
@@ -969,6 +987,7 @@ model ExamCommittee {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   exams       Exam[]
+  preferredRequests ExamRequest[]
   @@index([heldAt])
   @@map("exam_committees")
 }
@@ -978,6 +997,7 @@ model ExamCommittee {
 // ---------------------------------------------------------------------------
 
 model SupportTicket {
+  publicTrackingId String? @unique
   deletionCompletedAt DateTime?
   retentionNote String? @db.VarChar(2000)
   id          String         @id @default(uuid())
@@ -1211,6 +1231,92 @@ model SchoolSettings {
   updatedAt    DateTime @updatedAt
 
   @@map("school_settings")
+}
+
+enum SchoolContentKind {
+  NEWS
+  EVENT
+  ALBUM
+  RESOURCE
+  PROGRAM
+  STAFF
+  ACHIEVEMENT
+  GAME
+  CAMPAIGN
+  PAYMENT
+  PROFILE
+  STAT
+  PRIVACY
+}
+
+model SchoolContent {
+  statisticSource String?
+  id          String            @id @default(uuid())
+  kind        SchoolContentKind
+  title       String            @db.VarChar(160)
+  summary     String            @db.VarChar(500)
+  body        String
+  category    String            @db.VarChar(80)
+  imageUrl    String?
+  resourceUrl String?
+  images      String[]          @default([])
+  published   Boolean           @default(false)
+  startsAt    DateTime?
+  questions   Json?
+  donationReceipts SchoolDonationReceipt[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([kind, published, createdAt])
+  @@map("school_content")
+}
+
+model SchoolDonationReceipt {
+  id         String        @id @db.Uuid
+  campaignId String
+  campaign   SchoolContent @relation(fields: [campaignId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "school_donation_receipts_campaignId_fkey")
+  currency   String        @db.VarChar(3)
+  amount     Decimal       @db.Decimal(14, 3)
+  reference  String        @unique @db.VarChar(80)
+  sha256     String        @unique @db.Char(64)
+  objectKey  String        @unique
+  storage    String
+  mime       String
+  status     String        @default("PENDING")
+  createdAt  DateTime      @default(now()) @db.Timestamptz(6)
+  reviewedAt DateTime?     @db.Timestamptz(6)
+  reviewedBy String?
+
+  @@index([campaignId, status], map: "school_donation_campaign_status")
+  @@index([status, createdAt, id], map: "school_donation_status_date")
+  @@map("school_donation_receipts")
+}
+
+model SchoolMedia {
+  id           String   @id @default(uuid())
+  objectKey    String   @unique
+  storage      String
+  name         String   @db.VarChar(180)
+  alt          String   @default("") @db.VarChar(180)
+  mime         String
+  size         Int
+  published    Boolean  @default(false)
+  deletedAt    DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([deletedAt, createdAt])
+  @@map("school_media")
+}
+
+model SchoolSiteConfiguration {
+  id        Int      @id @default(1)
+  revision  Int      @default(0)
+  draft     Json     @default("{}")
+  published Json     @default("{}")
+  updatedAt DateTime @updatedAt
+
+  @@map("school_site_configuration")
 }
 
 model ActivityLog {
@@ -1519,6 +1625,8 @@ model CertificateTemplate {
 }
 
 model CertificateRecord {
+  publicVerificationId String? @unique
+  publicVerificationRevokedAt DateTime?
   id          String   @id @default(uuid())
   studentId   String
   templateId  String?
@@ -1537,6 +1645,55 @@ model CertificateRecord {
   @@index([studentId, issuedAt])
   @@index([kind])
   @@map("certificate_records")
+}
+
+model PublicSchoolReview {
+  id String @id @default(uuid())
+  displayName String @db.VarChar(80)
+  body String @db.VarChar(2000)
+  rating Int
+  status String @default("PENDING") @db.VarChar(12)
+  reports Int @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@map("public_school_reviews")
+}
+
+model SchoolNewsletterSubscription {
+  id String @id @default(uuid())
+  email String @unique @db.VarChar(160)
+  unsubscribeToken String @unique
+  subscribedAt DateTime @default(now())
+  unsubscribedAt DateTime?
+  confirmedAt DateTime?
+  confirmationToken String? @unique
+  confirmationExpiresAt DateTime?
+  deliveries SchoolNewsletterDelivery[]
+
+  @@map("school_newsletter_subscriptions")
+}
+
+model SchoolNewsletterCampaign {
+  id String @id @default(uuid())
+  subject String @db.VarChar(160)
+  body String
+  createdAt DateTime @default(now())
+  deliveries SchoolNewsletterDelivery[]
+  @@map("school_newsletter_campaigns")
+}
+
+model SchoolNewsletterDelivery {
+  campaignId String
+  subscriberId String
+  state String @default("PENDING")
+  attemptedAt DateTime?
+  firstAttemptAt DateTime?
+  campaign SchoolNewsletterCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  subscriber SchoolNewsletterSubscription @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+  @@id([campaignId, subscriberId])
+  @@index([campaignId, state])
+  @@map("school_newsletter_deliveries")
 }
 
 model StudentFileRequest {
@@ -1857,4 +2014,51 @@ model LearningPointsAudit {
  createdAt DateTime @default(now())
  @@index([studentId,createdAt(sort:Desc)],map:"learning_audit_student")
  @@map("learning_points_audit")
+}
+
+model Hadith {
+  id        String   @id @default(uuid())
+  group     String
+  title     String   @db.VarChar(120)
+  quote     String
+  narrator  String   @db.VarChar(160)
+  source    String   @db.VarChar(200)
+  meaning   String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt, id])
+  @@map("hadiths")
+}
+
+model SchoolAdmissionForm {
+  id           String   @id @default(uuid())
+  title        String   @db.VarChar(160)
+  summary      String   @db.VarChar(500)
+  fields       Json
+  open         Boolean  @default(false)
+  kind         String   @default("PROGRAM") @db.VarChar(20)
+  opensOn      DateTime? @db.Date
+  closesOn     DateTime? @db.Date
+  capacity     Int?
+  waitlist     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  applications SchoolAdmissionApplication[]
+  @@map("school_admission_forms")
+}
+
+model SchoolAdmissionApplication {
+  id          String   @id @default(uuid())
+  formId      String
+  answers     Json
+  attachmentKey String?
+  attachmentStorage String?
+  status      String   @default("NEW") @db.VarChar(20)
+  instruction String   @default("") @db.VarChar(1000)
+  internalNote String  @default("") @db.VarChar(2000)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  form        SchoolAdmissionForm @relation(fields: [formId], references: [id], onDelete: Restrict)
+  @@index([formId, createdAt])
+  @@map("school_admission_applications")
 }

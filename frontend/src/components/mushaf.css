@@ -206,15 +206,8 @@
 @media(prefers-reduced-motion:reduce){
   .mushaf-sheet{animation:none}
 }
-.mushaf-voice-controls {
-  padding: .75rem 1rem;
-  border-bottom: 1px solid #cbd5e1;
-  max-height: 38dvh;
-  overflow-y: auto;
-}
-
 .mushaf-reading-mode.mushaf-session-mode {
-  grid-template-rows: auto 4px auto minmax(0, 1fr) auto;
+  grid-template-rows: auto 4px minmax(0, 1fr) auto;
 }
 
 .mushaf-session-mode .mushaf-footer {
@@ -229,17 +222,4 @@
   max-height: 55dvh;
   overflow: auto;
   box-shadow: 0 8px 28px #173e3240;
-}
-
-.mushaf-word.voice-suggested {
-  outline: 2px dashed #b45309;
-  outline-offset: -2px;
-}
-
-.mushaf-word.voice-suggested-mistake {
-  outline-color: #b91c1c;
-}
-
-.mushaf-word.voice-hidden > span {
-  visibility: hidden;
 }

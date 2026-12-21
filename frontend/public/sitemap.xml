@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://quranschoolps.com/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://quranschoolps.com/about</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://quranschoolps.com/privacy</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url><loc>https://quranschoolps.com/website</loc></url>
+  <url><loc>https://quranschoolps.com/website/about</loc></url>
+  <url><loc>https://quranschoolps.com/website/programs</loc></url>
+  <url><loc>https://quranschoolps.com/website/staff</loc></url>
+  <url><loc>https://quranschoolps.com/website/news</loc></url>
+  <url><loc>https://quranschoolps.com/website/events</loc></url>
+  <url><loc>https://quranschoolps.com/website/gallery</loc></url>
+  <url><loc>https://quranschoolps.com/website/achievements</loc></url>
+  <url><loc>https://quranschoolps.com/website/reviews</loc></url>
+  <url><loc>https://quranschoolps.com/website/kids</loc></url>
+  <url><loc>https://quranschoolps.com/website/library</loc></url>
+  <url><loc>https://quranschoolps.com/website/donate</loc></url>
+  <url><loc>https://quranschoolps.com/website/services</loc></url>
+  <url><loc>https://quranschoolps.com/website/apply</loc></url>
+  <url><loc>https://quranschoolps.com/website/contact</loc></url>
+  <url><loc>https://quranschoolps.com/website/privacy</loc></url>
+</urlset>

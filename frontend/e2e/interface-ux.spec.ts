@@ -13,6 +13,9 @@ async function authenticate(page: Page, role: 'ADMIN' | 'SUPERVISOR' | 'STUDENT'
     const url = new URL(route.request().url());
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: user });
     if (url.pathname === '/api/settings/public') return route.fulfill({ json: { name: 'مدرسة المصحف' } });
+    if (['/api/circles', '/api/students'].includes(url.pathname)) return route.fulfill({ json: {
+      data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPreviousPage: false },
+    } });
     if (url.pathname === '/api/reports') return route.fulfill({ json: { type: url.searchParams.get('type'), stats: {}, rows: [] } });
     return route.fulfill({ json: [] });
   });
@@ -23,33 +26,43 @@ test('administrator uses one reports destination and old links retain their repo
   await gotoWithLocalUnlock(page, '/reports');
   const nav = page.getByRole('navigation', { name: 'التنقل الرئيسي للجوال' });
   await expect(nav.getByRole('link')).toHaveCount(5);
-  await expect(nav.getByRole('link', { name: 'التقارير' })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('link')).toHaveText(['الرئيسية', 'المنشورات', 'المدرسة', 'ملفي الشخصي', 'الإعدادات']);
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
   const chooser = page.getByRole('combobox', { name: 'التقارير والشهادات' });
   await chooser.selectOption('activity-students');
   await expect(page.getByRole('heading', { level: 1, name: 'سجل طلاب النشاط', exact: true })).toBeVisible();
   await expect(page).toHaveURL(/document=activity-students/);
   await gotoWithLocalUnlock(page, '/documents/suspended-students');
   await expect(page.getByRole('heading', { level: 1, name: 'سجل طلاب المفصولين', exact: true })).toBeVisible();
-  await expect(nav.getByRole('link', { name: 'التقارير' })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
 });
 
-test('supervisor has a reports shortcut without access to restricted reports', async ({ page }) => {
+test('supervisor can browse circles and achievements without opening administrative reports', async ({ page }) => {
   await authenticate(page, 'SUPERVISOR');
+  await page.setViewportSize({ width: 1440, height: 900 });
   const restrictedRequests: string[] = [];
   page.on('request', request => {
     if (new URL(request.url()).pathname === '/api/reports') restrictedRequests.push(request.url());
   });
   await gotoWithLocalUnlock(page, '/reports');
-  await expect(page.getByRole('navigation', { name: 'سجلات المتابعة' }).getByRole('link')).toHaveCount(3);
+  await expect(page).toHaveURL(/\/circles$/);
+  const nav = page.getByRole('navigation', { name: 'أقسام التطبيق', exact: true });
+  await expect(nav).toBeVisible();
+  while (await nav.getByRole('button', { expanded: false }).count()) await nav.getByRole('button', { expanded: false }).first().click();
+  await expect(nav.locator('a[href="/circles"]')).toBeVisible();
+  await expect(nav.locator('a[href="/students"]')).toBeVisible();
+  await expect(nav.locator('a[href="/reports"]')).toHaveCount(0);
+  await nav.locator('a[href="/students/achievements"]').click();
+  await expect(page).toHaveURL(/\/students\/achievements$/);
   await gotoWithLocalUnlock(page, '/documents/attendance');
-  await expect(page).toHaveURL(/\/forbidden$/);
+  await expect(page).toHaveURL(/\/circles$/);
   expect(restrictedRequests).toEqual([]);
 });
 
 test('a first Mushaf search works from the offline shell without loading page JSON', async ({ page, context }) => {
   await authenticate(page, 'STUDENT');
   await gotoWithLocalUnlock(page, '/mushaf');
-  const reader = page.getByRole('dialog', { name: 'المصحف الشريف' });
+  const reader = page.getByRole('region', { name: 'المصحف الشريف' });
   await expect(reader.getByRole('article', { name: 'صفحة 1' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker?.controller))).toBe(true);
   const pageRequests: string[] = [];

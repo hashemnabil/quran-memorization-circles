@@ -5,10 +5,13 @@ import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.AssetFileDescriptor;
+import android.view.KeyEvent;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 import com.getcapacitor.PluginHandle;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 import java.util.concurrent.CountDownLatch;
@@ -57,7 +60,7 @@ public class ReleaseBridgeTest {
         MainActivity activity = (MainActivity) instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         try {
             instrumentation.runOnMainSync(() -> {
-                for (String id : new String[]{"App", "CapacitorHttp", "Filesystem", "LocalNotifications", "Network", "Preferences", "PushNotifications", "Share", "SecureStorage", "SchoolNotifications", "DeviceSecurity"}) {
+                for (String id : new String[]{"App", "CapacitorHttp", "Filesystem", "LocalNotifications", "Network", "Preferences", "PushNotifications", "Share", "SecureStorage", "SchoolNotifications", "DeviceSecurity", "SchoolAppearance"}) {
                     PluginHandle plugin = activity.getBridge().getPlugin(id);
                     assertNotNull("Missing plugin " + id, plugin);
                     assertNotNull("R8 removed metadata for " + id, plugin.getPluginClass().getAnnotation(CapacitorPlugin.class));
@@ -92,6 +95,76 @@ public class ReleaseBridgeTest {
             }
             assertEquals("Native bridge/local persistence failed: " + result, "\"ok\"", result);
         } finally { instrumentation.runOnMainSync(activity::finish); }
+    }
+
+    public void loginUsesHardwareEnterAndImeActions(Instrumentation instrumentation) throws Exception {
+        MainActivity activity = (MainActivity) instrumentation.startActivitySync(new Intent(
+            instrumentation.getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try {
+            awaitWebValue(instrumentation, activity, "document.readyState", "\"complete\"");
+            awaitWebValue(instrumentation, activity, "!!document.getElementById('video-login-username')", "true");
+            evaluate(instrumentation, activity, "document.documentElement.dataset.smokeReloading = '1'; "
+                + "localStorage.removeItem('qc.onboarding.completed'); location.reload()");
+            awaitWebValue(instrumentation, activity,
+                "document.readyState === 'complete' && document.documentElement.dataset.smokeReloading !== '1'", "true");
+            // The app opens login directly. The optional welcome guide still uses these bundled photos.
+            for (int photo : new int[]{6, 7, 2, 5}) {
+                awaitWelcomePhoto(instrumentation, activity, photo);
+            }
+            awaitWebValue(instrumentation, activity,
+                "document.querySelector('.school-login-photo')?.naturalWidth", "1600");
+            instrumentation.runOnMainSync(() -> activity.getBridge().getWebView().requestFocus());
+            evaluate(instrumentation, activity, "const username=document.getElementById('video-login-username');username.value='keyboard-smoke';username.focus()");
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER);
+            awaitWebValue(instrumentation, activity, "document.activeElement.id", "\"video-login-password\"");
+            evaluate(instrumentation, activity, "document.querySelector('.school-login-edit').click()");
+            awaitWebValue(instrumentation, activity, "document.activeElement.id", "\"video-login-username\"");
+            editorAction(instrumentation, activity, EditorInfo.IME_ACTION_NEXT);
+            awaitWebValue(instrumentation, activity, "document.activeElement.id", "\"video-login-password\"");
+            assertEquals("null", evaluate(instrumentation, activity, "document.querySelector('.school-login-form [role=alert]')?.textContent"));
+            // Autofill/IME completion must not authenticate without an explicit tap.
+            editorAction(instrumentation, activity, EditorInfo.IME_ACTION_DONE);
+            assertEquals("null", evaluate(instrumentation, activity,
+                "document.querySelector('.school-login-form [role=alert]')?.textContent"));
+            evaluate(instrumentation, activity,
+                "document.querySelector('.school-login-form').requestSubmit()");
+            assertEquals("null", evaluate(instrumentation, activity,
+                "document.querySelector('.school-login-form [role=alert]')?.textContent"));
+            evaluate(instrumentation, activity,
+                "document.querySelector('.school-login-action').click()");
+            awaitWebValue(instrumentation, activity,
+                "document.querySelector('.school-login-form [role=alert]')?.textContent === 'أدخل كلمة المرور'", "true");
+        } finally { instrumentation.runOnMainSync(activity::finish); }
+    }
+
+    private void awaitWelcomePhoto(Instrumentation instrumentation, MainActivity activity, int photo) throws Exception {
+        awaitWebValue(instrumentation, activity,
+            "(() => { const url = '/onboarding/school-" + photo + ".webp'; "
+            + "const images = window.__smokeWelcomePhotos ??= {}; "
+            + "if (!images[url]) { images[url] = new Image(); images[url].src = url; } "
+            + "const image = images[url]; if (!image.naturalWidth) return null; "
+            + "return new URL(image.currentSrc).pathname + ':' + image.naturalWidth; })()",
+            "\"/onboarding/school-" + photo + ".webp:" + (photo >= 6 ? 1280 : 1600) + "\"");
+    }
+
+    private void editorAction(Instrumentation instrumentation, MainActivity activity, int action) {
+        instrumentation.runOnMainSync(() -> {
+            EditorInfo info = new EditorInfo();
+            InputConnection connection = activity.getBridge().getWebView().onCreateInputConnection(info);
+            assertNotNull("Missing WebView input connection", connection);
+            assertEquals("Unexpected keyboard action hint", action, info.imeOptions & EditorInfo.IME_MASK_ACTION);
+            assertTrue("WebView rejected editor action", connection.performEditorAction(action));
+        });
+    }
+
+    private void awaitWebValue(Instrumentation instrumentation, MainActivity activity, String script, String expected) throws Exception {
+        String value = "";
+        for (int attempt = 0; attempt < 60; attempt++) {
+            value = evaluate(instrumentation, activity, script);
+            if (expected.equals(value)) return;
+            Thread.sleep(250);
+        }
+        assertEquals(script, expected, value);
     }
 
     private String evaluate(Instrumentation instrumentation, MainActivity activity, String script) throws Exception {

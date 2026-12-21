@@ -252,9 +252,15 @@ export async function localRead(path: string, params: Record<string, any> = {}):
   const actor = readActiveIdentity();
   let filtered = rows.filter((row) => {
     if (table === 'exams' && params.committeeId && actor?.role === 'TEACHER' && (row.examinerId ?? row.examiner?.id) !== actor.id) return false;
-    if (params.search && ![row.fullName, row.name, row.username, row.email, row.code, row.nationalId, row.guardianName, row.guardianPhone, row.phone, row.user?.fullName].filter(Boolean).join(' ').toLocaleLowerCase().includes(String(params.search).toLocaleLowerCase())) return false;
+    if (params.search && ![row.fullName, row.name, row.username, row.email, row.code, row.nationalId, row.guardianName, row.guardianPhone, row.phone, row.user?.fullName, row.student?.fullName, row.student?.circle?.name, row.teacher?.user?.fullName].filter(Boolean).join(' ').toLocaleLowerCase().includes(String(params.search).toLocaleLowerCase())) return false;
+    if (table === 'examRequests') {
+      if (params.committeeId && ![row.preferredCommitteeId, row.preferredCommittee?.id, row.exam?.committeeId].includes(params.committeeId)) return false;
+      const examType = row.combinedStage || row.requestedCombined ? 'COMBINED' : row.section?.kind;
+      if (params.examType && params.examType !== examType) return false;
+    }
     for (const field of ['status', 'evaluation', 'isApproved', 'circleId', 'studentId', 'teacherId', 'type', 'gender', 'isActive', 'role', 'kind', 'committeeId']) {
       const value = params[field]; if (value === '' || value === undefined) continue;
+      if (table === 'examRequests' && field === 'committeeId') continue;
       const actual = field === 'circleId' ? row.circleId ?? row.circle?.id : row[field];
       if (String(actual) !== String(value)) return false;
     }

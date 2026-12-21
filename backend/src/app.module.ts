@@ -27,6 +27,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { CoursesModule } from './courses/courses.module';
 import { AnnouncementsModule } from './announcements/announcements.module';
+import { HadithController } from './hadith/hadith.controller';
 import { StaffAttendanceModule } from './staff-attendance/staff-attendance.module';
 import { PreparationsModule } from './preparations/preparations.module';
 import { RegistryModule } from './registry/registry.module';
@@ -39,7 +40,7 @@ import { SchoolOperationsModule } from './school-operations/school-operations.mo
 import { ModerationModule } from './moderation/moderation.module';
 
 @Module({
-  controllers: [HealthController],
+  controllers: [HealthController, HadithController],
   imports: [
     FounderModule,
     ConfigModule.forRoot({ isGlobal: true, envFilePath: ['.env'], validate: validateEnvironment }),

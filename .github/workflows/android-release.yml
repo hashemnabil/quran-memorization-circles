@@ -13,11 +13,11 @@ on:
       version_name:
         description: 'Release version (major.minor.patch)'
         required: true
-        default: '1.1.9'
+        default: '1.1.19'
       version_code:
         description: 'Increasing Android version code'
         required: true
-        default: '12'
+        default: '22'
 permissions:
   contents: read
   actions: read
@@ -72,19 +72,21 @@ jobs:
         env:
           VERSION_NAME: ${{ inputs.version_name }}
           VERSION_CODE: ${{ inputs.version_code }}
-          VITE_API_URL: https://quran-memorization-circles.onrender.com/api
-          VITE_SOCKET_URL: https://quran-memorization-circles.onrender.com
+          VITE_API_URL: https://api.quranschoolps.com/api
+          VITE_SOCKET_URL: https://api.quranschoolps.com
           VITE_ANDROID_FCM_CONFIGURED: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
-          VITE_SITE_URL: https://quran-frontend-sknr.onrender.com
+          VITE_SITE_URL: https://quranschoolps.com
       - run: npm run mobile:sync -- android
         working-directory: frontend
       - name: Prepare on-demand Mushaf assets
         run: node frontend/scripts/prepare-android-assets.mjs
+        env:
+          VITE_SITE_URL: https://quranschoolps.com
       - name: Configure Firebase when provided
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          node -e "const fs=require('fs');const value=process.env.GOOGLE_SERVICES_JSON;if(value){JSON.parse(value);fs.writeFileSync('frontend/android/app/google-services.json',value);}"
+          node -e "const fs=require('fs');const value=process.env.GOOGLE_SERVICES_JSON;if(value){JSON.parse(value);fs.writeFileSync('frontend/android/app/google-services.json',value);} "
       - name: Build signed Play bundle
         working-directory: frontend/android
         env:
@@ -120,10 +122,10 @@ jobs:
           assert manifest.get(android + 'versionName') == environ['VERSION_NAME'], 'Unexpected version name'
           assert manifest.find('application').get(android + 'debuggable', 'false') == 'false', 'Debuggable release refused'
           PY
-      - name: Download measured production baseline (1.1.7 build 10)
+      - name: Download signing reference from 1.1.18 build 21
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download 42596348548 --repo "$GITHUB_REPOSITORY" --name halaqat-release-1.1.7-10 --dir release-baseline
+        run: gh run download 48065362506 --repo "$GITHUB_REPOSITORY" --name halaqat-release-report-1.1.18-21 --dir release-baseline
       - name: Verify signing continuity and report actual size
         run: |
           python3 - <<'PY'
@@ -139,7 +141,6 @@ jobs:
           python3 frontend/scripts/android-release-report.py \
             --aab frontend/android/app/build/outputs/bundle/release/app-release.aab \
             --mapping frontend/android/app/build/outputs/mapping/release/mapping.txt \
-            --baseline-aab release-baseline/Halaqat-1.1.7.aab \
             --on-demand-mushaf --out release-download
           cat release-download/size-report.md >> "$GITHUB_STEP_SUMMARY"
       - name: Prepare simple download package
@@ -177,9 +178,9 @@ jobs:
         env:
           VERSION_NAME: ${{ inputs.version_name }}
           VERSION_CODE: ${{ inputs.version_code }}
-          VITE_API_URL: https://quran-memorization-circles.onrender.com/api
-          VITE_SOCKET_URL: https://quran-memorization-circles.onrender.com
-          VITE_SITE_URL: https://quran-frontend-sknr.onrender.com
+          VITE_API_URL: https://api.quranschoolps.com/api
+          VITE_SOCKET_URL: https://api.quranschoolps.com
+          VITE_SITE_URL: https://quranschoolps.com
           VITE_ANDROID_FCM_CONFIGURED: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
       - uses: actions/upload-artifact@v4
         with:

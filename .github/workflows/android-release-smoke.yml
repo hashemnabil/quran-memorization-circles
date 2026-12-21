@@ -25,20 +25,66 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Configure Gradle dependency cache for CI
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+          cache-cleanup: on-success
       - name: Install frontend dependencies
         run: npm ci --prefix frontend
+      - name: Verify the published Android App Links association
+        run: |
+          curl --fail --location --silent --show-error --retry 3 --retry-all-errors --retry-delay 5 \
+            https://quranschoolps.com/.well-known/assetlinks.json -o "$RUNNER_TEMP/live-assetlinks.json"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const local = JSON.parse(fs.readFileSync('frontend/public/.well-known/assetlinks.json', 'utf8'));
+          const live = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/live-assetlinks.json', 'utf8'));
+          const expected = local.find(item => item.target?.namespace === 'android_app' && item.target.package_name === 'com.abdullahschool.myapp');
+          const actual = live.find(item => item.target?.namespace === 'android_app' && item.target.package_name === 'com.abdullahschool.myapp');
+          assert(expected, 'Local assetlinks.json is missing the expected Android application');
+          assert(actual, 'The live domain is missing the expected Android application association');
+          for (const fingerprint of expected.target.sha256_cert_fingerprints) {
+            assert(actual.target.sha256_cert_fingerprints.includes(fingerprint), 'Live assetlinks.json is missing a retained SHA-256 fingerprint: ' + fingerprint);
+          }
+          console.log('Live assetlinks.json serves the expected package and all locally configured SHA-256 fingerprints.');
+          NODE
+      - name: Verify production API readiness and website CORS
+        run: |
+          curl --fail --location --silent --show-error --retry 3 --retry-all-errors --retry-delay 5 \
+            -H 'Origin: https://quranschoolps.com' \
+            -D "$RUNNER_TEMP/api-health-headers.txt" \
+            https://api.quranschoolps.com/api/health -o "$RUNNER_TEMP/api-health.json"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const health = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/api-health.json', 'utf8'));
+          const headers = fs.readFileSync(process.env.RUNNER_TEMP + '/api-health-headers.txt', 'utf8').toLowerCase();
+          assert.equal(health.status, 'ok', 'Production API health check did not report ready');
+          assert(headers.includes('access-control-allow-origin: https://quranschoolps.com'), 'Production API did not allow the new website origin through CORS');
+          console.log('Production API is ready and returns the expected CORS origin for quranschoolps.com.');
+          NODE
+      - name: Verify deep-link routing and offline behavior
+        working-directory: frontend
+        run: |
+          node --import tsx --test src/lib/app-links.test.ts
+          npm run test:offline
+          npm run test:full-offline
       - name: Build Android web assets
         working-directory: frontend
-        run: npm run typecheck && npm exec -- vite build --mode android
+        run: npm run typecheck && npm run build
         env:
-          VITE_API_URL: https://quran-memorization-circles.onrender.com/api
-          VITE_SOCKET_URL: https://quran-memorization-circles.onrender.com
-          VITE_SITE_URL: https://quran-frontend-sknr.onrender.com
+          VITE_API_URL: https://api.quranschoolps.com/api
+          VITE_SOCKET_URL: https://api.quranschoolps.com
+          VITE_SITE_URL: https://quranschoolps.com
       - name: Sync Capacitor assets
         working-directory: frontend
         run: npm run mobile:sync -- android
       - name: Prepare on-demand Mushaf assets
         run: node frontend/scripts/prepare-android-assets.mjs
+        env:
+          VITE_SITE_URL: https://quranschoolps.com
       - name: Generate disposable signing key
         run: |
           keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/pr-smoke.p12" -storetype PKCS12 -alias smoke -storepass smokeonly123 -keypass smokeonly123 -keyalg RSA -keysize 2048 -validity 2 -dname "CN=PR Build Smoke Test"
@@ -49,7 +95,27 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: smokeonly123
           ANDROID_KEY_ALIAS: smoke
           ANDROID_KEY_PASSWORD: smokeonly123
-        run: bash ./gradlew assembleRelease bundleRelease
+        run: |
+          set -o pipefail
+          # Maven Central can temporarily return 429 from shared hosted runners.
+          # Retry only for that external rate-limit response, not compilation errors.
+          for attempt in 1 2 3; do
+            log="$RUNNER_TEMP/android-release-smoke-gradle-$attempt.log"
+            if bash ./gradlew --no-daemon --max-workers=1 assembleRelease bundleRelease 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if ! grep -Eq 'status code 429|Too Many Requests' "$log"; then
+              echo "::error::Android release build failed for a non-rate-limit reason."
+              exit 1
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 90))
+              echo "::warning::Maven repository returned HTTP 429; retrying Gradle after ${delay}s (attempt $attempt/3)."
+              sleep "$delay"
+            fi
+          done
+          echo "::error::Android release build still receives Maven HTTP 429 after 3 attempts."
+          exit 1
       - name: Report bundle size
         run: |
           python3 frontend/scripts/android-release-report.py \

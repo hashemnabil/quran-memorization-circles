@@ -386,7 +386,19 @@ export interface ExamSection {
   description?: string | null;
 }
 
+export type ExamPathStatus = 'PASSED' | 'ADMIN_PASSED' | 'SKIPPED' | 'AVAILABLE' | 'PENDING' | 'CLOSED';
+
+export interface ExamPathRow {
+  code: string;
+  name: string;
+  isRequired: boolean;
+  status: ExamPathStatus;
+  hasResult: boolean;
+}
+
 export interface ExamEligibility {
+  path?: ExamPathRow[];
+  pathDecision?: { stageCode: string; mode: 'ALLOW' | 'PASS'; updatedAt: string } | null;
   passedCount: number;
   totalSections: number;
   /** Progress is counted in ahzab; `juzEquivalent` is the same figure in ajza'. */
@@ -418,6 +430,7 @@ export interface ExamEligibility {
 }
 
 export interface ExamRequest {
+  preferredCommittee?: { id: string; number: string; heldAt: string; location: string } | null;
   combinedStage?: string | null;
   id: string;
   status: ExamRequestStatus;

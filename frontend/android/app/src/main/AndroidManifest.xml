@@ -41,8 +41,10 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
-                    android:host="quran-frontend-sknr.onrender.com"
+                    android:host="quranschoolps.com"
                     android:pathPrefix="/chat" />
+                <data android:scheme="https" android:host="quranschoolps.com" android:path="/community/posts" />
+                <data android:scheme="https" android:host="quranschoolps.com" android:path="/community/school" />
             </intent-filter>
 
             <intent-filter>
@@ -68,7 +70,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

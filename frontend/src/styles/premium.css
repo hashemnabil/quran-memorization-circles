@@ -25,7 +25,7 @@ body, .app-shell { background-color: var(--canvas); color: var(--ink); }
 :is(.btn-primary, .btn-secondary, .btn-ghost, .app-icon-button):active:not(:disabled) { transform: scale(.97); }
 button:disabled { cursor: not-allowed; }
 :is(button, a, input, textarea, select, summary):focus-visible { outline: 3px solid var(--accent-ring); outline-offset: 3px; }
-.app-shell .input:focus { border-color: var(--accent-ring); box-shadow: 0 0 0 3px rgb(var(--accent-ring-rgb) / 18%); }
+.app-shell .input:focus { border-color: var(--accent-ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent); }
 .mobile-navigation-active { background-color: var(--sage); color: var(--emerald); }
 .mobile-navigation-active .app-icon { animation: icon-select 220ms var(--ease-natural); }
 .app-dialog { animation: panel-arrive var(--motion-panel) var(--ease-natural); }

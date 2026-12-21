@@ -6,7 +6,7 @@ import { Prisma, Role, SchoolContentKind } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsISO8601, IsOptional,
-  IsString, isURL, MaxLength, MinLength, ValidateBy, ValidationOptions, IsIn,
+  IsString, IsUUID, isURL, MaxLength, MinLength, ValidateBy, ValidationOptions, IsIn,
   ArrayMinSize, IsInt, Min, Max, ValidateNested,
 } from 'class-validator';
 import { Public, Roles } from '../common/decorators';
@@ -45,6 +45,7 @@ class SchoolQuestionDto {
 }
 
 export class SaveSchoolContentDto {
+  @IsOptional() @IsInt() @Min(0) @Max(100000) staffCount?: number;
   @IsEnum(SchoolContentKind) kind!: SchoolContentKind;
   @Transform(trim) @IsString() @MinLength(1) @MaxLength(160) title!: string;
   @Transform(trim) @IsString() @MinLength(1) @MaxLength(500) summary!: string;
@@ -65,6 +66,7 @@ class ContentQuery {
   @IsEnum(SchoolContentKind) kind!: SchoolContentKind;
   @IsOptional() @Transform(trim) @IsString() @MaxLength(160) q?: string;
   @IsOptional() @Transform(trim) @IsString() @MaxLength(80) category?: string;
+  @IsOptional() @IsUUID('4') section?: string;
 }
 
 @Controller('school-content')
@@ -81,8 +83,14 @@ export class SchoolContentController {
   @Get('published/:id')
   async detail(@Param('id', ParseUUIDPipe) id: string) {
     const item = await this.prisma.schoolContent.findFirst({ where: { id, published: true } });
-    if (!item) throw new NotFoundException();
-    return (await this.resolveStatistics([item]))[0];
+    if (!item || (item.kind === SchoolContentKind.NEWS && item.category.startsWith('section:')
+      && !(await this.sectionExists(item.category.slice(8), false)))) throw new NotFoundException();
+    const [content] = await this.resolveStatistics([item]);
+    if (!item.resourceUrl || !mediaFilePath.test(item.resourceUrl)) return content;
+    const resource = await this.prisma.schoolMedia.findFirst({
+      where: { id: item.resourceUrl.split('/').at(-1), published: true, deletedAt: null }, select: { mime: true },
+    });
+    return { ...content, resourceMime: resource?.mime };
   }
 
   @Roles(Role.ADMIN, Role.FOUNDER)
@@ -94,18 +102,20 @@ export class SchoolContentController {
   @Roles(Role.ADMIN, Role.FOUNDER)
   @Post('manage')
   create(@Body() input: SaveSchoolContentDto) {
-    return this.prisma.schoolContent.create({ data: this.contentData(input) });
+    const data = this.contentData(input);
+    const write = () => this.withPublishedMedia(input, db => db.schoolContent.create({ data }));
+    return this.withSection(input, write);
   }
 
   @Roles(Role.ADMIN, Role.FOUNDER)
   @Patch('manage/:id')
   async update(@Param('id', ParseUUIDPipe) id: string, @Body() input: SaveSchoolContentDto) {
-    const result = await this.prisma.schoolContent.updateMany({
-      where: { id, kind: input.kind },
-      data: this.contentData(input),
-    });
-    if (!result.count) throw new NotFoundException();
-    return { id };
+    const data = this.contentData(input);
+    return this.withSection(input, () => this.withPublishedMedia(input, async db => {
+      const result = await db.schoolContent.updateMany({ where: { id, kind: input.kind }, data });
+      if (!result.count) throw new NotFoundException();
+      return { id };
+    }));
   }
 
   @Roles(Role.ADMIN, Role.FOUNDER)
@@ -114,6 +124,26 @@ export class SchoolContentController {
   async remove(@Param('id', ParseUUIDPipe) id: string) {
     const result = await this.prisma.schoolContent.deleteMany({ where: { id } });
     if (!result.count) throw new NotFoundException();
+  }
+
+  private withPublishedMedia<T>(input: SaveSchoolContentDto, write: (db: Prisma.TransactionClient) => Promise<T>) {
+    const ids = [...new Set([input.imageUrl, ...(input.images ?? [])]
+      .filter((value): value is string => typeof value === 'string' && mediaFilePath.test(value))
+      .map(value => value.split('/').at(-1)!))];
+    const resourceId = input.resourceUrl && mediaFilePath.test(input.resourceUrl) ? input.resourceUrl.split('/').at(-1) : null;
+    if (!input.published || input.kind === SchoolContentKind.STAFF || (!ids.length && !resourceId)) return write(this.prisma);
+    return this.prisma.$transaction(async db => {
+      const media = await db.schoolMedia.updateMany({
+        where: { id: { in: ids }, deletedAt: null, mime: { startsWith: 'image/' } },
+        data: { published: true },
+      });
+      if (media.count !== ids.length) throw new BadRequestException('An image is unavailable in the media library');
+      if (resourceId) {
+        const resource = await db.schoolMedia.updateMany({ where: { id: resourceId, deletedAt: null }, data: { published: true } });
+        if (!resource.count) throw new BadRequestException('The attachment is unavailable in the media library');
+      }
+      return write(db);
+    });
   }
 
   private contentData(input: SaveSchoolContentDto): Prisma.SchoolContentCreateInput {
@@ -134,17 +164,23 @@ export class SchoolContentController {
       images: staff ? [] : input.images ?? [],
       questions: input.kind === SchoolContentKind.GAME
         ? input.questions?.map(({ prompt, choices, correct }) => ({ prompt, choices, correct })) ?? []
-        : Prisma.DbNull,
+        : staff && input.staffCount !== undefined ? { staffCount: input.staffCount } : Prisma.DbNull,
     };
   }
 
   private async list(query: ContentQuery, drafts: boolean) {
-    const scope: Prisma.SchoolContentWhereInput = { kind: query.kind, ...(drafts ? {} : { published: true }) };
+    if (query.section && (query.kind !== SchoolContentKind.NEWS || !(await this.sectionExists(query.section, drafts)))) {
+      return { items: [], categories: [] };
+    }
+    const scope: Prisma.SchoolContentWhereInput = {
+      kind: query.kind, ...(drafts ? {} : { published: true }),
+      ...(query.kind === SchoolContentKind.NEWS && { category: query.section ? 'section:' + query.section : { not: { startsWith: 'section:' } } }),
+    };
     const [items, categories] = await this.prisma.$transaction([
       this.prisma.schoolContent.findMany({
         where: {
           ...scope,
-          ...(query.category && { category: query.category }),
+          ...(query.category && !query.section && { AND: [{ category: query.category }] }),
           ...(query.q && {
             OR: [
               { title: { contains: query.q, mode: 'insensitive' } },
@@ -160,6 +196,23 @@ export class SchoolContentController {
       }),
     ]);
     return { items: drafts || query.kind !== SchoolContentKind.STAT ? items : await this.resolveStatistics(items), categories: categories.map(row => row.category) };
+  }
+
+  private async sectionExists(id: string, drafts: boolean) {
+    const configuration = await this.prisma.schoolSiteConfiguration.findUnique({ where: { id: 1 } });
+    const config = (drafts ? configuration?.draft : configuration?.published) as Prisma.JsonObject | undefined;
+    return Array.isArray(config?.sections) && config.sections.some(section => {
+      const entry = section as Prisma.JsonObject | null;
+      return entry?.id === id && (drafts || entry.visible === true);
+    });
+  }
+
+  private withSection<T>(input: SaveSchoolContentDto, write: () => Promise<T>) {
+    if (!input.category.startsWith('section:')) return write();
+    return this.sectionExists(input.category.slice(8), true).then(exists => {
+      if (!exists || input.kind !== SchoolContentKind.NEWS) throw new BadRequestException('Content section not found');
+      return write();
+    });
   }
 
   private async resolveStatistics<T extends { kind: SchoolContentKind; statisticSource: string | null }>(items: T[]) {

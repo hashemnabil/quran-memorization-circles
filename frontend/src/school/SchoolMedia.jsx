@@ -52,6 +52,7 @@ function MediaPreview({ item, close }) {
     <div className="between"><h3>{item.name}</h3><button className="btn small outline" onClick={close}>إغلاق المعاينة</button></div>
     {failed ? <p role="alert">تعذّر تحميل الملف.</p> : url
       ? item.mime.startsWith('image/') ? <img src={url} alt={item.alt} style={{ maxHeight: 420, maxWidth: '100%' }} />
+        : item.mime === 'video/mp4' ? <video className="cms-video" controls preload="metadata" src={url} />
         : <a className="btn outline" href={url} download={item.name}>تنزيل الملف</a>
       : <p role="status">جارٍ تحميل الملف…</p>}
   </section>;
@@ -89,7 +90,7 @@ export function SchoolMediaManagement() {
     <div className="section-title">
       <h2>ملفات مكتبة الوسائط</h2>
       <label className="btn">رفع ملف
-        <input aria-label="رفع ملف" type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"
+        <input aria-label="رفع ملف" type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,video/mp4"
           style={{ maxWidth: 180, width: '100%' }} disabled={upload.isPending}
           onChange={event => {
             const file = event.currentTarget.files?.[0];

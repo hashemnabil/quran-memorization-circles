@@ -25,11 +25,31 @@ class SiteConfigRevision {
   @IsInt() @Min(0) revision!: number;
 }
 
+class ContentSection {
+  @IsUUID('4') id!: string;
+  @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) title!: string;
+  @Transform(trim) @IsString() @MaxLength(500) description!: string;
+  @Transform(booleanValue) @IsBoolean() visible!: boolean;
+}
+
 class SiteConfigDraft extends SiteConfigRevision {
+  @IsOptional() @IsArray() @ArrayMaxSize(40) @ValidateNested({ each: true })
+  @Type(() => ContentSection) sections?: ContentSection[];
   @Transform(trim) @IsString() @MinLength(1) @MaxLength(120) name!: string;
   @Transform(trim) @IsString() @MaxLength(140) tagline!: string;
   @Transform(trim) @IsString() @MaxLength(160) title!: string;
   @Transform(trim) @IsString() @MaxLength(300) description!: string;
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(500) heroTitle?: string;
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(500) heroText?: string;
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(500) aboutText?: string;
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(500) contactAddress?: string;
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(500) contactEmail?: string;
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(500) contactPhone?: string;
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(500) footerText?: string;
+  @IsOptional() @IsString() @MaxLength(60) primaryActionLabel?: string;
+  @IsOptional() @IsString() @MaxLength(60) secondaryActionLabel?: string;
+  @IsOptional() @IsIn(['apply', 'programs', 'contact', 'services', 'donate']) primaryActionRoute?: string;
+  @IsOptional() @IsIn(['apply', 'programs', 'contact', 'services', 'donate']) secondaryActionRoute?: string;
   @IsOptional() @IsUUID() logoMediaId?: string | null;
   @IsOptional() @IsUUID() heroMediaId?: string | null;
   @IsArray() @ArrayMaxSize(navigationLinks.length) @ValidateNested({ each: true })
@@ -71,11 +91,12 @@ export class SchoolCmsController {
 
   @Roles(Role.ADMIN, Role.FOUNDER)
   @Patch('manage')
-  async save(@Body() { revision, name, tagline, title, description, navigation, blocks, logoMediaId, heroMediaId }: SiteConfigDraft) {
-    if (new Set(navigation.map(item => item.route)).size !== navigation.length
+  async save(@Body() { revision, name, tagline, title, description, navigation, blocks, logoMediaId, heroMediaId, ...copy }: SiteConfigDraft) {
+    if ((copy.sections && new Set(copy.sections.map(item => item.id)).size !== copy.sections.length)
+      || new Set(navigation.map(item => item.route)).size !== navigation.length
       || new Set(blocks.map(item => item.id)).size !== blocks.length) throw new BadRequestException('Duplicate site configuration item');
     await this.validateImages([logoMediaId, heroMediaId]);
-    const draft = { name, tagline, title, description, navigation, blocks, logoMediaId: logoMediaId ?? null, heroMediaId: heroMediaId ?? null } as unknown as Prisma.InputJsonObject;
+    const draft = { ...copy, name, tagline, title, description, navigation, blocks, logoMediaId: logoMediaId ?? null, heroMediaId: heroMediaId ?? null } as unknown as Prisma.InputJsonObject;
     await this.prisma.schoolSiteConfiguration.upsert({ where: { id: 1 }, create: {}, update: {} });
     const result = await this.prisma.schoolSiteConfiguration.updateMany({
       where: { id: 1, revision }, data: { revision: { increment: 1 }, draft },

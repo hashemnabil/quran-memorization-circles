@@ -7,7 +7,7 @@ const origin = process.env.SCHOOL_ORIGIN ?? 'http://127.0.0.1:5196';
 const browser = await chromium.launch({ channel: process.env.SCHOOL_BROWSER ?? 'msedge' });
 const report = [];
 const destinations = new Set([...schoolRoutes.map(schoolPath), '/login']);
-const referenceRoutes = schoolRoutes.filter(id => ['services', 'login', 'guide'].includes(id));
+const referenceRoutes = schoolRoutes.filter(id => id === 'services');
 
 async function compare(page, actual, reference) {
   return page.evaluate(async ([actualPng, referencePng]) => {
@@ -35,10 +35,11 @@ async function verifyNavigation(page, width) {
   if (width < 1050) await page.locator('.header button.menu').click();
   await page.locator('.header nav a[href="/website/programs"]').click();
   await page.waitForURL('**/website/programs');
+  await page.locator('.header a[href="/login"]').click();
+  await page.waitForURL('**/login');
   await page.goto(origin + '/website/admin');
   await page.waitForURL('**/login');
   await page.goto(origin + '/website/login');
-  await page.locator('main a[href="/login"]').click();
   await page.waitForURL('**/login');
   await page.locator('input').first().waitFor();
 }

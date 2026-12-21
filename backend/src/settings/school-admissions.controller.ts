@@ -6,7 +6,7 @@ import { Public, Roles } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
 import { SchoolMediaStorage } from '../uploads/school-storage.service';
 
-const kinds = ['text', 'tel', 'email', 'date', 'textarea', 'select'] as const;
+const kinds = ['text', 'tel', 'email', 'date', 'textarea', 'select', 'attachment'] as const;
 const statuses = ['NEW', 'REVIEW', 'ACCEPTED', 'REJECTED'] as const;
 const formKinds = ['MEMORIZATION', 'COURSE', 'CONTEST', 'PROGRAM'] as const;
 type Field = { key: string; label: string; type: typeof kinds[number]; required: boolean; options: string[] };
@@ -65,14 +65,16 @@ export function parseAdmissionForm(input: unknown) {
     }
     return { key, label: label(field.label, 120), type, required: field.required, options };
   });
+  if (fields.filter(field => field.type === 'attachment').length > 1) throw new BadRequestException('يُسمح بحقل وثيقة واحد لكل نموذج');
   return { title: label(value.title, 160), summary: label(value.summary, 500, false), fields, open: value.open, kind, capacity, waitlist, opensOn, closesOn };
 }
 
 export function parseAdmissionAnswers(fields: Field[], input: unknown) {
   const values = object(input);
-  const keys = new Set(fields.map(field => field.key));
+  const answerFields = fields.filter(field => field.type !== 'attachment');
+  const keys = new Set(answerFields.map(field => field.key));
   if (Object.keys(values).some(key => !keys.has(key))) throw new BadRequestException('أُضيف حقل غير معتمد في النموذج');
-  return fields.map(field => {
+  return answerFields.map(field => {
     const value = label(values[field.key] ?? '', field.type === 'textarea' ? 2000 : 250, field.required);
     if (value && (
       (field.type === 'select' && !field.options.includes(value)) ||
@@ -82,6 +84,12 @@ export function parseAdmissionAnswers(fields: Field[], input: unknown) {
     )) throw new BadRequestException('قيمة أحد الحقول غير صالحة');
     return { label: field.label, value };
   });
+}
+
+function checkAttachment(fields: Field[], provided: boolean) {
+  const field = fields.find(item => item.type === 'attachment');
+  if (provided && !field) throw new BadRequestException('هذا النموذج لا يقبل مرفقات');
+  if (!provided && field?.required) throw new BadRequestException('إرفاق الوثيقة مطلوب في هذا النموذج');
 }
 
 @Controller('school-admissions')
@@ -152,6 +160,7 @@ export class SchoolAdmissionsController {
         throw new BadRequestException('Attachment must be a PDF of at most 2 MiB');
       }
       const form = await this.form(id);
+      checkAttachment(form.fields, true);
       parseAdmissionAnswers(form.fields, value.answers);
       attachmentKey = randomUUID() + '.pdf';
       await this.storage.save(attachmentKey, { buffer, mimetype: 'application/pdf' });
@@ -161,6 +170,7 @@ export class SchoolAdmissionsController {
       const [form] = await tx.$queryRaw<Form[]>`SELECT * FROM school_admission_forms WHERE id = ${id} AND open
         AND ("opensOn" IS NULL OR "opensOn" <= CURRENT_DATE) AND ("closesOn" IS NULL OR "closesOn" >= CURRENT_DATE) FOR UPDATE`;
       if (!form) throw new NotFoundException();
+      checkAttachment(form.fields, attachmentKey !== null);
       const answers = parseAdmissionAnswers(form.fields, value.answers);
       if (form.capacity && !form.waitlist) {
         const [count] = await tx.$queryRaw<{ total: bigint }[]>`SELECT count(*) AS total FROM school_admission_applications WHERE "formId"=${id} AND status <> 'REJECTED'`;
@@ -271,6 +281,7 @@ export class SchoolAdmissionsController {
     const { status, instruction, internalNote } = object(raw);
     if (!statuses.includes(status as typeof statuses[number])) throw new BadRequestException();
     const note = label(instruction, 1000, false);
+    if (status === 'ACCEPTED' && !note) throw new BadRequestException('اكتب ملاحظة للمتقدّم قبل قبول طلب الالتحاق.');
     const internal = label(internalNote ?? '', 2000, false);
     return this.prisma.$transaction(async tx => {
       const [application] = await tx.$queryRaw<{ formId: string }[]>`SELECT "formId" FROM school_admission_applications WHERE id=${id}`;

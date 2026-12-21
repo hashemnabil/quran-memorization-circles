@@ -1,3 +1,4 @@
+import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
@@ -57,12 +58,24 @@ try {
   });
   const initial = await (await fetch(cms + 'manage', { headers })).json();
   assert.equal((await save(initial.revision, { logoMediaId: '00000000-0000-4000-8000-000000000000' })).status, 400);
-  assert.equal((await save(initial.revision, { logoMediaId: id, heroMediaId: id })).status, 200);
+  assert.equal((await save(initial.revision, { logoMediaId: id, heroMediaId: id, heroTitle: 'Published identity fixture', blocks: [{ id: 'hero', visible: true }, { id: 'services', visible: false }] })).status, 200);
   assert.notEqual((await (await fetch(cms + 'published')).json()).logoMediaId, id);
   assert.equal((await publish(initial.revision + 1)).status, 201);
   const branding = await (await fetch(cms + 'published')).json();
   assert.equal(branding.logoMediaId, id);
   assert.equal(branding.heroMediaId, id);
+  const browser = await chromium.launch({ channel: process.env.SCHOOL_BROWSER ?? 'msedge' });
+  try {
+    const visitor = await browser.newPage({ serviceWorkers: 'block', viewport: { width: 768, height: 900 } });
+    await visitor.goto('http://127.0.0.1:5196/');
+    await visitor.getByRole('heading', {name:'Published identity fixture'}).waitFor();
+    await visitor.locator('.brand-mark img[data-loaded]').first().evaluate(image => image.decode());
+    await visitor.locator('.hero-photo img[data-loaded]').evaluate(image => image.decode());
+    await visitor.reload();
+    await visitor.locator('.hero-photo img[data-loaded]').evaluate(image => image.decode());
+  } finally {
+    await browser.close();
+  }
   assert.equal((await fetch(manage, { method: 'DELETE', headers })).status, 409);
   assert.equal((await save(initial.revision + 2)).status, 200);
   assert.equal((await publish(initial.revision + 3)).status, 201);

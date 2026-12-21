@@ -97,7 +97,7 @@ function useNewsletterStatus() {
     (await api.get(base + 'newsletter/status', { signal })).data });
 }
 
-function Newsletter() {
+function Newsletter({ allowSignup }) {
   const availability = useNewsletterStatus();
   const location = useLocation();
   const navigate = useNavigate();
@@ -113,7 +113,7 @@ function Newsletter() {
       target.mutate({ token }, { onSuccess: () => navigate(location.pathname + location.search, { replace: true }) });
     }}>{action === 'confirm' ? 'تأكيد الاشتراك' : 'تأكيد إلغاء الاشتراك'}</button>}
     <MutationStatus mutation={confirm} success={() => 'تم تأكيد الاشتراك.'} />
-    {availability.data?.enabled ? <form onSubmit={event => {
+    {allowSignup && availability.data?.enabled ? <form onSubmit={event => {
       const input = readForm(event);
       mutation.mutate({ email: input.email, consent: input.consent === 'on' });
     }}>
@@ -121,7 +121,7 @@ function Newsletter() {
       <label className="check"><input name="consent" type="checkbox" required /> أوافق على الاشتراك في النشرة البريدية</label>
       <button className="btn" disabled={mutation.isPending}>اشتراك</button>
       <MutationStatus mutation={mutation} success={() => 'إذا كان عنوانك مؤهلًا، ستصلك رسالة لتأكيد الاشتراك.'} />
-    </form> : <p role="status">{availability.isPending ? 'جارٍ التحقق من توفر الاشتراك…' : 'الاشتراك في النشرة غير متاح حاليًا.'}</p>}
+    </form> : <p role="status">الاشتراك في النشرة غير متاح حاليًا.</p>}
     <div className="divider" />
     <form onSubmit={event => stop.mutate({ token: readForm(event).token.trim() })}>
       <Field title="رمز إلغاء الاشتراك"><input name="token" maxLength={36} required dir="ltr" /></Field>
@@ -192,6 +192,7 @@ function ReviewQuotes({ items, report }) {
 
 export function SchoolReviewsPreview() {
   const list = usePublishedReviews();
+  if (list.isSuccess && (!Array.isArray(list.data) || !list.data.length)) return <span data-empty-school-section hidden />;
   return <ReviewQuotes items={(Array.isArray(list.data) ? list.data : []).slice(0, 3)} />;
 }
 
@@ -221,18 +222,20 @@ function Reviews() {
 }
 
 export function SchoolService({ route }) {
+  const { hash } = useLocation();
+  const unsubscribe = new URLSearchParams(hash.slice(1)).has('unsubscribe');
   const title = { contact: 'كيف يمكننا مساعدتك؟', support: 'الدعم الفني', reviews: 'آراء الزوار', verify: 'التحقق من الشهادة', newsletter: 'النشرة البريدية' }[route];
   return <section className="section"><div className="wrap">
     <div className="section-title"><h2>{title}</h2></div>
     {route === 'reviews' && <Reviews />}
     {route === 'verify' && <Verify />}
-    {route === 'newsletter' && <Newsletter />}
+    {route === 'newsletter' && <Newsletter allowSignup={false} />}
     {(route === 'support' || route === 'contact') && <div className="split">
       <div className="box"><h3>{route === 'support' ? 'إرسال بلاغ' : 'أرسل رسالة'}</h3><TicketForm route={route} /></div>
       {route === 'support' ? <div className="box"><h3>متابعة التذكرة</h3><Tracking /></div>
         : <div className="box"><ContactInformation /></div>}
     </div>}
-    {route === 'contact' && <><div className="section-title"><h2>النشرة البريدية</h2></div><Newsletter /></>}
+    {route === 'contact' && unsubscribe && <Newsletter allowSignup={false} />}
   </div></section>;
 }
 
@@ -291,7 +294,7 @@ export function SchoolServiceAdmin({ route }) {
     <div className="tablewrap"><table><thead><tr><th>العنوان</th><th>الحالة</th><th>الإجراءات</th></tr></thead>
       <tbody>{results.map(item => <tr key={item.id}>
         <td>{item.title || item.subject || item.email || item.displayName}{type === 'reviews' && <p>{item.body} · {item.rating}/5 · البلاغات {item.reports}</p>}</td>
-        <td>{statusNames[item.status] || (type === 'newsletter' ? (item.unsubscribedAt ? 'غير مشترك' : 'مشترك') : (item.publicVerificationRevokedAt ? 'ملغى' : item.publicVerificationId ? 'قابل للتحقق' : 'لم يُفعّل'))}</td>
+        <td>{statusNames[item.status] || (type === 'newsletter' ? (item.unsubscribedAt ? 'غير مشترك' : item.confirmedAt ? 'مشترك مؤكد' : 'بانتظار التأكيد') : (item.publicVerificationRevokedAt ? 'ملغى' : item.publicVerificationId ? 'قابل للتحقق' : 'لم يُفعّل'))}</td>
         <td><div className="actions">
           {type === 'support' && <button className="btn small outline" onClick={() => setActiveTicket(item.id)}>فتح التذكرة</button>}
           {type === 'reviews' && ['PUBLISHED', 'REJECTED', 'PENDING'].filter(status => status !== item.status).map(status =>

@@ -8,8 +8,11 @@ import { PrismaService } from '../dist/prisma/prisma.service.js';
 
 const connection = process.env.DATABASE_URL;
 const credentials = process.env.SCHOOL_TEST_CREDENTIALS;
-if (!connection || new URL(connection).host !== '127.0.0.1:15433' || !credentials) {
-  throw new Error('Configure the isolated database on 127.0.0.1:15433 and a test credentials file.');
+const database = connection && new URL(connection);
+const port = Number(process.env.SCHOOL_TEST_API_PORT ?? 3000);
+if (database?.hostname !== '127.0.0.1' || !['15433', '15434'].includes(database.port)
+  || ![3000, 3001].includes(port) || !credentials) {
+  throw new Error('Configure a loopback test database and an isolated test credentials file.');
 }
 
 const app = await NestFactory.create(AppModule, { bodyParser: false, logger: ['error', 'warn'] });
@@ -28,5 +31,5 @@ await prisma.user.createMany({
   ],
 });
 await writeFile(credentials, JSON.stringify({ admin, supervisor, password }), { mode: 0o600 });
-await app.listen(3000, '127.0.0.1');
-console.log('Isolated school test API listening on 127.0.0.1:3000');
+await app.listen(port, '127.0.0.1');
+console.log(`Isolated school test API listening on 127.0.0.1:${port}`);

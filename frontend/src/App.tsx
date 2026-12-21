@@ -92,6 +92,7 @@ export default function App() {
   return <Routes>
     {!Capacitor.isNativePlatform() && <Route path="/" element={<Suspense fallback={<LoadingState />}><SchoolSite /></Suspense>} />}
     <Route path="/website/admin/*" element={<LegacySchoolAdminRedirect />} />
+    <Route path="/website/login" element={<Navigate to="/login" replace />} />
     <Route path="/website/*" element={<Suspense fallback={<LoadingState />}><SchoolSite /></Suspense>} />
     <Route path="*" element={<SchoolApplication />} />
   </Routes>;

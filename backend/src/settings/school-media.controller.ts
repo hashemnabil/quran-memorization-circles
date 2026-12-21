@@ -60,8 +60,11 @@ export class SchoolMediaController {
     if (!file || !file.buffer?.length || file.size > maximumFileSize) throw new BadRequestException('Invalid media file');
     const pdf = file.mimetype === 'application/pdf' && /\.pdf$/i.test(file.originalname)
       && file.buffer.subarray(0, 5).equals(Buffer.from('%PDF-'));
-    if (!pdf) this.uploads.assertAcceptable(file);
-    const media = pdf ? { file, extension: '.pdf', thumbnail: undefined } : await optimizeImage(file, 1800, true);
+    const mp4 = file.mimetype === 'video/mp4' && /\.mp4$/i.test(file.originalname)
+      && file.buffer.length >= 16 && file.buffer.toString('ascii', 4, 8) === 'ftyp'
+      && file.buffer.readUInt32BE(0) >= 16 && file.buffer.readUInt32BE(0) <= file.buffer.length;
+    if (!pdf && !mp4) this.uploads.assertAcceptable(file);
+    const media = pdf || mp4 ? { file, extension: mp4 ? '.mp4' : '.pdf', thumbnail: undefined } : await optimizeImage(file, 1800, true);
     const id = randomUUID();
     const objectKey = id + media.extension;
     const name = basename(file.originalname.replace(/\\/g, '/')).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 180);

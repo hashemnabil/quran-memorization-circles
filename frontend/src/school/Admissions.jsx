@@ -6,7 +6,7 @@ import { schoolPath } from './routes';
 
 const endpoint = '/school-admissions/';
 const statuses = { NEW: 'جديد', REVIEW: 'قيد المراجعة', ACCEPTED: 'مقبول', REJECTED: 'غير مقبول' };
-const types = { text: 'نص', tel: 'هاتف', email: 'بريد إلكتروني', date: 'تاريخ', textarea: 'نص طويل', select: 'قائمة خيارات' };
+const types = { text: 'نص', tel: 'هاتف', email: 'بريد إلكتروني', date: 'تاريخ', textarea: 'نص طويل', select: 'قائمة خيارات', attachment: 'وثيقة PDF' };
 const formKinds = { MEMORIZATION: 'تحفيظ', COURSE: 'دورة', CONTEST: 'مسابقة', PROGRAM: 'برنامج آخر' };
 export const isAdmissionPublic = route => ['apply', 'apply-form', 'apply-success', 'track'].includes(route);
 export const isAdmissionAdmin = route => ['admin-forms', 'admin-form-builder', 'admin-applications', 'admin-application'].includes(route);
@@ -25,12 +25,41 @@ function Status({ query }) {
   return query.isPending ? <p role="status">جارٍ التحميل…</p> : query.isError ? <p role="alert">تعذر الوصول إلى البيانات.</p> : null;
 }
 
-function MutationError({ mutation, message = 'تعذر حفظ البيانات. راجع الحقول وحاول مرة أخرى.' }) {
-  return mutation.isError ? <p role="alert">{message}</p> : null;
+function MutationError({ mutation, message = 'تعذّر إتمام العملية.' }) {
+  if (!mutation.isError) return null;
+  const { status, data } = mutation.error?.response ?? {};
+  let explanation = message;
+  if (status === 401) explanation = 'انتهت جلسة الدخول. سجّل الدخول مرة أخرى ثم أعد المحاولة.';
+  else if (status === 403) explanation = 'حسابك لا يملك صلاحية تنفيذ هذه العملية.';
+  else if (status === 404) explanation = 'العنصر غير متاح. حدّث الصفحة وتحقق من الرابط.';
+  else if ([400, 409, 429].includes(status) && typeof data?.message === 'string' && /[\u0600-\u06ff]/.test(data.message)) explanation = data.message;
+  else if (status === 409) explanation = 'تعذّر إتمام العملية بسبب تعارض. حدّث الصفحة ثم أعد المحاولة.';
+  else if (status === 429) explanation = 'تكررت المحاولة عدة مرات. انتظر دقيقة ثم أعد المحاولة.';
+  else if (status >= 500) explanation = 'تعذّر على الخادم إتمام العملية. أعد المحاولة بعد قليل.';
+  else if (!status) explanation = 'تعذّر الاتصال بالخادم. تحقق من الاتصال ثم أعد المحاولة.';
+  return <p role="alert">{explanation}{status && <> <small dir="ltr">(HTTP {status})</small></>}</p>;
 }
 
 function AdmissionLink({ route, id, children, className = 'btn outline' }) {
-  return <Link className={className} to={{ pathname: schoolPath(route), search: id ? '?id=' + encodeURIComponent(id) : '' }}>{children}</Link>;
+  const to = route === 'apply-form' && id ? publicFormPath(id) : { pathname: schoolPath(route), search: id ? '?id=' + encodeURIComponent(id) : '' };
+  return <Link className={className} to={to}>{children}</Link>;
+}
+
+const publicFormPath = id => schoolPath('apply') + '/' + encodeURIComponent(id);
+
+function ShareForm({ id, open }) {
+  const [status, setStatus] = useState('');
+  const url = new URL(publicFormPath(id), window.location.origin).href;
+  return <div className="actions">
+    <input aria-label="رابط التقديم العام" readOnly dir="ltr" value={url} onFocus={event => event.currentTarget.select()} />
+    <button className="btn outline" type="button" onClick={async () => {
+      try { await navigator.clipboard.writeText(url); setStatus('تم نسخ رابط التقديم.'); }
+      catch { setStatus('حدد الرابط وانسخه يدويًا.'); }
+    }}>نسخ الرابط</button>
+    <AdmissionLink route="apply-form" id={id}>فتح نموذج التقديم</AdmissionLink>
+    {!open && <small>افتح النموذج للزوار قبل مشاركة الرابط.</small>}
+    {status && <span role="status">{status}</span>}
+  </div>;
 }
 
 function Field({ field }) {
@@ -45,6 +74,8 @@ function Field({ field }) {
 }
 
 function ApplyForm({ form }) {
+  const fields = form.fields.filter(field => field.type !== 'attachment');
+  const documentField = form.fields.find(field => field.type === 'attachment');
   const navigate = useNavigate();
   const [attachmentError, setAttachmentError] = useState('');
   const submit = useMutation({
@@ -70,13 +101,16 @@ function ApplyForm({ form }) {
             reader.onload = () => resolve(String(reader.result).split(',')[1]);
             reader.readAsDataURL(file);
           }) : undefined;
-          submit.mutate({ answers: Object.fromEntries(form.fields.map(field => [field.key, data.get(field.key)])), consent: data.has('consent'), attachment });
+          submit.mutate({ answers: Object.fromEntries(fields.map(field => [field.key, data.get(field.key)])), consent: data.has('consent'), attachment });
         } catch {
           setAttachmentError('تعذّرت قراءة المرفق. حاول اختيار الملف مجددًا.');
         }
       }}>
-        <div className="formgrid">{form.fields.map(field => <Field key={field.key} field={field} />)}</div>
-        <label className="field">مستند PDF اختياري<input name="attachment" type="file" accept="application/pdf,.pdf" /></label>
+        <div className="formgrid">{fields.map(field => <Field key={field.key} field={field} />)}</div>
+        {documentField && <label className="field">{documentField.label} ({documentField.required ? 'مطلوب' : 'اختياري'})
+          <input name="attachment" type="file" required={documentField.required} accept="application/pdf,.pdf" />
+          <small>PDF بحد أقصى 2 ميبيبايت</small>
+        </label>}
         {attachmentError && <p role="alert">{attachmentError}</p>}
         <label className="check"><input required name="consent" type="checkbox" /> أوافق على معالجة البيانات لغرض الالتحاق.</label>
         <button className="btn" disabled={submit.isPending}>إرسال الطلب</button>
@@ -143,18 +177,21 @@ function PublicForms({ route, id }) {
 
 export function AdmissionPublic({ route }) {
   const [params] = useSearchParams();
+  const { pathname } = useLocation();
+  const sharedId = pathname.match(/^\/website\/apply\/([a-f0-9-]{36})\/?$/i)?.[1];
   return <section className="section"><div className="wrap">
-    {route === 'apply-success' ? <Receipt /> : route === 'track' ? <Track /> : <PublicForms route={route} id={params.get('id')} />}
+    {route === 'apply-success' ? <Receipt /> : route === 'track' ? <Track /> : <PublicForms route={route} id={sharedId ?? params.get('id')} />}
   </div></section>;
 }
 
 function FormBuilder({ initial }) {
   const [fields, setFields] = useState(initial?.fields ?? []);
+  const [validation, setValidation] = useState('');
   const navigate = useNavigate();
   const client = useQueryClient();
   const save = useMutation({
     mutationFn: data => initial ? api.patch(endpoint + 'manage/forms/' + initial.id, data) : api.post(endpoint + 'manage/forms', data),
-    onSuccess: async () => { await client.invalidateQueries({ queryKey: ['school-admissions'] }); navigate(schoolPath('admin-forms')); },
+    onSuccess: async ({ data }) => { await client.invalidateQueries({ queryKey: ['school-admissions'] }); navigate(schoolPath('admin-forms'), { state: { savedId: data.id } }); },
   });
   function updateField(index, patch) {
     setFields(previous => previous.map((field, i) => i === index ? { ...field, ...patch } : field));
@@ -169,10 +206,32 @@ function FormBuilder({ initial }) {
   return <form className="box" onSubmit={event => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    save.mutate({ title: data.get('title'), summary: data.get('summary'), open: data.has('open'),
-      kind: data.get('kind'), opensOn: data.get('opensOn'), closesOn: data.get('closesOn'),
+    const title = String(data.get('title')).trim();
+    const opensOn = data.get('opensOn');
+    const closesOn = data.get('closesOn');
+    save.reset();
+    setValidation('');
+    if (!title || fields.some(field => !field.label.trim())) {
+      setValidation('اكتب عنوان النموذج واسمًا لكل حقل.');
+      return;
+    }
+    if (opensOn && closesOn && opensOn > closesOn) {
+      setValidation('تاريخ الإغلاق يجب أن يكون في يوم الفتح أو بعده.');
+      return;
+    }
+    const prepared = fields.map(field => ({ ...field, label: field.label.trim(), options: field.type === 'select'
+      ? (Array.isArray(field.options) ? field.options : field.options.split('\n')).map(option => option.trim()).filter(Boolean) : [] }));
+    const invalidSelect = prepared.find(field => field.type === 'select'
+      && (!field.options.length || field.options.length > 25 || field.options.some(option => option.length > 100)
+        || new Set(field.options).size !== field.options.length));
+    if (invalidSelect) {
+      setValidation(`راجع حقل «${invalidSelect.label}». أدخل من خيار واحد إلى 25 خيارًا مختلفًا، كل خيار في سطر وبحد أقصى 100 حرف.`);
+      return;
+    }
+    save.mutate({ title, summary: data.get('summary'), open: data.has('open'),
+      kind: data.get('kind'), opensOn, closesOn,
       capacity: data.get('capacity') ? Number(data.get('capacity')) : null, waitlist: data.has('waitlist'),
-      fields: fields.map(field => ({ ...field, options: (Array.isArray(field.options) ? field.options : field.options.split('\n')).map(option => option.trim()).filter(Boolean) })),
+      fields: prepared,
     });
   }}>
     <h1>{initial ? 'تحرير نموذج الالتحاق' : 'إنشاء نموذج التحاق'}</h1>
@@ -189,7 +248,8 @@ function FormBuilder({ initial }) {
     {fields.map((field, index) => <div className="box" key={field.key}>
       <label className="field">اسم الحقل<input value={field.label} maxLength={120} required onChange={event => updateField(index, { label: event.target.value })} /></label>
       <label className="field">نوع الحقل<select value={field.type} onChange={event => updateField(index, { type: event.target.value })}>
-        {Object.entries(types).map(([value, description]) => <option key={value} value={value}>{description}</option>)}
+        {Object.entries(types).map(([value, description]) => <option key={value} value={value}
+          disabled={value === 'attachment' && fields.some(item => item.key !== field.key && item.type === 'attachment')}>{description}</option>)}
       </select></label>
       {field.type === 'select' && <label className="field">كل خيار في سطر<textarea value={Array.isArray(field.options) ? field.options.join('\n') : field.options} required onChange={event => updateField(index, { options: event.target.value })} /></label>}
       <label className="check"><input type="checkbox" checked={field.required} onChange={event => updateField(index, { required: event.target.checked })} /> مطلوب</label>
@@ -205,11 +265,13 @@ function FormBuilder({ initial }) {
     <label className="check"><input name="open" type="checkbox" defaultChecked={initial?.open} /> فتح النموذج للزوار</label>
     <label className="check"><input name="waitlist" type="checkbox" defaultChecked={initial?.waitlist} /> السماح بطلبات انتظار إضافية</label>
     <button className="btn" disabled={save.isPending || !fields.length}>حفظ النموذج</button>
-    <MutationError mutation={save} />
+    {validation && <p role="alert">{validation}</p>}
+    <MutationError mutation={save} message="تعذّر حفظ نموذج الالتحاق." />
   </form>;
 }
 
 function ManageForms({ id, editing }) {
+  const { state } = useLocation();
   const query = useAdmissionQuery(editing && id ? 'manage/forms/' + encodeURIComponent(id) : 'manage/forms', !editing || Boolean(id));
   const client = useQueryClient();
   const [removing, setRemoving] = useState(null);
@@ -224,6 +286,9 @@ function ManageForms({ id, editing }) {
   }
   return <>
     <div className="section-title"><h1>نماذج الالتحاق</h1><AdmissionLink route="admin-form-builder">إنشاء نموذج</AdmissionLink></div>
+    {state?.savedId && query.data?.some(form => form.id === state.savedId) && <section className="box">
+      <h2>رابط نموذج التقديم</h2><ShareForm key={state.savedId} id={state.savedId} open={query.data.find(form => form.id === state.savedId).open} />
+    </section>}
     <Status query={query} />
     {removing && <div className="box" role="alertdialog" aria-label="تأكيد الحذف">
       <p>حذف النموذج؟</p><button className="btn" disabled={remove.isPending} onClick={() => remove.mutate(removing)}>تأكيد الحذف</button>{' '}
@@ -232,7 +297,8 @@ function ManageForms({ id, editing }) {
     </div>}
     <div className="tablewrap"><table><thead><tr><th>النموذج</th><th>النوع</th><th>الحالة</th><th>الإجراءات</th></tr></thead>
       <tbody>{query.data?.map(form => <tr key={form.id}><td>{form.title}</td><td>{formKinds[form.kind]}</td><td>{form.open ? 'مفتوح وفق الجدول' : 'مغلق'}</td>
-        <td><div className="actions"><AdmissionLink route="admin-form-builder" id={form.id}>تعديل</AdmissionLink><button className="btn outline" onClick={() => { remove.reset(); setRemoving(form.id); }}>حذف</button></div></td>
+        <td><div className="actions"><AdmissionLink route="admin-form-builder" id={form.id}>تعديل</AdmissionLink><button className="btn outline" onClick={() => { remove.reset(); setRemoving(form.id); }}>حذف</button></div>
+          <details><summary>رابط التقديم</summary><ShareForm id={form.id} open={form.open} /></details></td>
       </tr>)}</tbody></table></div>
   </>;
 }
@@ -276,6 +342,7 @@ function ReviewApplication({ id }) {
   const client = useQueryClient();
   const path = 'manage/applications/' + encodeURIComponent(id ?? '');
   const query = useAdmissionQuery(path, Boolean(id));
+  const [selectedStatus, setSelectedStatus] = useState(null);
   const download = useMutation({
     mutationFn: async () => {
       const { data } = await api.get(endpoint + path + '/attachment', { responseType: 'blob' });
@@ -294,24 +361,25 @@ function ReviewApplication({ id }) {
   if (!id) return <p>اختر طلبًا من قائمة الطلبات.</p>;
   if (!query.isSuccess) return <Status query={query} />;
   const item = query.data;
+  const status = selectedStatus ?? item.status;
   return <div className="split">
     <div className="box"><h1>مراجعة طلب الالتحاق</h1><h3>{item.title}</h3>
       <dl>{item.answers.map((answer, index) => <div key={index}><dt><strong>{answer.label}</strong></dt><dd>{answer.value || '—'}</dd></div>)}</dl>
       {item.hasAttachment && <button className="btn outline" type="button" disabled={download.isPending} onClick={() => download.mutate()}>تنزيل المرفق الخاص</button>}
-      <MutationError mutation={download} />
+      <MutationError mutation={download} message="تعذّر تنزيل المرفق." />
     </div>
     <form className="box" onSubmit={event => {
       event.preventDefault();
       const values = new FormData(event.currentTarget);
       save.mutate({ status: values.get('status'), instruction: values.get('instruction'), internalNote: values.get('internalNote') });
     }}>
-      <label className="field">الحالة<select name="status" defaultValue={item.status}>
+      <label className="field">الحالة<select name="status" value={status} onChange={event => setSelectedStatus(event.target.value)}>
         {Object.entries(statuses).map(([id, description]) => <option key={id} value={id}>{description}</option>)}
       </select></label>
-      <label className="field">تعليمات تظهر للمتقدم<textarea name="instruction" maxLength={1000} defaultValue={item.instruction} /></label>
+      <label className="field">{status === 'ACCEPTED' ? 'ملاحظة القبول للمتقدّم (مطلوبة)' : 'ملاحظة تظهر للمتقدّم'}<textarea name="instruction" required={status === 'ACCEPTED'} maxLength={1000} defaultValue={item.instruction} /></label>
       <label className="field">ملاحظات الإدارة الخاصة<textarea name="internalNote" maxLength={2000} defaultValue={item.internalNote} /></label>
       <button className="btn" disabled={save.isPending}>حفظ الحالة</button>
-      <MutationError mutation={save} />
+      <MutationError mutation={save} message="تعذّر حفظ حالة الطلب." />
       {save.isSuccess && <p className="success" role="status">تم حفظ الحالة.</p>}
     </form>
   </div>;

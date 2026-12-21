@@ -35,8 +35,8 @@ test('public listing and detail constrain visibility before reading content', as
   assert.deepEqual(await controller.published({ kind: SchoolContentKind.NEWS, category: 'School' }), { items: [], categories: [] });
   await assert.rejects(controller.detail('draft'), NotFoundException);
   assert.deepEqual(filters, [
-    { kind: 'NEWS', published: true, category: 'School' },
-    { kind: 'NEWS', published: true },
+    { kind: 'NEWS', published: true, category: { not: { startsWith: 'section:' } }, AND: [{ category: 'School' }] },
+    { kind: 'NEWS', published: true, category: { not: { startsWith: 'section:' } } },
     { id: 'draft', published: true },
   ]);
 });

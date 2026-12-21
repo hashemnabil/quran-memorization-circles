@@ -1,14 +1,22 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { isEmail } from 'class-validator';
+import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { PrismaService } from '../prisma/prisma.service';
+
+function brevoMessageKey(id: string) {
+  const hex = createHash('sha256').update(id).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
 
 @Injectable()
 export class SchoolNewsletterService {
   constructor(private readonly prisma: PrismaService, private readonly config: ConfigService) {}
 
   isEnabled(): boolean {
+    if (this.config.get<string>('SCHOOL_NEWSLETTER_ENABLED') !== 'true') return false;
     try {
       this.transport();
       this.safeLink('confirm', 'probe');
@@ -33,27 +41,48 @@ export class SchoolNewsletterService {
 
   private transport() {
     const local = this.config.get<string>('SCHOOL_NEWSLETTER_TEST_DIR');
-    if (this.config.get('NODE_ENV') !== 'production' && local) return { local, key: undefined, from: undefined };
+    if (this.config.get('NODE_ENV') !== 'production' && local) return { provider: 'local', local } as const;
+    const from = this.config.get<string>('SCHOOL_NEWSLETTER_FROM')?.trim();
+    const brevoKey = this.config.get<string>('SCHOOL_NEWSLETTER_BREVO_KEY')?.trim();
+    if (brevoKey) {
+      if (!from || !isEmail(from)) throw new ServiceUnavailableException('A verified Brevo sender email is required');
+      const name = this.config.get<string>('SCHOOL_NEWSLETTER_FROM_NAME')?.trim();
+      return { provider: 'brevo', key: brevoKey, from, name } as const;
+    }
     const key = this.config.get<string>('SCHOOL_NEWSLETTER_RESEND_KEY');
-    const from = this.config.get<string>('SCHOOL_NEWSLETTER_FROM');
     if (!key || !from) throw new ServiceUnavailableException('Newsletter sending is not configured');
-    return { local: undefined, key, from };
+    return { provider: 'resend', key, from } as const;
   }
 
   async send(to: string, subject: string, text: string, id: string, unsubscribe?: string) {
-    const { local, key, from } = this.transport();
-    if (local) {
-      await mkdir(local, { recursive: true });
-      await writeFile(resolve(local, id + '.json'), JSON.stringify({ to, subject, text, unsubscribe }), { flag: 'wx', mode: 0o600 })
+    const transport = this.transport();
+    if (transport.provider === 'local') {
+      await mkdir(transport.local, { recursive: true });
+      await writeFile(resolve(transport.local, id + '.json'), JSON.stringify({ to, subject, text, unsubscribe }), { flag: 'wx', mode: 0o600 })
         .catch(error => { if (error.code !== 'EEXIST') throw error; });
       return;
     }
+    const messageHeaders = unsubscribe ? { 'List-Unsubscribe': '<' + unsubscribe + '>' } : {};
+    if (transport.provider === 'brevo') {
+      const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST', signal: AbortSignal.timeout(10000), redirect: 'error',
+        headers: { 'api-key': transport.key, 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          sender: { email: transport.from, name: transport.name }, to: [{ email: to }], subject, textContent: text,
+          headers: { ...messageHeaders, idempotencyKey: brevoMessageKey(id) },
+        }),
+      });
+      if (response.ok) { await response.body?.cancel(); return; }
+      const failure = await response.json().catch(() => null) as { code?: string; message?: string } | null;
+      if (failure?.code === 'duplicate_parameter' && /idempotency/i.test(failure.message ?? '')) return;
+      throw new Error('Newsletter delivery failed');
+    }
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST', signal: AbortSignal.timeout(10000),
-      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', 'Idempotency-Key': id },
+      headers: { Authorization: 'Bearer ' + transport.key, 'Content-Type': 'application/json', 'Idempotency-Key': id },
       body: JSON.stringify({
-        from, to: [to], subject, text,
-        ...(unsubscribe && { headers: { 'List-Unsubscribe': '<' + unsubscribe + '>' } }),
+        from: transport.from, to: [to], subject, text,
+        ...(unsubscribe && { headers: messageHeaders }),
       }),
     });
     await response.body?.cancel();
@@ -65,7 +94,8 @@ export class SchoolNewsletterService {
   }
 
   async dispatch(campaignId: string) {
-    this.transport();
+    if (!this.isEnabled()) throw new ServiceUnavailableException('Newsletter sending is paused');
+    const transport = this.transport();
     const campaign = await this.prisma.schoolNewsletterCampaign.findUniqueOrThrow({ where: { id: campaignId } });
     const recipients = await this.prisma.schoolNewsletterSubscription.findMany({
       where: { confirmedAt: { not: null }, unsubscribedAt: null, deliveries: { none: { campaignId } } },
@@ -74,7 +104,7 @@ export class SchoolNewsletterService {
     if (recipients.length) await this.prisma.schoolNewsletterDelivery.createMany({
       data: recipients.map(({ id }) => ({ campaignId, subscriberId: id })), skipDuplicates: true,
     });
-    const deadline = new Date(Date.now() - 20 * 3600000);
+    const deadline = new Date(Date.now() - (transport.provider === 'brevo' ? 14 * 60000 : 20 * 3600000));
     const stalled = new Date(Date.now() - 60000);
     const jobs = await this.prisma.schoolNewsletterDelivery.findMany({
       where: {

@@ -1,3 +1,4 @@
+import { useSchoolIdentity } from '@/school/useSchoolIdentity';
 import '@/styles/school-login.css';
 import { compactSchoolPhoto, schoolPhoto, schoolPhotoCompactMedia } from '@/config/school-photos';
 import { flushSync } from 'react-dom';
@@ -20,6 +21,7 @@ const DONATION_CACHE_KEY = 'qc.publicDonationInfo';
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const { logo } = useSchoolIdentity();
   const location = useLocation();
   const [passwordRequestOpen, setPasswordRequestOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(() => new URLSearchParams(window.location.search).get('support') === '1');
@@ -54,7 +56,7 @@ export default function LoginPage() {
       </picture>
       <div className="school-login-shell">
         <header className="school-login-brand">
-          <img src="/onboarding/school-emblem-transparent.png" alt="شعار المدرسة" width={120} height={120} />
+          <img src={logo} onError={event => { if (!event.currentTarget.src.endsWith(DEFAULT_SCHOOL_LOGO)) event.currentTarget.src = DEFAULT_SCHOOL_LOGO; }} alt="شعار المدرسة" width={120} height={120} />
           <h1>مدرسة عبدالله بن عمر</h1>
           <p>رحلتك مع القرآن.. خطوة كل يوم</p>
         </header>

@@ -33,7 +33,8 @@
 
 .brand-mark > img { width: 100%; height: 100%; object-fit: contain; }
 .hero-inner:not(:has(.hero-photo)) { grid-template-columns: minmax(0, 1fr); }
-.hero-photo { background: var(--ivory); }
+.hero-photo { background: var(--ivory); overflow: hidden; }
+.hero-photo > picture { position: absolute; inset: 0; border-radius: inherit; }
 
 :is([data-school-route="home"], [data-school-route="about"]) section:has([data-empty-school-section]) { display: none; }
 .school-skeleton { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 1rem; }

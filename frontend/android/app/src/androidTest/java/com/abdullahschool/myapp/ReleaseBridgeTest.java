@@ -112,7 +112,12 @@ public class ReleaseBridgeTest {
                 awaitWelcomePhoto(instrumentation, activity, photo);
             }
             awaitWebValue(instrumentation, activity,
-                "document.querySelector('.school-login-photo')?.naturalWidth", "1600");
+                "(() => { const photo = document.querySelector('.school-login-photo'); "
+                + "if (!photo?.naturalWidth) return false; "
+                + "const mobile = matchMedia('(max-width: 640px)').matches; "
+                + "const file = mobile ? 'login-background-mobile.webp' : 'login-background.webp'; "
+                + "return new URL(photo.currentSrc).pathname === '/onboarding/' + file "
+                + "&& photo.naturalWidth === (mobile ? 1000 : 1440); })()", "true");
             instrumentation.runOnMainSync(() -> activity.getBridge().getWebView().requestFocus());
             evaluate(instrumentation, activity, "const username=document.getElementById('video-login-username');username.value='keyboard-smoke';username.focus()");
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER);

@@ -1,9 +1,10 @@
 import { useSchoolIdentity } from './useSchoolIdentity';
+import { contactHref } from './contactLinks';
+import { SocialLinks } from './SocialLinks';
 import { Fragment, createElement, useCallback, useEffect, useLayoutEffect, useReducer, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { IconPost, IconCamera, IconSettings, IconClipboard } from '@/components/ui/Icons';
-import referencePhoto from '../school-preview/3c216b8c071f.jpg?url';
 import interactionsCss from './interactions.css?inline';
 import approvedCss from '../school-preview/design.css?inline';
 import { createSchoolDesign } from './design';
@@ -35,7 +36,7 @@ const eventProps = {
 const propertyNames = {
   class: 'className', for: 'htmlFor', tabindex: 'tabIndex', readonly: 'readOnly',
   maxlength: 'maxLength', colspan: 'colSpan', rowspan: 'rowSpan', autocomplete: 'autoComplete',
-  autofocus: 'autoFocus', viewbox: 'viewBox', inputmode: 'inputMode',
+  autofocus: 'autoFocus', viewbox: 'viewBox', inputmode: 'inputMode', srcset: 'srcSet',
 };
 const booleanAttributes = new Set(['disabled', 'required', 'multiple', 'readonly', 'hidden', 'autofocus', 'download']);
 
@@ -64,7 +65,17 @@ function renderNode(node, key, invoke, managed) {
     props.loading = 'eager';
     props.decoding = 'async';
     props.onLoad = event => { event.currentTarget.dataset.loaded = 'true'; };
-    props.onError = event => { delete event.currentTarget.dataset.loaded; };
+    props.onError = event => {
+      const image = event.currentTarget;
+      delete image.dataset.loaded;
+      if (image.closest('.hero-photo')) {
+        const url = new URL(image.currentSrc || image.src);
+        if (!url.searchParams.has('size')) {
+          url.searchParams.set('size', 'thumb');
+          image.src = url.href;
+        }
+      }
+    };
   }
   for (const { name, value } of node.attributes) {
     if (eventProps[name]) {
@@ -162,10 +173,20 @@ function useSchoolMetadata(route, configuration, pageLabel) {
 function setPublishedImage(container, id) {
   if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/i.test(id)) return;
   const image = container.ownerDocument.createElement('img');
-  image.src = schoolMediaUrl('/api/school-media/files/' + id, container.classList.contains('brand-mark'));
+  const path = '/api/school-media/files/' + id;
+  const logo = container.classList.contains('brand-mark');
+  image.src = schoolMediaUrl(path, logo);
   image.alt = '';
   image.setAttribute('data-published-image', '');
-  container.append(image);
+  if (logo) container.append(image);
+  else {
+    const picture = container.ownerDocument.createElement('picture');
+    const source = container.ownerDocument.createElement('source');
+    source.media = '(max-width: 520px)';
+    source.srcset = schoolMediaUrl(path, true);
+    picture.append(source, image);
+    container.append(picture);
+  }
 }
 
 function customizeHeader(template, configuration) {
@@ -215,13 +236,26 @@ function DesignElements({ html, invoke, managed, header, blocks, heroMediaId, co
   });
   const contacts = [...template.content.querySelectorAll('.contactline')];
   const values = [copy?.contactAddress, copy?.contactEmail, copy?.contactPhone];
+  const kinds = ['address', 'email', 'phone'];
   contacts.forEach((node, index) => {
     const text = node.querySelector('strong');
-    if (text && values[index]) text.textContent = values[index];
-    else node.remove();
+    const value = values[index];
+    if (!text || !value) { node.remove(); return; }
+    text.textContent = value;
+    const href = contactHref(kinds[index], value);
+    if (href) {
+      const link = template.ownerDocument.createElement('a');
+      link.href = href;
+      node.replaceWith(link);
+      link.append(node);
+    }
   });
   const hero = template.content.querySelector('.hero-photo');
-  if (hero && heroMediaId) { hero.replaceChildren(); setPublishedImage(hero, heroMediaId); }
+  if (hero && heroMediaId) {
+    hero.className = 'hero-photo';
+    hero.replaceChildren();
+    setPublishedImage(hero, heroMediaId);
+  }
   else hero?.remove();
   if (blocks?.length) {
     const elements = Array.from(template.content.children);
@@ -245,8 +279,12 @@ function PublicSchoolLayout({ design, route, invoke, configuration }) {
         <DesignElements html={design.publicHeading(route, '')} invoke={invoke} />
         {service}
         {route === 'contact' && <div className="wrap">
-          {[configuration?.contactAddress, configuration?.contactEmail, configuration?.contactPhone]
-            .filter(Boolean).map(value => <p key={value}>{value}</p>)}
+          {Object.entries({ address: configuration?.contactAddress, email: configuration?.contactEmail, phone: configuration?.contactPhone })
+            .filter(([, value]) => value).map(([kind, value]) => {
+              const href = contactHref(kind, value);
+              return <p key={kind}>{href ? <a className="link" href={href}>{value}</a> : value}</p>;
+            })}
+          <SocialLinks links={configuration?.socialLinks} />
         </div>}
       </> : collection ? <>
         <DesignElements html={design.publicHeading(route, collection.title)} invoke={invoke} />
@@ -268,7 +306,8 @@ function PublicSchoolLayout({ design, route, invoke, configuration }) {
       {route === 'home' && configuration?.sections?.filter(section => section.visible).map(section =>
         <PublishedContentSection key={section.id} section={section} />)}
     </main>
-    <DesignElements html={design.publicFooter()} invoke={invoke} header={configuration} copy={configuration} />
+    <DesignElements html={design.publicFooter().replace('</footer>', '<div class="wrap" data-school-content-slot></div></footer>')} invoke={invoke} header={configuration} copy={configuration}
+      managed={<div className="wrap"><SocialLinks links={configuration?.socialLinks} /></div>} />
   </>;
 }
 
@@ -367,7 +406,7 @@ function SchoolDocument({ root, route, navigate }) {
     return () => root.removeEventListener('keydown', escape);
   }, [root]);
   return <>
-    <style>{scopedCss + ':host{--school-reference-photo:url("' + referencePhoto + '")}' + interactionsCss}</style>
+    <style>{scopedCss + interactionsCss}</style>
     <div id="root" data-school-route={route} key={route + revision}>
       {route.startsWith('admin')
         ? <SchoolAdministration route={route} />

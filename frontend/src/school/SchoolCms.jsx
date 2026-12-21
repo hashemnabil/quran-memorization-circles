@@ -4,6 +4,7 @@ import { api } from '@/lib/api';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ContentManagement } from './ManagedContent';
 import { schoolMediaUrl } from './SchoolMedia';
+import { socialPlatforms } from './SocialLinks';
 
 const cmsKey = ['school-cms'];
 const base = '/school-cms/';
@@ -137,6 +138,21 @@ function ConfigEditor({ route, item }) {
         <textarea maxLength={500} value={draft[key] ?? ''} onChange={event => field(key, event.target.value)} />
       </label>)}
     </div>}
+    {route === 'admin-settings' && <fieldset className="box">
+      <legend>روابط منصات التواصل</legend>
+      {(draft.socialLinks ?? []).map((link, index, links) => {
+        const change = patch => field('socialLinks', links.map((entry, position) => position === index ? { ...entry, ...patch } : entry));
+        return <div className="formgrid" key={index}>
+          <label>المنصة<select value={link.platform} onChange={event => change({ platform: event.target.value })}>
+            {Object.entries(socialPlatforms).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          </select></label>
+          <label>اسم الحساب أو المنصة<input maxLength={60} value={link.label} onChange={event => change({ label: event.target.value })} /></label>
+          <label>رابط الحساب<input type="url" dir="ltr" required pattern="https://.+" maxLength={500} value={link.url} onChange={event => change({ url: event.target.value })} placeholder="https://" /></label>
+          <button type="button" className="btn outline" onClick={() => field('socialLinks', links.filter((_, position) => position !== index))}>إزالة الرابط</button>
+        </div>;
+      })}
+      <button type="button" className="btn outline" disabled={(draft.socialLinks?.length ?? 0) >= 20} onClick={() => field('socialLinks', [...(draft.socialLinks ?? []), { platform: 'whatsapp', label: '', url: '' }])}>إضافة رابط</button>
+    </fieldset>}
     {route === 'admin-builder' && <>
       <div className="section-title"><h1>أقسام المحتوى</h1><button type="button" className="btn" disabled={draft.sections.length >= 40} onClick={() => field('sections', [...draft.sections, { id: crypto.randomUUID(), title: '', description: '', visible: true }])}>إضافة قسم</button></div>
       <Arrangement items={draft.sections} saved={item.draft.sections} name="الأقسام المضافة" custom onChange={items => field('sections', items)} />

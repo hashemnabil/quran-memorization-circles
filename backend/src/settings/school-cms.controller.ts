@@ -1,7 +1,7 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, Patch, Post } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUrl, IsUUID, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { Public, Roles } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -32,7 +32,15 @@ class ContentSection {
   @Transform(booleanValue) @IsBoolean() visible!: boolean;
 }
 
+class SocialLink {
+  @IsIn(['whatsapp', 'facebook', 'instagram', 'tiktok', 'x', 'youtube', 'telegram', 'other']) platform!: string;
+  @Transform(trim) @IsString() @MaxLength(60) label!: string;
+  @Transform(trim) @MaxLength(500) @IsUrl({ protocols: ['https'], require_protocol: true, disallow_auth: true }) url!: string;
+}
+
 class SiteConfigDraft extends SiteConfigRevision {
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @ValidateNested({ each: true })
+  @Type(() => SocialLink) socialLinks?: SocialLink[];
   @IsOptional() @IsArray() @ArrayMaxSize(40) @ValidateNested({ each: true })
   @Type(() => ContentSection) sections?: ContentSection[];
   @Transform(trim) @IsString() @MinLength(1) @MaxLength(120) name!: string;

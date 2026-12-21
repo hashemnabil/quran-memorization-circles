@@ -1,4 +1,6 @@
 import { useSchoolIdentity } from './useSchoolIdentity';
+import { contactHref } from './contactLinks';
+import { SocialLinks } from './SocialLinks';
 import { Fragment, createElement, useCallback, useEffect, useLayoutEffect, useReducer, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -234,10 +236,19 @@ function DesignElements({ html, invoke, managed, header, blocks, heroMediaId, co
   });
   const contacts = [...template.content.querySelectorAll('.contactline')];
   const values = [copy?.contactAddress, copy?.contactEmail, copy?.contactPhone];
+  const kinds = ['address', 'email', 'phone'];
   contacts.forEach((node, index) => {
     const text = node.querySelector('strong');
-    if (text && values[index]) text.textContent = values[index];
-    else node.remove();
+    const value = values[index];
+    if (!text || !value) { node.remove(); return; }
+    text.textContent = value;
+    const href = contactHref(kinds[index], value);
+    if (href) {
+      const link = template.ownerDocument.createElement('a');
+      link.href = href;
+      node.replaceWith(link);
+      link.append(node);
+    }
   });
   const hero = template.content.querySelector('.hero-photo');
   if (hero && heroMediaId) {
@@ -268,8 +279,12 @@ function PublicSchoolLayout({ design, route, invoke, configuration }) {
         <DesignElements html={design.publicHeading(route, '')} invoke={invoke} />
         {service}
         {route === 'contact' && <div className="wrap">
-          {[configuration?.contactAddress, configuration?.contactEmail, configuration?.contactPhone]
-            .filter(Boolean).map(value => <p key={value}>{value}</p>)}
+          {Object.entries({ address: configuration?.contactAddress, email: configuration?.contactEmail, phone: configuration?.contactPhone })
+            .filter(([, value]) => value).map(([kind, value]) => {
+              const href = contactHref(kind, value);
+              return <p key={kind}>{href ? <a className="link" href={href}>{value}</a> : value}</p>;
+            })}
+          <SocialLinks links={configuration?.socialLinks} />
         </div>}
       </> : collection ? <>
         <DesignElements html={design.publicHeading(route, collection.title)} invoke={invoke} />
@@ -291,7 +306,8 @@ function PublicSchoolLayout({ design, route, invoke, configuration }) {
       {route === 'home' && configuration?.sections?.filter(section => section.visible).map(section =>
         <PublishedContentSection key={section.id} section={section} />)}
     </main>
-    <DesignElements html={design.publicFooter()} invoke={invoke} header={configuration} copy={configuration} />
+    <DesignElements html={design.publicFooter().replace('</footer>', '<div class="wrap" data-school-content-slot></div></footer>')} invoke={invoke} header={configuration} copy={configuration}
+      managed={<div className="wrap"><SocialLinks links={configuration?.socialLinks} /></div>} />
   </>;
 }
 

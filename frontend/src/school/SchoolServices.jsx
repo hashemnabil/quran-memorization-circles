@@ -1,3 +1,4 @@
+import { contactHref } from './contactLinks';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -167,8 +168,11 @@ function ContactInformation() {
     <h3>معلومات التواصل</h3>
     {settings.isError && <p role="alert">تعذّر تحميل معلومات التواصل.</p>}
     {settings.data && <dl>
-      {[[ 'العنوان', settings.data.address ], [ 'الهاتف', settings.data.phone ], [ 'البريد الإلكتروني', settings.data.email ]]
-        .filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      {[[ 'address', 'العنوان', settings.data.address ], [ 'phone', 'الهاتف', settings.data.phone ], [ 'email', 'البريد الإلكتروني', settings.data.email ]]
+        .filter(([, , value]) => value).map(([kind, label, value]) => {
+          const href = contactHref(kind, value);
+          return <div key={kind}><dt>{label}</dt><dd>{href ? <a className="link" href={href}>{value}</a> : value}</dd></div>;
+        })}
     </dl>}
     <Link to="/website/support" className="link">الدعم الفني ←</Link>
   </>;

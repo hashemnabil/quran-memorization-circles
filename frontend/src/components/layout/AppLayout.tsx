@@ -346,7 +346,7 @@ export default function AppLayout() {
             </div>
 
 
-            <NavLink
+            {user.role !== 'SUPERVISOR' && <><NavLink
               to="/chat"
               className="app-icon-button relative"
               aria-label="المحادثات"
@@ -370,7 +370,7 @@ export default function AppLayout() {
                   {badges.notifications > 9 ? '9+' : badges.notifications}
                 </span>
               )}
-            </NavLink>
+            </NavLink></>}
 
             <div ref={accountMenu} className="relative">
               <button

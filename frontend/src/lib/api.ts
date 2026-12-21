@@ -10,6 +10,7 @@ import { credentialStorage } from './credential-storage';
 import { createSessionStore } from './session-store';
 import { assertNoPendingWrites } from './account-cleanup';
 import { readActiveIdentity } from './active-identity';
+import { supervisorCanRequest } from './supervisor-access';
 import { syncPendingAvatar } from './pending-avatar';
 import { syncStudentPhotos } from './pending-student-photos';
 import { syncPendingCover } from './pending-cover';
@@ -226,6 +227,9 @@ api.interceptors.request.use(async (config) => {
     return config;
   }
   await tokenStore.ready();
+  if (readActiveIdentity()?.role === 'SUPERVISOR' && !supervisorCanRequest(config.method ?? 'get', config.url ?? '')) {
+    throw Object.assign(new Error('صلاحية المشرف للعرض فقط'), { localWriteRejected: true });
+  }
   if (config.url && /^\/(?:students|courses|circles|teachers|exams|recitations|media-activities|transfers|suspensions|preparations)\/[0-9a-f-]{36}(?:\/.*)?$/i.test(config.url)) {
     const owner = readActiveIdentity()?.id;
     if (owner) {

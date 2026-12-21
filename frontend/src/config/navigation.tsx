@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { canVisitStudentRoute } from '@/lib/student-route-policy';
+import { supervisorCanVisit } from '@/lib/supervisor-access';
 import type { Role } from '@/types';
 import {
   IconCamera,
@@ -195,7 +196,7 @@ export function navigationFor(role: Role): NavGroup[] {
   const items = new Map(NAV_GROUPS.flatMap(group => group.items).map(item => [item.to, item]));
   return SECTION_PATHS.map(([title, paths]) => ({ title, items: paths.flatMap(path => {
     const item = items.get(path);
-    return item && item.roles.includes(role) ? [item] : [];
+    return item && item.roles.includes(role) && (role !== 'SUPERVISOR' || supervisorCanVisit(path)) ? [item] : [];
   }) })).filter(group => group.items.length > 0);
 }
 
@@ -233,6 +234,7 @@ export function rolesForPath(path?: string | null): Role[] | null {
 export function canOpenPath(role: Role, path?: string | null): boolean {
   if (role === 'FOUNDER') return true;
   if (role === 'STUDENT') return !!path && canVisitStudentRoute(path.split(/[?#]/)[0].replace(/\/+$/, '') || '/');
+  if (role === 'SUPERVISOR') return !!path && supervisorCanVisit(path);
   const roles = rolesForPath(path);
   return roles === null ? true : roles.includes(role);
 }

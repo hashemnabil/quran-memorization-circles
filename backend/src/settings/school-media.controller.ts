@@ -139,6 +139,16 @@ export class SchoolMediaController {
       where: { id, deletedAt: null, ...(publicOnly ? { published: true } : {}) },
     });
     if (!item) throw new NotFoundException();
+    const canRevalidate = publicOnly && item.mime.startsWith('image/');
+    if (canRevalidate) {
+      const etag = `W/"school-${item.id}-${item.updatedAt.getTime()}-${thumbnail ? 'thumb' : 'full'}"`;
+      response.set({ ETag: etag, 'Cache-Control': 'public, max-age=0, must-revalidate' });
+      const matches = response.req.get('If-None-Match')?.split(',').some(value => {
+        const candidate = value.trim();
+        return candidate === '*' || candidate.replace(/^W\//, '') === etag.slice(2);
+      });
+      if (matches) { response.status(304).end(); return; }
+    }
     let file: Buffer | undefined;
     if (thumbnail && item.mime === 'image/webp') {
       try { file = await this.storage.read(item.storage, item.objectKey + '.thumb.webp'); }
@@ -148,7 +158,8 @@ export class SchoolMediaController {
     }
     file ??= await this.storage.read(item.storage, item.objectKey);
     response.set({
-      'Content-Type': item.mime, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store',
+      'Content-Type': item.mime, 'X-Content-Type-Options': 'nosniff',
+      ...(!canRevalidate && { 'Cache-Control': 'private, no-store' }),
     });
     if (item.mime === 'application/pdf') {
       response.set('Content-Disposition', `attachment; filename="document.pdf"; filename*=UTF-8''${encodeURIComponent(item.name).replace(/['()]/g, character => '%' + character.charCodeAt(0).toString(16))}`);

@@ -43,6 +43,8 @@
                     android:scheme="https"
                     android:host="quranschoolps.com"
                     android:pathPrefix="/chat" />
+                <data android:scheme="https" android:host="quranschoolps.com" android:path="/community/posts" />
+                <data android:scheme="https" android:host="quranschoolps.com" android:path="/community/school" />
             </intent-filter>
 
             <intent-filter>

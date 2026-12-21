@@ -14,11 +14,17 @@ const items = [
 export default function MobileNavigation() {
   const { pathname } = useLocation();
   const userId = useAuthStore(state => state.user?.id);
+  const supervisor = useAuthStore(state => state.user?.role === 'SUPERVISOR');
   const active = activeMobileSection(pathname, userId);
+  const visible = supervisor ? [
+    { to: '/circles', label: 'الحلقات', Icon: IconSchool },
+    { to: '/students', label: 'بيانات الطلاب', Icon: IconUser },
+    { to: '/students/achievements', label: 'الإنجازات', Icon: IconPost },
+  ] : items;
   return <nav aria-label="التنقل الرئيسي للجوال" className="mobile-navigation school-mobile-navigation" dir="rtl">
-    {items.map(({ section, to, label, Icon }) => <Link key={section} to={to}
-      aria-current={section === active ? 'page' : undefined}>
-      <Icon aria-hidden="true" size={21} /><span>{label}</span>
+    {visible.map(item => <Link key={item.to} to={item.to}
+      aria-current={('section' in item ? item.section === active : pathname === item.to) ? 'page' : undefined}>
+      <item.Icon aria-hidden="true" size={21} /><span>{item.label}</span>
     </Link>)}
   </nav>;
 }

@@ -129,7 +129,7 @@ export default function StudentDetailsPage() {
   const [tab, setTab] = useState('history');
   const [modal, setModal] = useState<'evaluation' | 'note' | 'transfer' | 'suspend' | 'exam' | 'edit' | null>(null);
 
-  const canManage = ['ADMIN', 'SUPERVISOR', 'TEACHER'].includes(user.role);
+  const canManage = ['ADMIN', 'FOUNDER', 'TEACHER'].includes(user.role);
 
   const approval = useMutation({
     networkMode: 'always',
@@ -753,7 +753,7 @@ function ExamsTabComponent({
         </div>
       )}
 
-      <ExamProgressionTable studentId={studentId} canEditMilestones={canEditMilestones} canRequest={['ADMIN', 'SUPERVISOR', 'TEACHER'].includes(useAuthStore.getState().user?.role ?? '')} eligibility={eligibility} exams={exams as any[]} loading={!eligibility} />
+      <ExamProgressionTable studentId={studentId} canEditMilestones={canEditMilestones} canRequest={['ADMIN', 'FOUNDER', 'TEACHER'].includes(useAuthStore.getState().user?.role ?? '')} eligibility={eligibility} exams={exams as any[]} loading={!eligibility} />
 
       <Tabs tabs={examTabs} active={examSubTab} onChange={setExamSubTab} />
       {correctingResult && <ExamResultDialog exam={correctingResult} onClose={() => setCorrectingResult(null)} />}

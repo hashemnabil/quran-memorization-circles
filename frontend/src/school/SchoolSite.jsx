@@ -60,6 +60,9 @@ function renderNode(node, key, invoke, managed) {
   const props = { key };
   if (node.hasAttribute('data-published-image')) {
     props.key = key + ':' + node.getAttribute('src');
+    props.fetchPriority = 'high';
+    props.loading = 'eager';
+    props.decoding = 'async';
     props.onLoad = event => { event.currentTarget.dataset.loaded = 'true'; };
     props.onError = event => { delete event.currentTarget.dataset.loaded; };
   }
@@ -159,7 +162,7 @@ function useSchoolMetadata(route, configuration, pageLabel) {
 function setPublishedImage(container, id) {
   if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/i.test(id)) return;
   const image = container.ownerDocument.createElement('img');
-  image.src = schoolMediaUrl('/api/school-media/files/' + id);
+  image.src = schoolMediaUrl('/api/school-media/files/' + id, container.classList.contains('brand-mark'));
   image.alt = '';
   image.setAttribute('data-published-image', '');
   container.append(image);

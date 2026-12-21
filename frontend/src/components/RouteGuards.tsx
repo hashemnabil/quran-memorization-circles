@@ -1,4 +1,5 @@
 import { canVisitStudentRoute } from '@/lib/student-route-policy.js';
+import { supervisorCanVisit } from '@/lib/supervisor-access';
 import { Navigate, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { useAuthStore } from '@/store/auth';
@@ -28,6 +29,9 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   }
   if (user.role === 'STUDENT' && !canVisitStudentRoute(location.pathname, user.mustChangePassword)) {
     return <Navigate to="/student" replace />;
+  }
+  if (user.role === 'SUPERVISOR' && !supervisorCanVisit(location.pathname)) {
+    return <Navigate to="/circles" replace />;
   }
 
   return <>{children}</>;

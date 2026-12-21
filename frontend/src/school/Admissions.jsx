@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { schoolPath } from './routes';
+import { schoolShareUrl } from '@/lib/app-links';
 
 const endpoint = '/school-admissions/';
 const statuses = { NEW: 'جديد', REVIEW: 'قيد المراجعة', ACCEPTED: 'مقبول', REJECTED: 'غير مقبول' };
@@ -49,7 +50,7 @@ const publicFormPath = id => schoolPath('apply') + '/' + encodeURIComponent(id);
 
 function ShareForm({ id, open }) {
   const [status, setStatus] = useState('');
-  const url = new URL(publicFormPath(id), window.location.origin).href;
+  const url = schoolShareUrl(publicFormPath(id));
   return <div className="actions">
     <input aria-label="رابط التقديم العام" readOnly dir="ltr" value={url} onFocus={event => event.currentTarget.select()} />
     <button className="btn outline" type="button" onClick={async () => {

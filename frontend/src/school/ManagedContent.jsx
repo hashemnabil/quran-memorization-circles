@@ -63,7 +63,7 @@ function Status({ query }) {
 function ContentPhoto({ url, large = false }) {
   const [failedUrl, setFailedUrl] = useState(null);
   if (!url || failedUrl === url) return null;
-  return <img src={schoolMediaUrl(url)} alt="" className={large ? 'photo bigphoto' : 'photo'} loading="lazy" onError={() => setFailedUrl(url)} style={{ display: 'block', width: '100%', objectFit: 'cover' }} />;
+  return <img src={schoolMediaUrl(url, !large)} alt="" className={large ? 'photo bigphoto' : 'photo'} loading={large ? 'eager' : 'lazy'} decoding="async" onError={() => setFailedUrl(url)} style={{ display: 'block', width: '100%', objectFit: 'cover' }} />;
 }
 
 function StaffIllustration({ large = false }) {

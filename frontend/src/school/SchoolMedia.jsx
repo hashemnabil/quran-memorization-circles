@@ -6,10 +6,12 @@ const mediaPath = id => '/api/school-media/files/' + id;
 const managePath = '/school-media/manage';
 const mediaKey = ['school-media'];
 
-export function schoolMediaUrl(path) {
+export function schoolMediaUrl(path, thumbnail = false) {
   if (!path?.startsWith('/api/school-media/files/')) return path;
   const base = new URL(api.defaults.baseURL || '/api', window.location.origin);
-  return base.href.replace(/\/$/, '') + path.slice('/api'.length);
+  const url = new URL(base.href.replace(/\/$/, '') + path.slice('/api'.length));
+  if (thumbnail) url.searchParams.set('size', 'thumb');
+  return url.href;
 }
 
 function MediaMetadata({ item, busy, save, close }) {
@@ -121,7 +123,7 @@ export function SchoolMediaManagement() {
     <div className="grid">
       {result.data?.map(item => <article className="card" key={item.id}>
         {item.published && item.mime.startsWith('image/') &&
-          <img className="photo" src={schoolMediaUrl(mediaPath(item.id))} alt={item.alt} loading="lazy" style={{ width: '100%', objectFit: 'cover' }} />}
+          <img className="photo" src={schoolMediaUrl(mediaPath(item.id), true)} alt={item.alt} loading="lazy" decoding="async" style={{ width: '100%', objectFit: 'cover' }} />}
         <div className="body">
           <span className="tag">{item.published ? 'منشور' : 'خاص'}</span><h3>{item.name}</h3>
           <div className="actions">

@@ -17,7 +17,7 @@ export function useSchoolIdentity() {
   const fallback = settings.data?.logoUrl || DEFAULT_SCHOOL_LOGO;
   const id = cms.data?.logoMediaId;
   const logo = id && /^[a-f0-9-]{36}$/i.test(id)
-    ? new URL(api.defaults.baseURL || '/api', window.location.origin).href.replace(/\/$/, '') + '/school-media/files/' + id
+    ? new URL(api.defaults.baseURL || '/api', window.location.origin).href.replace(/\/$/, '') + '/school-media/files/' + id + '?size=thumb'
     : fallback;
   useEffect(() => {
     const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');

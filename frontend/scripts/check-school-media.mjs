@@ -43,9 +43,14 @@ try {
   })).status, 200);
   const published = await fetch(read);
   assert.equal(published.status, 200);
+  assert.match(published.headers.get('cache-control'), /public, max-age=0, must-revalidate/);
+  const etag = published.headers.get('etag');
+  assert(etag);
+  assert.equal((await fetch(read, { headers: { 'If-None-Match': etag } })).status, 304);
   assert.deepEqual(Buffer.from(await published.arrayBuffer()), original);
   const thumb = await fetch(read + '?size=thumb');
   assert.equal(thumb.status, 200);
+  assert.notEqual(thumb.headers.get('etag'), etag);
   assert(Buffer.from(await thumb.arrayBuffer()).length < original.length);
   const cms = root + '/school-cms/';
   const configuration = {name:'Visual fixture',tagline:'',title:'',description:'',navigation:[],blocks:[]};

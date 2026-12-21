@@ -23,6 +23,15 @@ export class RolesGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
     if (user?.mustChangePassword && !/\/auth\/(me|change-password|logout)(?:\?|$)/.test(request.originalUrl || request.url || '')) throw new ForbiddenException('يجب تغيير كلمة المرور المؤقتة أولاً');
     if (!user) throw new ForbiddenException('غير مصرح');
+    if (user.role === Role.SUPERVISOR) {
+      const method = String(request.method ?? 'GET').toUpperCase();
+      const path = String(request.originalUrl || request.url || '').split('?')[0];
+      const sessionAction = (method === 'POST' && /^\/(?:api\/)?auth\/logout\/?$/.test(path))
+        || (method === 'PATCH' && /^\/(?:api\/)?auth\/change-password\/?$/.test(path));
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && !sessionAction) {
+        throw new ForbiddenException('صلاحية المشرف للعرض فقط');
+      }
+    }
     if (!required || required.length === 0) {
       if (user.role === Role.FOUNDER && !/\/auth(?:\/|$)/.test(request.originalUrl || request.url || '')) {
         request.user = { ...user, role: Role.ADMIN };

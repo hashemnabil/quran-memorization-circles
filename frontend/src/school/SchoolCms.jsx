@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ContentManagement } from './ManagedContent';
 import { schoolMediaUrl } from './SchoolMedia';
-import { socialPlatforms } from './SocialLinks';
+import { normalizeSocialUrl, parseSocialUrl, socialPlatforms } from './SocialLinks';
 
 const cmsKey = ['school-cms'];
 const base = '/school-cms/';
@@ -147,7 +147,12 @@ function ConfigEditor({ route, item }) {
             {Object.entries(socialPlatforms).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
           </select></label>
           <label>اسم الحساب أو المنصة<input maxLength={60} value={link.label} onChange={event => change({ label: event.target.value })} /></label>
-          <label>رابط الحساب<input type="url" dir="ltr" required pattern="https://.+" maxLength={500} value={link.url} onChange={event => change({ url: event.target.value })} placeholder="https://" /></label>
+          <label>رابط الحساب<input inputMode="url" dir="ltr" required maxLength={500} value={link.url} onChange={event => {
+            const input = event.currentTarget;
+            const url = normalizeSocialUrl(input.value);
+            input.setCustomValidity(url && !parseSocialUrl(url) ? 'أدخل رابطًا صالحًا يبدأ بـ https://.' : '');
+            change({ url });
+          }} placeholder="https://" /></label>
           <button type="button" className="btn outline" onClick={() => field('socialLinks', links.filter((_, position) => position !== index))}>إزالة الرابط</button>
         </div>;
       })}

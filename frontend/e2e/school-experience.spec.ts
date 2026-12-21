@@ -68,7 +68,7 @@ function bundledSchoolPhoto(number: number) {
 }
 
 test('login uses the bundled JPEG if the selected WebP cannot load', async ({ page }) => {
-  await page.route('**/onboarding/school-3*.webp', route => route.abort());
+  await page.route(/\/onboarding\/login-background(?:-mobile)?\.webp$/, route => route.abort());
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
   await gotoWithLocalUnlock(page, '/login');
   const photo = page.locator('.school-login-photo');
@@ -113,9 +113,11 @@ test('login restores its theme and keeps each step in the same position', async 
   }
   await expect(background).toHaveAttribute('src', '/onboarding/login-background.jpg');
   await expect.poll(() => background.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
-  await expect.poll(() => background.evaluate((image: HTMLImageElement) => image.currentSrc)).toMatch(/\/onboarding\/school-3(?:-compact)?\.webp$/);
+  const mobileBackground = await page.evaluate(() => matchMedia('(max-width: 640px)').matches);
+  const expectedBackground = mobileBackground ? 'login-background-mobile.webp' : 'login-background.webp';
+  await expect.poll(() => background.evaluate((image: HTMLImageElement) => new URL(image.currentSrc).pathname)).toBe('/onboarding/' + expectedBackground);
   const schoolLogo = login.getByRole('img', { name: 'شعار المدرسة' });
-  await expect(schoolLogo).toHaveAttribute('src', '/brand-logo.png');
+  await expect(schoolLogo).toHaveAttribute('src', '/onboarding/school-logo.webp');
   await expect.poll(() => schoolLogo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   const remember = page.getByRole('checkbox', { name: 'تذكير', exact: true });
   await page.evaluate(() => localStorage.setItem('qc.savedUsername', 'old-account'));

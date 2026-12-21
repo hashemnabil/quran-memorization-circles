@@ -103,7 +103,9 @@ test('login restores its theme and keeps each step in the same position', async 
     await expect(background).toHaveCSS('width', await page.evaluate(() => getComputedStyle(document.querySelector('.school-login')!).width));
   }
   expect(await background.getAttribute('src')).toEqual(bundledSchoolPhoto(3));
-  await expect(login.getByRole('img', { name: 'شعار المدرسة' })).toHaveAttribute('src', '/onboarding/school-emblem-transparent.png');
+  const schoolLogo = login.getByRole('img', { name: 'شعار المدرسة' });
+  await expect(schoolLogo).toHaveAttribute('src', '/brand-logo.png');
+  await expect.poll(() => schoolLogo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   const remember = page.getByRole('checkbox', { name: 'تذكير', exact: true });
   await page.evaluate(() => localStorage.setItem('qc.savedUsername', 'old-account'));
   await remember.uncheck();

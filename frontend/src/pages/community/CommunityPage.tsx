@@ -10,6 +10,7 @@ import CommunityProfileHeader from './CommunityProfileHeader';
 import { IconClipboard, IconPlus } from '@/components/ui/Icons';
 import { DEFAULT_SCHOOL_NAME } from '@/config/branding';
 import { api, apiError } from '@/lib/api';
+import { publicSiteOrigin } from '@/lib/app-links';
 import { useAuthStore } from '@/store/auth';
 import { Avatar, Button, Card, LoadingState, Modal, PageHeader } from '@/components/ui';
 import type { Conversation } from '@/types';
@@ -27,8 +28,8 @@ export default function CommunityPage({ ownProfile = false }: { ownProfile?: boo
  const [reportTarget,setReportTarget]=useState<ReportTarget|null>(null);
  const [showSchoolShare,setShowSchoolShare]=useState(false);
  const shareConversations=useQuery({queryKey:['chat','conversations'],queryFn:async()=>(await api.get<Conversation[]>('/chat/conversations')).data,enabled:showSchoolShare});
- const shareSchoolToChat=useMutation({mutationFn:(conversationId:string)=>api.post(`/chat/conversations/${conversationId}/messages`,{body:`صفحة المدرسة\n${window.location.origin}/community/school`}),onSuccess:()=>{toast.success('تمت مشاركة صفحة المدرسة');setShowSchoolShare(false);void qc.invalidateQueries({queryKey:['chat']});},onError:error=>toast.error(apiError(error))});
- const shareSchool=async()=>{const url=`${window.location.origin}/community/school`;try{if(navigator.share)await navigator.share({title:school.data?.name||'صفحة المدرسة',url});else{await navigator.clipboard.writeText(url);toast.success('تم نسخ رابط صفحة المدرسة');}}catch(error){if(!(error instanceof DOMException&&error.name==='AbortError'))toast.error('تعذرت المشاركة');}};
+ const shareSchoolToChat=useMutation({mutationFn:(conversationId:string)=>api.post(`/chat/conversations/${conversationId}/messages`,{body:`صفحة المدرسة\n${publicSiteOrigin()}/community/school`}),onSuccess:()=>{toast.success('تمت مشاركة صفحة المدرسة');setShowSchoolShare(false);void qc.invalidateQueries({queryKey:['chat']});},onError:error=>toast.error(apiError(error))});
+ const shareSchool=async()=>{const url=`${publicSiteOrigin()}/community/school`;try{if(navigator.share)await navigator.share({title:school.data?.name||'صفحة المدرسة',url});else{await navigator.clipboard.writeText(url);toast.success('تم نسخ رابط صفحة المدرسة');}}catch(error){if(!(error instanceof DOMException&&error.name==='AbortError'))toast.error('تعذرت المشاركة');}};
  const followers=useInfiniteQuery({
   queryKey:['community','school-followers'],initialPageParam:1,
   queryFn:async({pageParam})=>(await api.get<{data:Pick<Person,'id'|'fullName'|'nickname'|'avatarUrl'>[];hasMore:boolean}>('/community/school/followers',{params:{page:pageParam}})).data,

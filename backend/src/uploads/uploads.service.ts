@@ -4,12 +4,14 @@ import { createHash, randomBytes } from 'crypto';
 import { existsSync, mkdirSync } from 'fs';
 import { unlink, writeFile } from 'fs/promises';
 import { extname, join, resolve, sep } from 'path';
+import { SchoolMediaStorage } from './school-storage.service';
+import { optimizeImage } from './image-optimization';
 
 export type UploadFolder = 'avatars' | 'logos' | 'courses';
 
 export interface UploadResult {
   url: string;
-  provider: 'cloudinary' | 'local';
+  provider: 'cloudinary' | 'local' | 'r2';
   publicId?: string;
 }
 
@@ -37,7 +39,10 @@ const ALLOWED_MIME = [
 export class UploadsService {
   private readonly logger = new Logger(UploadsService.name);
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(
+    private readonly config: ConfigService,
+    private readonly storage: SchoolMediaStorage = new SchoolMediaStorage(config),
+  ) {}
 
   private get cloudName() {
     return this.config.get<string>('CLOUDINARY_CLOUD_NAME');
@@ -87,6 +92,17 @@ export class UploadsService {
 
   async upload(file: Express.Multer.File, folder: UploadFolder, ownerId: string): Promise<UploadResult> {
     const ext = this.assertAcceptable(file);
+    if (this.config.get('STORAGE_PROVIDER') === 'r2') {
+      const optimized = await optimizeImage(file, folder === 'avatars' ? 768 : 1800, folder !== 'avatars');
+      const filename = `${folder.slice(0, -1)}-${ownerId}-${randomBytes(16).toString('hex')}${optimized.extension}`;
+      if (folder === 'avatars') {
+        await this.storage.save('personal/' + filename, optimized.file);
+        return { url: this.personalImageUrl(filename), provider: 'r2' };
+      }
+      const url = await this.storage.savePublicImage(folder + '/' + filename, optimized.file, optimized.thumbnail);
+      if (url) return { url, provider: 'r2' };
+      throw new Error('R2 public upload is unavailable');
+    }
     if (this.isCloudinaryConfigured()) {
       try {
         return await this.uploadToCloudinary(file, folder, ownerId);
@@ -97,6 +113,19 @@ export class UploadsService {
       }
     }
     return this.uploadLocally(file, folder, ext, ownerId);
+  }
+
+  personalImageUrl(filename: string): string {
+    return this.publicBaseUrl() + '/api/uploads/private-r2/' + filename;
+  }
+
+  async uploadGroupImage(file: Express.Multer.File, conversationId: string, ownerId: string): Promise<UploadResult> {
+    if (this.config.get('STORAGE_PROVIDER') !== 'r2') return this.upload(file, 'courses', ownerId);
+    this.assertAcceptable(file);
+    const optimized = await optimizeImage(file, 768);
+    const name = randomBytes(16).toString('hex') + optimized.extension;
+    await this.storage.save('groups/' + conversationId + '/' + name, optimized.file);
+    return { url: this.publicBaseUrl() + '/api/uploads/group-r2/' + conversationId + '/' + name, provider: 'r2' };
   }
 
   // --- Cloudinary ----------------------------------------------------------
@@ -192,7 +221,15 @@ export class UploadsService {
       if (!['avatar', 'logo', 'course'].some((prefix) => filename.startsWith(`${prefix}-${ownerId}-`))) throw new ForbiddenException('لا تملك صلاحية حذف هذه الصورة');
     }
     try {
-      if (/res\.cloudinary\.com/i.test(url)) return await this.removeFromCloudinary(url);
+      const r2 = await this.storage.removePublicImage(url);
+      if (r2 !== undefined) return r2;
+      if (url.startsWith(this.personalImageUrl(''))) {
+        const filename = url.slice(this.personalImageUrl('').length);
+        if (!/^avatar-[a-zA-Z0-9_-]+-[a-f0-9]{32}\.(?:png|jpe?g|webp|gif)$/.test(filename)) return false;
+        await this.storage.remove('r2', 'personal/' + filename);
+        return true;
+      }
+      if (/res\.cloudinary\.com/i.test(url)) return false;
       return await this.removeLocally(url);
     } catch (error) {
       this.logger.warn('Image cleanup failed; no private URL or provider response was logged');
@@ -204,42 +241,6 @@ export class UploadsService {
   async removeIfReplaced(previous?: string | null, next?: string | null, ownerId?: string) {
     if (!previous || previous === next) return false;
     try { return await this.remove(previous, ownerId); } catch { return false; }
-  }
-
-  /**
-   * `https://res.cloudinary.com/<cloud>/image/upload/v1712/quran-circles/avatars/x.png`
-   * carries the public id — `quran-circles/avatars/x` — between the version
-   * segment and the extension.
-   */
-  private publicIdFromUrl(url: string): string | null {
-    const match = /\/upload\/(?:[^/]+\/)*?(?:v\d+\/)?(.+)$/.exec(new URL(url).pathname);
-    if (!match) return null;
-    return match[1].replace(/\.[a-z0-9]+$/i, '');
-  }
-
-  private async removeFromCloudinary(url: string): Promise<boolean> {
-    if (!this.isCloudinaryConfigured()) return false;
-    const parsed = new URL(url);
-    if (parsed.hostname !== 'res.cloudinary.com' || !parsed.pathname.startsWith(`/${this.cloudName}/image/upload/`)) return false;
-    const publicId = this.publicIdFromUrl(url);
-    if (!publicId) return false;
-
-    const timestamp = Math.floor(Date.now() / 1000);
-    const toSign = `public_id=${publicId}&timestamp=${timestamp}`;
-    const signature = createHash('sha1').update(`${toSign}${this.apiSecret}`).digest('hex');
-
-    const form = new FormData();
-    form.append('public_id', publicId);
-    form.append('timestamp', String(timestamp));
-    form.append('api_key', this.apiKey!);
-    form.append('signature', signature);
-
-    const response = await fetch(
-      `https://api.cloudinary.com/v1_1/${this.cloudName}/image/destroy`,
-      { method: 'POST', body: form },
-    );
-    if (!response.ok) throw new Error(`Cloudinary ${response.status}`);
-    return true;
   }
 
   private async removeLocally(url: string): Promise<boolean> {

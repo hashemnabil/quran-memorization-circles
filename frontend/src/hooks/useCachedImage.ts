@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { cachedImage } from '@/lib/offline-images';
 import { useAuthStore } from '@/store/auth';
-export function useCachedImage(src?: string | null) {
+import { api } from '@/lib/api';
+export function useCachedImage(src?: string | null, thumbnail = false) {
   const [cached, setCached] = useState<string>();
   const account = useAuthStore((state) => state.user?.id);
   useEffect(() => {
@@ -11,7 +12,11 @@ export function useCachedImage(src?: string | null) {
       if (!src || !account || loading || !active) return;
       loading = true;
       try {
-        const blob = await cachedImage(src, account);
+        const privateImage = /\/api(\/uploads\/(?:private-r2\/avatar-[a-zA-Z0-9_-]+-|group-r2\/[a-f0-9-]{36}\/)[a-f0-9]{32}\.(?:png|jpe?g|webp|gif))$/.exec(src);
+        const blob = privateImage
+          ? (await api.get(privateImage[1], { responseType: 'blob' })).data as Blob
+          : await cachedImage(thumbnail && /\/api\/uploads\/public-r2\/(?:logos|courses)\/[\w.-]+$/.test(src)
+            ? src + '?size=thumb' : src, account);
         if (blob && active) {
           const next = URL.createObjectURL(blob);
           setCached(next);
@@ -24,7 +29,7 @@ export function useCachedImage(src?: string | null) {
     void load();
     window.addEventListener('online', load);
     return () => { active = false; window.removeEventListener('online', load); if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [src, account]);
+  }, [src, account, thumbnail]);
   const bundled = src?.startsWith('/brand-') || src?.startsWith('/assets/') || /^(data:|blob:)/.test(src || '');
   return bundled ? src : cached;
 }

@@ -15,6 +15,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AccessControlService } from '../common/services/access-control.service';
 import { ActivityService } from './activity.service';
 import { publicActivity } from './activity-policy';
+import { allowedCorsOrigins } from '../cors-origins';
 
 /**
  * Real-time transport for chat messages and notifications only.
@@ -22,7 +23,7 @@ import { publicActivity } from './activity-policy';
  */
 @WebSocketGateway({
   cors: {
-    origin: (process.env.CORS_ORIGINS || 'http://localhost:5173').split(','),
+    origin: allowedCorsOrigins(process.env.CORS_ORIGINS),
     credentials: true,
   },
   namespace: '/realtime',

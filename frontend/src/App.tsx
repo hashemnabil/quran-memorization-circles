@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { ThemeProvider } from '@/components/ThemeSelect';
 import AppSecurityGate from '@/components/AppSecurityGate';
 import ProfileVerificationPage, { ProfileReviewsPage } from '@/pages/ProfileVerificationPage';
@@ -7,10 +8,14 @@ import MeetingsPage from '@/pages/MeetingsPage';
 import { lazy, Suspense, useEffect } from 'react';
 import { LoadingState } from '@/components/ui';
 import AppLaunchGate from '@/components/AppLaunchGate';
-import PrayerTimesPage from '@/pages/PrayerTimesPage';
+const PrayerTimesPage = lazy(() => import('@/pages/PrayerTimesPage'));
+const AdhkarPage = lazy(() => import('@/pages/AdhkarPage'));
+const AllahNamesPage = lazy(() => import('@/pages/AllahNamesPage'));
+const HadithPage = lazy(() => import('@/pages/HadithPage'));
+const TasbihPage = lazy(() => import('@/pages/TasbihPage'));
 import PrayerReminderSettingsPage from '@/pages/PrayerReminderSettingsPage';
 import NotificationSoundSettingsPage from '@/pages/NotificationSoundSettingsPage';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/store/auth';
 import { startHeartbeat } from '@/lib/session';
 import { queryClient } from '@/lib/queryClient';
@@ -19,14 +24,14 @@ import AppLayout from '@/components/layout/AppLayout';
 import { RedirectIfAuthenticated, RequireAuth, RequireRole } from '@/components/RouteGuards';
 
 import LoginPage from '@/pages/LoginPage';
-import FounderPage from '@/pages/FounderPage';
+const FounderPage = lazy(() => import('@/pages/FounderPage'));
 import PopupAnnouncements from '@/components/PopupAnnouncements';
 import CuratedWebAudio from '@/components/CuratedWebAudio';
 import PrivacyPage from '@/pages/PrivacyPage';
 import AboutPage from '@/pages/AboutPage';
 import AccountDeletionPage from '@/pages/AccountDeletionPage';
 import BroadcastPage from '@/pages/BroadcastPage';
-import SmsPage from '@/pages/SmsPage';
+const SmsPage = lazy(() => import('@/pages/SmsPage'));
 import ActivityPage from '@/pages/ActivityPage';
 import PasswordRequestsPage from '@/pages/PasswordRequestsPage';
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'));
@@ -34,11 +39,12 @@ const StudentRankingPage = lazy(() => import('@/pages/StudentRankingPage'));
 const MushafPage = lazy(() => import('@/pages/MushafPage'));
 import StudentPortalPage from '@/pages/StudentPortalPage';
 import StudentHomePage from '@/pages/StudentHomePage';
+const ReportsHubPage = lazy(() => import('@/pages/ReportsHubPage'));
 const ReportsPage = lazy(() => import('@/pages/ReportsPage'));
 import StudentAccountsPage from '@/pages/students/StudentAccountsPage';
 import StudentFilesPage from '@/pages/StudentFilesPage';
 const CertificatesAdminPage = lazy(() => import('@/pages/CertificatesAdminPage'));
-import MediaActivitiesPage from '@/pages/MediaActivitiesPage';
+const MediaActivitiesPage = lazy(() => import('@/pages/MediaActivitiesPage'));
 import { MediaSchedulePage, TeacherDutyPage } from '@/pages/SchedulesPage';
 import CirclesPage from '@/pages/circles/CirclesPage';
 import CircleDetailsPage from '@/pages/circles/CircleDetailsPage';
@@ -76,11 +82,28 @@ import MobileSettingsPage from '@/pages/MobileSettingsPage';
 import ProfilePage from '@/pages/ProfilePage';
 import { ForbiddenPage, NotFoundPage } from '@/pages/ErrorPages';
 import RegistryLoginPage from '@/pages/RegistryLoginPage';
-import RegistryDataPage from '@/pages/RegistryDataPage';
-import RegistryAdminPage from '@/pages/RegistryAdminPage';
+const RegistryDataPage = lazy(() => import('@/pages/RegistryDataPage'));
+const RegistryAdminPage = lazy(() => import('@/pages/RegistryAdminPage'));
 import DonationsPage from '@/pages/DonationsPage';
 
+const SchoolSite = lazy(() => import('@/school/SchoolSite.jsx'));
+
 export default function App() {
+  return <Routes>
+    {!Capacitor.isNativePlatform() && <Route path="/" element={<Suspense fallback={<LoadingState />}><SchoolSite /></Suspense>} />}
+    <Route path="/website/admin/*" element={<LegacySchoolAdminRedirect />} />
+    <Route path="/website/login" element={<Navigate to="/login" replace />} />
+    <Route path="/website/*" element={<Suspense fallback={<LoadingState />}><SchoolSite /></Suspense>} />
+    <Route path="*" element={<SchoolApplication />} />
+  </Routes>;
+}
+
+function LegacySchoolAdminRedirect() {
+  const { pathname, search, hash } = useLocation();
+  return <Navigate to={pathname.replace(/^\/website\/admin/, '/admin/website') + search + hash} replace />;
+}
+
+function SchoolApplication() {
   const loadSession = useAuthStore((s) => s.loadSession);
   const currentUser = useAuthStore((s) => s.user);
 
@@ -107,7 +130,7 @@ export default function App() {
   useEffect(() => startHeartbeat(), []);
 
   return (
-    <AppLaunchGate><ThemeProvider />
+    <><ThemeProvider /><AppLaunchGate>
       <NativeBackNavigation />
       <NativeDeepLinks />
       <AppSecurityGate><PopupAnnouncements /><CuratedWebAudio /><Suspense fallback={<LoadingState />}>
@@ -129,6 +152,10 @@ export default function App() {
         <Route path="profile-reviews/teachers" element={<RequireRole roles={['ADMIN']}><ProfileReviewsPage kind="TEACHER" /></RequireRole>} />
         <Route path="settings/offline" element={<OfflineSettingsPage />} />
         <Route path="prayer-times" element={<PrayerTimesPage />} />
+        <Route path="adhkar" element={<AdhkarPage />} />
+        <Route path="allah-names" element={<AllahNamesPage />} />
+        <Route path="hadiths" element={<HadithPage />} />
+        <Route path="tasbih" element={<TasbihPage />} />
         <Route path="prayer-times/reminders" element={<PrayerReminderSettingsPage key={currentUser?.id} />} />
         <Route path="profile/settings/notifications/sound" element={<NotificationSoundSettingsPage key={currentUser?.id} />} />
         <Route path="donations" element={<DonationsPage />} />
@@ -137,12 +164,14 @@ export default function App() {
         <Route path="meetings" element={<RequireRole roles={['ADMIN']}><MeetingsPage /></RequireRole>} />
         <Route path="admin/activity" element={<RequireRole roles={['ADMIN']}><ActivityPage /></RequireRole>} />
         <Route path="admin/password-requests" element={<RequireRole roles={['ADMIN']}><PasswordRequestsPage /></RequireRole>} />
+        <Route path="admin/website/*" element={<RequireRole roles={['ADMIN', 'FOUNDER']}><SchoolSite /></RequireRole>} />
+        <Route path="app" element={currentUser?.role === 'FOUNDER' ? <FounderPage /> : currentUser?.role === 'STUDENT' ? <StudentHomePage /> : <DashboardPage />} />
         <Route index element={currentUser?.role === 'FOUNDER' ? <FounderPage /> : currentUser?.role === 'STUDENT' ? <StudentHomePage /> : <DashboardPage />} />
         <Route path="student/achievements" element={<RequireRole roles={['STUDENT']}><StudentPersonalAchievementsPage /></RequireRole>} />
         <Route path="student" element={<RequireRole roles={['STUDENT']}><StudentPortalPage /></RequireRole>} />
         <Route path="student-ranking" element={<StudentRankingPage />} />
         <Route path="mushaf" element={<MushafPage />} />
-        <Route path="reports" element={<RequireRole roles={['ADMIN']}><ReportsPage /></RequireRole>} />
+        <Route path="reports" element={<RequireRole roles={['ADMIN', 'SUPERVISOR']}><ReportsHubPage /></RequireRole>} />
         <Route path="documents/:report" element={<RequireRole roles={['ADMIN']}><ReportsPage /></RequireRole>} />
         <Route path="student-accounts" element={<RequireRole roles={['ADMIN']}><StudentAccountsPage /></RequireRole>} />
         <Route path="certificates-admin" element={<RequireRole roles={['ADMIN']}><CertificatesAdminPage /></RequireRole>} />
@@ -165,11 +194,11 @@ export default function App() {
         <Route path="staff/attendance" element={<RequireRole roles={['ADMIN', 'SUPERVISOR']}><StaffAttendancePage /></RequireRole>} />
         <Route path="announcements" element={<RequireRole roles={['ADMIN']}><AnnouncementsPage /></RequireRole>} />
         <Route path="attendance" element={<RequireRole roles={['ADMIN', 'SUPERVISOR', 'TEACHER']}><AttendancePage /></RequireRole>} />
-        <Route path="absence-permissions" element={<RequireRole roles={['ADMIN', 'SUPERVISOR', 'TEACHER', 'STUDENT', 'SUPPORT', 'EXAM_COMMITTEE']}><AbsencePermissionsPage /></RequireRole>} />
+        <Route path="absence-permissions" element={<RequireRole roles={['ADMIN', 'SUPERVISOR', 'TEACHER', 'STUDENT', 'SUPPORT']}><AbsencePermissionsPage /></RequireRole>} />
         <Route path="student-summons" element={<RequireRole roles={['ADMIN']}><GuardianSummonsPage /></RequireRole>} />
         <Route path="recitations" element={<RequireRole roles={['ADMIN', 'SUPERVISOR', 'TEACHER']}><RecitationsPage /></RequireRole>} />
         <Route path="recitations/grading-settings" element={<RequireRole roles={['ADMIN']}><DailyRecitationGradingSettingsPage /></RequireRole>} />
-        <Route path="exams/*" element={<RequireRole roles={['ADMIN', 'SUPERVISOR', 'TEACHER', 'EXAM_COMMITTEE']}><ExamsPage /></RequireRole>} />
+        <Route path="exams/*" element={<RequireRole roles={['ADMIN', 'SUPERVISOR', 'TEACHER']}><ExamsPage /></RequireRole>} />
         <Route path="transfers/*" element={<RequireRole roles={['ADMIN', 'SUPERVISOR', 'TEACHER']}><TransfersPage /></RequireRole>} />
         <Route path="suspensions/*" element={<RequireRole roles={['ADMIN', 'SUPERVISOR', 'TEACHER']}><SuspensionsPage /></RequireRole>} />
         <Route path="community" element={<CommunityPage />} />
@@ -218,6 +247,6 @@ export default function App() {
       </Route>
       </Routes>
       </Suspense></AppSecurityGate>
-    </AppLaunchGate>
+    </AppLaunchGate></>
   );
 }

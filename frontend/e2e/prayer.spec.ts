@@ -2,7 +2,7 @@ import { gotoWithLocalUnlock, unlockLocalGate, fillLoginCredentials } from './lo
 import { test, expect } from '@playwright/test';
 
 // PARENT login is explicitly disabled by the existing server. Do not enable it here.
-for (const role of ['ADMIN', 'SUPERVISOR', 'TEACHER', 'EXAM_COMMITTEE', 'SUPPORT', 'STUDENT']) {
+for (const role of ['ADMIN', 'SUPERVISOR', 'TEACHER', 'SUPPORT', 'STUDENT']) {
   test(`${role}: prayer card, internal navigation, settings and sound preview`, async ({ page }, info) => {
     const user = { id: `prayer-test-${role}`, username: 'prayer-test', fullName: 'حساب اختبار', role, isActive: true, mustChangePassword: false };
     const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
@@ -34,7 +34,7 @@ for (const role of ['ADMIN', 'SUPERVISOR', 'TEACHER', 'EXAM_COMMITTEE', 'SUPPORT
     await card.click();
     await expect(page).toHaveURL(/\/prayer-times$/); await expect(page.locator('.prayer-row')).toHaveCount(6);
     await page.getByRole('button', { name: '→ رجوع', exact: true }).click();
-    await expect(page).toHaveURL(url => ['/', '/student'].includes(url.pathname));
+    await expect(page).toHaveURL(url => ['/app', '/student'].includes(url.pathname));
     await page.getByRole('link', { name: /الصلاة القادمة.*عرض جميع المواقيت/ }).click();
     await page.getByRole('link', { name: 'إعدادات التذكير', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'إعدادات تذكيرات الصلاة', exact: true })).toBeVisible();

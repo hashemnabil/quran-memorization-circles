@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api, apiError } from '@/lib/api';
+import { schoolShareUrl } from '@/lib/app-links';
 import { notifyWriteSuccess } from '@/lib/write-feedback';
 import { Avatar, Button, Card, Input, Modal, Textarea, useConfirm } from '@/components/ui';
 import { IconHeart, IconChat, IconEdit, IconTrash } from '@/components/ui/Icons';
@@ -41,7 +42,7 @@ export default function PostCard({post, userId, school, expanded = false, highli
   useEffect(() => () => clearTimeout(heartTimer.current), []);
   useEffect(() => { if (expanded) setShowComments(true); }, [expanded]);
   const liked = post.likes.some(like => like.user.id === userId);
-  const postUrl = `${window.location.origin}/community/posts?post=${encodeURIComponent(post.id)}`;
+  const postUrl = schoolShareUrl(`/community/posts?post=${encodeURIComponent(post.id)}`);
   const conversations = useQuery({
     queryKey: ['chat', 'conversations'],
     queryFn: async () => (await api.get<Conversation[]>('/chat/conversations')).data,

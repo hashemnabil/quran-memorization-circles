@@ -7,7 +7,7 @@ import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { AuthUser } from '../common/decorators';
 import { paginate } from '../common/dto/pagination.dto';
 import * as bcrypt from 'bcryptjs';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import {
   CreateTicketDto,
   AccountDeletionDto,
@@ -120,17 +120,19 @@ export class SupportService {
    * a token; a stuck retry loop or a bored visitor should not be able to fill
    * the support queue.
    */
-  async createPublic(dto: PublicTicketDto, clientKey: string) {
-    const isDonationNote = dto.subject === 'ملاحظة تبرع';
+  async createPublic(dto: PublicTicketDto, clientKey: string, source?: 'WEBSITE_CONTACT' | 'WEBSITE_SUPPORT') {
+    const isDonationNote = !source && dto.subject === 'ملاحظة تبرع';
+    const passwordReset = !source && dto.subject === 'طلب تغيير كلمة المرور';
     if (isDonationNote) {
       const campaign = await this.prisma.schoolSettings.findUnique({ where: { id: 'default' }, select: { donationsEnabled: true } });
       if (!campaign?.donationsEnabled) throw new BadRequestException('حملة التبرعات غير مفعّلة حاليًا');
     }
     if (dto.requestId) {
-      const existing = await this.prisma.supportTicket.findUnique({ where: { id: dto.requestId }, select: { number: true, subject: true, description: true, contactName: true, contactPhone: true, contactEmail: true, createdById: true } });
+      const existing = await this.prisma.supportTicket.findUnique({ where: { id: dto.requestId }, select: { number: true, subject: true, description: true, contactName: true, contactPhone: true, contactEmail: true, createdById: true, category: true, publicTrackingId: true } });
       if (existing) {
         if (existing.createdById || existing.subject !== dto.subject || existing.description !== dto.description || existing.contactName !== dto.contactName || (existing.contactPhone || '') !== (dto.contactPhone || '') || (existing.contactEmail || '') !== (dto.contactEmail || '')) throw new BadRequestException('معرف الطلب مستخدم لبيانات مختلفة');
-        return { number: existing.number, message: 'سبق استلام الطلب؛ لا حاجة لإرساله مرة أخرى' };
+        if (source && existing.category !== source) throw new BadRequestException('معرف الطلب مستخدم لبيانات مختلفة');
+        return { number: existing.number, message: 'سبق استلام الطلب؛ لا حاجة لإرساله مرة أخرى', ...(source && { trackingId: existing.publicTrackingId }) };
       }
     }
     this.assertNotFlooding(clientKey);
@@ -140,26 +142,27 @@ export class SupportService {
         ...(dto.requestId ? { id: dto.requestId } : {}),
         subject: dto.subject,
         description: dto.description,
-        category: isDonationNote ? 'DONATION' : dto.subject === 'طلب تغيير كلمة المرور' ? 'PASSWORD_RESET' : 'تعذر تسجيل الدخول',
+        category: source ?? (isDonationNote ? 'DONATION' : passwordReset ? 'PASSWORD_RESET' : 'تعذر تسجيل الدخول'),
+        ...(source && { publicTrackingId: randomUUID() }),
         priority: TicketPriority.HIGH,
         createdById: null,
         contactName: dto.contactName,
         contactPhone: dto.contactPhone || null,
         contactEmail: dto.contactEmail || null,
       },
-      select: { id: true, number: true, createdAt: true },
+      select: { id: true, number: true, createdAt: true, publicTrackingId: true },
     });
 
-    await this.notifications.notifyRoles(isDonationNote || dto.subject === 'طلب تغيير كلمة المرور' ? [Role.ADMIN] : [Role.SUPPORT, Role.ADMIN], {
+    await this.notifications.notifyRoles(isDonationNote || passwordReset ? [Role.ADMIN] : [Role.SUPPORT, Role.ADMIN], {
       type: NotificationType.SUPPORT_TICKET,
-      title: isDonationNote ? 'وصلت ملاحظة من متبرع' : dto.subject === 'طلب تغيير كلمة المرور' ? 'طلب تغيير كلمة مرور جديد' : 'طلب دعم من صفحة الدخول',
+      title: source ? 'رسالة من موقع المدرسة' : isDonationNote ? 'وصلت ملاحظة من متبرع' : passwordReset ? 'طلب تغيير كلمة مرور جديد' : 'طلب دعم من صفحة الدخول',
       body: `${dto.contactName}: ${dto.subject}`,
       link: `/support/${ticket.id}`,
     });
 
     await this.activity.log({
       action: 'TICKET_CREATE_PUBLIC',
-      summary: `طلب دعم من صفحة الدخول #${ticket.number}: ${dto.subject}`,
+      summary: source ? `رسالة من موقع المدرسة #${ticket.number}` : `طلب دعم من صفحة الدخول #${ticket.number}: ${dto.subject}`,
       entityType: 'SupportTicket',
       entityId: ticket.id,
     });
@@ -168,6 +171,7 @@ export class SupportService {
     // to quote on the phone, and nothing that leaks who else has written in.
     return {
       number: ticket.number,
+      ...(source && { trackingId: ticket.publicTrackingId }),
       message: `تم استلام طلبك برقم #${ticket.number}، وسيتم التواصل معك قريباً`,
     };
   }

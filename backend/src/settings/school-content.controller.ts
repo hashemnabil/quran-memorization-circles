@@ -46,6 +46,7 @@ class SchoolQuestionDto {
 
 export class SaveSchoolContentDto {
   @IsOptional() @IsInt() @Min(0) @Max(100000) staffCount?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(2147483647) statisticValue?: number;
   @IsEnum(SchoolContentKind) kind!: SchoolContentKind;
   @Transform(trim) @IsString() @MinLength(1) @MaxLength(160) title!: string;
   @Transform(trim) @IsString() @MinLength(1) @MaxLength(500) summary!: string;
@@ -155,6 +156,9 @@ export class SchoolContentController {
     if (input.kind === SchoolContentKind.GAME && input.published && !input.questions?.length) {
       throw new BadRequestException('Add at least one question before publishing the game');
     }
+    if (input.kind === SchoolContentKind.STAT && !input.statisticSource && (!Number.isInteger(input.statisticValue) || input.statisticValue! < 0 || input.statisticValue! > 2147483647)) {
+      throw new BadRequestException('A manual statistic requires a numeric value');
+    }
     return {
       kind: input.kind, title: input.title, summary: input.summary, body: input.body,
       category: input.category, published: input.published, startsAt,
@@ -164,7 +168,9 @@ export class SchoolContentController {
       images: staff ? [] : input.images ?? [],
       questions: input.kind === SchoolContentKind.GAME
         ? input.questions?.map(({ prompt, choices, correct }) => ({ prompt, choices, correct })) ?? []
-        : staff && input.staffCount !== undefined ? { staffCount: input.staffCount } : Prisma.DbNull,
+        : staff && input.staffCount !== undefined ? { staffCount: input.staffCount }
+          : input.kind === SchoolContentKind.STAT && !input.statisticSource && input.statisticValue !== undefined
+            ? { statisticValue: input.statisticValue } : Prisma.DbNull,
     };
   }
 
@@ -195,7 +201,7 @@ export class SchoolContentController {
         where: scope, select: { category: true }, distinct: ['category'], orderBy: { category: 'asc' },
       }),
     ]);
-    return { items: drafts || query.kind !== SchoolContentKind.STAT ? items : await this.resolveStatistics(items), categories: categories.map(row => row.category) };
+    return { items: query.kind !== SchoolContentKind.STAT ? items : await this.resolveStatistics(items), categories: categories.map(row => row.category) };
   }
 
   private async sectionExists(id: string, drafts: boolean) {
@@ -215,7 +221,7 @@ export class SchoolContentController {
     });
   }
 
-  private async resolveStatistics<T extends { kind: SchoolContentKind; statisticSource: string | null }>(items: T[]) {
+  private async resolveStatistics<T extends { kind: SchoolContentKind; statisticSource: string | null; questions?: Prisma.JsonValue; summary?: string }>(items: T[]) {
     const count = {
       students: () => this.prisma.student.count({ where: { deletedAt: null, isApproved: true, status: 'ACTIVE' } }),
       teachers: () => this.prisma.user.count({ where: { deletedAt: null, isActive: true, role: Role.TEACHER, teacher: { isActive: true, deletedAt: null } } }),
@@ -225,11 +231,17 @@ export class SchoolContentController {
       applications: () => this.prisma.schoolAdmissionApplication.count(),
     };
     const sources = statisticSources.filter(source => items.some(item => item.kind === 'STAT' && item.statisticSource === source));
-    if (sources.length === 0) return items;
-    const totals = await this.prisma.$transaction(sources.map(source => count[source]()));
+    const totals = sources.length ? await this.prisma.$transaction(sources.map(source => count[source]())) : [];
     const values = new Map<string, number>(sources.map((source, index) => [source, totals[index]]));
-    return items.map(item => item.kind === 'STAT' && item.statisticSource && values.has(item.statisticSource)
-      ? { ...item, statisticValue: values.get(item.statisticSource) }
-      : item);
+    return items.map(item => {
+      if (item.kind !== SchoolContentKind.STAT) return item;
+      if (item.statisticSource) return { ...item, statisticValue: values.get(item.statisticSource) ?? null };
+      const metadata = item.questions;
+      const stored = metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? metadata.statisticValue : null;
+      // Older records may have stored a plain number in the summary. Never invent a value.
+      const legacy = item.summary?.trim().replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+      const manual = typeof stored === 'number' ? stored : legacy && /^\d+$/.test(legacy) ? Number(legacy) : null;
+      return { ...item, statisticValue: typeof manual === 'number' && Number.isSafeInteger(manual) && manual >= 0 && manual <= 2147483647 ? manual : null };
+    });
   }
 }

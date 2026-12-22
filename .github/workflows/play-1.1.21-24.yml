@@ -1,0 +1,14 @@
+name: Google Play 1.1.21 (24)
+on:
+  push:
+    branches: [release/play-1.1.21-24]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  signed-bundle:
+    uses: ./.github/workflows/android-release.yml
+    with:
+      version_name: '1.1.21'
+      version_code: '24'
+    secrets: inherit

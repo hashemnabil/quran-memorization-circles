@@ -168,7 +168,7 @@ try {
       if (clip) {
         const [uploaded] = await Promise.all([
           page.waitForResponse(response => response.url().endsWith('/api/school-media/manage') && response.request().method() === 'POST'),
-          page.getByLabel('رفع فيديو أو ملف PDF').setInputFiles({ name: 'cms-fixture.mp4', mimeType: 'video/mp4', buffer: Buffer.from(clip) }),
+          page.getByLabel('رفع فيديو',{ exact: true }).setInputFiles({ name: 'cms-fixture.mp4', mimeType: 'video/mp4', buffer: Buffer.from(clip) }),
         ]);
         assert.equal(uploaded.status(), 201, `MP4 header ${Buffer.from(clip.slice(0, 20)).toString('hex')}: ${await uploaded.text()}`);
         await page.getByRole('button', { name: 'إزالة الملف أو الرابط' }).waitFor();
@@ -230,7 +230,26 @@ try {
       const staffCard = guest.getByRole('article').filter({ hasText: role });
       await staffCard.getByText('العدد: ٤', { exact: true }).waitFor();
       assert.equal(await staffCard.locator('img').count(), 0);
-      console.log('Section draft, publication, order, visibility and staff headcount passed in Chromium');
+      await page.goto(origin + '/admin/website/stats');
+      await page.getByRole('button', { name: 'إضافة', exact: true }).click();
+      const statTitle = 'إحصائية اختبار ' + suffix;
+      await page.getByLabel('اسم الإحصائية', { exact: true }).fill(statTitle);
+      await page.getByLabel('التصنيف', { exact: true }).fill('اختبار');
+      await page.getByLabel('العدد', { exact: true }).fill('0');
+      assert.equal(await page.locator('input[type=file]').count(), 0);
+      assert.equal(await page.locator('textarea[name=summary]').count(), 0);
+      await page.locator('input[name=published]').check();
+      await page.getByRole('button', { name: 'حفظ', exact: true }).click();
+      const statRow = page.getByRole('row').filter({ hasText: statTitle });
+      await statRow.waitFor();
+      await statRow.getByRole('cell', { name: '٠', exact: true }).waitFor();
+      const publicStats = (await request(publishedPath + '?kind=STAT')).data.items;
+      assert.equal(publicStats.find(item => item.title === statTitle)?.statisticValue, 0);
+      await page.goto(origin + '/admin/website/pages');
+      await page.getByRole('button', { name: 'إضافة', exact: true }).click();
+      await page.getByLabel('نص سياسة الخصوصية', { exact: true }).waitFor();
+      assert.equal(await page.locator('input[type=file]').count(), 0);
+      console.log('Section draft, publication, staff and dedicated CMS forms passed in Chromium');
     }
     await guest.close();
     await page.close();

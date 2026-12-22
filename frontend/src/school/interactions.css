@@ -83,3 +83,30 @@ nav.cms-menu { display: block; padding: 8px; }
 .school-social-links a { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--ivory); color: var(--ink); }
 .school-social-links a:hover { background: #e8f1ee; }
 .school-social-links a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* Public statistics: strictly number + label; no cards, illustrations or backgrounds. */
+.schoolstats { background: transparent !important; box-shadow: none !important; color: var(--ink); }
+.schoolstats .wrap, .school-number-section, .school-number-grid, .school-number {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+}
+.schoolstats::before { content: none !important; }
+.schoolstats .metricsintro h2 { color: var(--ink); }
+.schoolstats .metricsintro p { display: none; }
+.school-number-section { padding-block: 14px; margin-block: 16px; }
+.school-number-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); gap: 24px; align-items: start; }
+.school-number { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 12px 0; }
+.school-number strong { font-size: clamp(36px, 5vw, 58px); line-height: 1; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.school-number span { font-size: 1rem; color: var(--ink); font-weight: 600; }
+.school-about { display: grid; gap: clamp(24px, 4vw, 48px); }
+.school-about-intro { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(20px, 4vw, 48px); align-items: center; }
+.school-about-intro h2, .school-about-sections h2 { margin-bottom: 14px; }
+.school-about-lead { color: var(--ink); font-weight: 600; margin-bottom: 14px; }
+.school-about-body { white-space: pre-wrap; line-height: 1.9; }
+.school-about-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr)); gap: 30px; }
+.school-about-sections article { border-top: 2px solid var(--line); padding-top: 20px; }
+.cms-detail-photo { height: auto !important; min-height: 0 !important; max-height: 520px; aspect-ratio: auto !important; object-fit: contain !important; background: transparent !important; border-radius: 12px; align-self: start; }
+.cms-text-only { grid-template-columns: minmax(0, 1fr) !important; }
+@media (max-width: 680px) {
+  .school-number-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .school-about-intro { grid-template-columns: minmax(0, 1fr); }
+}

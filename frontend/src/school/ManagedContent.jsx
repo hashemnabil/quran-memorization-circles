@@ -63,7 +63,7 @@ function Status({ query }) {
 function ContentPhoto({ url, large = false }) {
   const [failedUrl, setFailedUrl] = useState(null);
   if (!url || failedUrl === url) return null;
-  return <img src={schoolMediaUrl(url, !large)} alt="" className={large ? 'photo bigphoto' : 'photo'} loading={large ? 'eager' : 'lazy'} decoding="async" onError={() => setFailedUrl(url)} style={{ display: 'block', width: '100%', objectFit: 'cover' }} />;
+  return <img src={schoolMediaUrl(url, !large)} alt="" className={large ? 'photo bigphoto cms-detail-photo' : 'photo'} loading={large ? 'eager' : 'lazy'} decoding="async" onError={() => setFailedUrl(url)} style={{ display: 'block', width: '100%', objectFit: 'cover' }} />;
 }
 
 function StaffIllustration({ large = false }) {
@@ -110,7 +110,7 @@ function ContentDetail({ id, collection }) {
   const item = result.data;
   return <>
     <div className="section-title"><h2>{item.title}</h2></div>
-    <div className="split equal">
+    <div className={'split equal' + (!item.imageUrl && collection.kind !== 'STAFF' ? ' cms-text-only' : '')}>
       {collection.kind === 'STAFF' ? <StaffIllustration large /> : <ContentPhoto url={item.imageUrl} large />}
       <article className="box">
         <ContentLabel item={item} />
@@ -236,12 +236,19 @@ function StatisticValue({ value }) {
 
 function SupplementalContent({ kind, title, hideEmptySection }) {
   const list = useContentList({ kind }, false);
-  if (!list.data?.items?.length) return hideEmptySection && list.isSuccess ? <span data-empty-school-section hidden /> : null;
+  const items = (list.data?.items ?? []).filter(item => kind !== 'STAT' || Number.isFinite(item.statisticValue));
+  if (!items.length) return hideEmptySection && list.isSuccess ? <span data-empty-school-section hidden /> : null;
+  if (kind === 'STAT') return <section className="school-number-section">
+    {title && <div className="section-title"><h2>{title}</h2></div>}
+    <div className="school-number-grid">{items.map(item => <div className="school-number" key={item.id}>
+      <StatisticValue value={item.statisticValue} />
+      <span>{item.title}</span>
+    </div>)}</div>
+  </section>;
   return <section>
     {title && <div className="section-title"><h2>{title}</h2></div>}
-    <div className="grid">{list.data.items.map(item => <article className="box" key={item.id}>
+    <div className="grid">{items.map(item => <article className="box" key={item.id}>
       <h3>{item.title}</h3>
-      {Number.isFinite(item.statisticValue) && <StatisticValue value={item.statisticValue} />}
       <p>{item.summary}</p>
       <p style={{ whiteSpace: 'pre-wrap' }}>{item.body}</p>
       {item.resourceUrl && <a className="link" href={schoolMediaUrl(item.resourceUrl)} target="_blank" rel="noopener noreferrer">فتح الرابط</a>}
@@ -249,12 +256,44 @@ function SupplementalContent({ kind, title, hideEmptySection }) {
   </section>;
 }
 
+function AboutPage({ collection }) {
+  const list = useContentList(collection, false);
+  if (!list.data?.items?.length) return <Status query={list} />;
+  const items = list.data.items;
+  const rank = item => {
+    const value = item.category + ' ' + item.title;
+    if (/رؤي/.test(value)) return 1;
+    if (/رسال/.test(value)) return 2;
+    if (/أهداف|اهداف/.test(value)) return 3;
+    if (/قيم/.test(value)) return 4;
+    if (/من نحن|تعريف|نبذة/.test(value)) return 0;
+    return 5;
+  };
+  const sorted = [...items].sort((a, b) => rank(a) - rank(b));
+  const intro = sorted.find(item => rank(item) === 0) ?? sorted[0];
+  const others = sorted.filter(item => item.id !== intro.id);
+  return <div className="school-about">
+    <section className={'school-about-intro' + (!intro.imageUrl ? ' cms-text-only' : '')}>
+      <div><h2>{intro.title}</h2>{intro.summary && intro.summary !== intro.title && <p className="school-about-lead">{intro.summary}</p>}
+        {intro.body && intro.body !== intro.summary && <p className="school-about-body">{intro.body}</p>}
+      </div>
+      <ContentPhoto url={intro.imageUrl} large />
+    </section>
+    {!!others.length && <div className="school-about-sections">{others.map(item => <article key={item.id}>
+      <h2>{item.title}</h2>{item.summary && item.summary !== item.title && <p className="school-about-lead">{item.summary}</p>}
+      {item.body && item.body !== item.summary && <p className="school-about-body">{item.body}</p>}
+    </article>)}</div>}
+    <SupplementalContent kind="STAT" title="المدرسة في أرقام" />
+    <div className="actions"><Link className="btn outline" to={schoolPath('staff')}>الكادر التعليمي والإداري</Link><Link className="btn outline" to={schoolPath('programs')}>البرامج والحلقات</Link></div>
+  </div>;
+}
+
 export function PublicManagedContent({ route, collection }) {
   const [params] = useSearchParams();
   const id = params.get('id');
   return <section className="section"><div className="wrap">
     {route === 'privacy' ? <PrivacyPolicy collection={collection} />
-      : id ? <ContentDetail key={id} collection={collection} id={id} />
+      : collection.kind === 'PROFILE' ? <AboutPage collection={collection} /> : id ? <ContentDetail key={id} collection={collection} id={id} />
       : route === collection.detail && collections[route] !== collection ? <p>اختر مادة من القائمة.</p> : <PublicList collection={collection} />}
   </div></section>;
 }
@@ -264,7 +303,7 @@ function PrivacyPolicy({ collection }) {
   const policy = list.data?.items?.[0];
   if (!policy) return <Status query={list} />;
   return <article className="box">
-    <h2>{policy.title}</h2><p>{policy.summary}</p>
+    <h2>{policy.title}</h2>{policy.summary && policy.summary !== policy.title && <p>{policy.summary}</p>}
     <p style={{ whiteSpace: 'pre-wrap' }}>{policy.body}</p>
   </article>;
 }
@@ -292,7 +331,7 @@ function EditorImage({ url, preview }) {
   return source && <img src={source} alt="" width="64" height="48" style={{ objectFit: 'cover' }} />;
 }
 
-function ContentImages({ cover, gallery, resource, setCover, setGallery, setResource, uploading, setUploading }) {
+function ContentImages({ cover, gallery, resource, setCover, setGallery, setResource, uploading, setUploading, showCover, showGallery, showAttachment, attachmentType }) {
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState(false);
   const [previews, setPreviews] = useState({});
@@ -337,7 +376,7 @@ function ContentImages({ cover, gallery, resource, setCover, setGallery, setReso
     }
   }
   return <div className="formgrid">
-    {[false, true].map(album => <fieldset className="box" key={String(album)}>
+    {[false, true].filter(album => album ? showGallery : showCover).map(album => <fieldset className="box" key={String(album)}>
       <legend>{album ? "صور الألبوم" : "الصورة الرئيسية"}</legend>
       <label>اختيار من مكتبة الوسائط<select aria-label={album ? "صور الألبوم" : "الصورة الرئيسية"} value="" disabled={uploading || (album && gallery.length >= 30)}
         onChange={event => { if (event.target.value) select(event.target.value, album); }}>
@@ -357,19 +396,19 @@ function ContentImages({ cover, gallery, resource, setCover, setGallery, setReso
           {album && <button type="button" className="btn small outline" onClick={() => setCover(url)}>الصورة الرئيسية</button>}
         </div>)}
     </fieldset>)}
-    <fieldset className="box">
-      <legend>ملف أو فيديو</legend>
+    {showAttachment && <fieldset className="box">
+      <legend>{attachmentType === 'pdf' ? 'ملف المادة التعليمية' : attachmentType === 'video' ? 'فيديو (اختياري)' : 'ملف أو فيديو'}</legend>
       <label>اختيار ملف<select value="" disabled={uploading} onChange={event => setResource(event.target.value)}>
         <option value="">اختر من المكتبة</option>
-        {(library.data ?? []).filter(item => /^(video\/|application\/pdf)/.test(item.mime)).map(item =>
+        {(library.data ?? []).filter(item => (attachmentType === 'pdf' ? item.mime === 'application/pdf' : attachmentType === 'video' ? item.mime === 'video/mp4' : /^(video\/|application\/pdf)/.test(item.mime))).map(item =>
           <option key={item.id} value={'/api/school-media/files/' + item.id}>{item.name}</option>)}
       </select></label>
-      <label>رفع فيديو أو ملف PDF<input type="file" accept="video/mp4,application/pdf" disabled={uploading} onChange={event => {
+      <label>{attachmentType === 'pdf' ? 'رفع ملف PDF' : attachmentType === 'video' ? 'رفع فيديو' : 'رفع فيديو أو ملف PDF'}<input type="file" accept={attachmentType === "pdf" ? "application/pdf" : attachmentType === "video" ? "video/mp4" : "video/mp4,application/pdf"} disabled={uploading} onChange={event => {
         if (event.target.files?.length) void upload(event.target.files, false, true);
         event.target.value = '';
       }} /></label>
       {resource && <button type="button" className="btn small outline" onClick={() => setResource('')}>إزالة الملف أو الرابط</button>}
-    </fieldset>
+    </fieldset>}
     {progress !== null && <progress value={progress} max="100" aria-label={"رفع الصور"} />}
     {error && <p role="alert">تعذّر رفع الملف. تحقّق من النوع والحجم. الحد الأقصى 10 ميغابايت.</p>}
   </div>;
@@ -378,11 +417,19 @@ function ContentImages({ cover, gallery, resource, setCover, setGallery, setReso
 function ContentEditor({ item, collection, pending, save, close }) {
   const { kind, section } = collection;
   const staff = kind === 'STAFF';
+  const stats = kind === 'STAT', profile = kind === 'PROFILE', privacy = kind === 'PRIVACY', payment = kind === 'PAYMENT';
+  const [statSource, setStatSource] = useState(item.statisticSource ?? '');
+  const [profileType, setProfileType] = useState(item.category ?? 'التعريف بالمدرسة');
+  const showCover = ['NEWS', 'EVENT', 'PROGRAM', 'ACHIEVEMENT', 'ALBUM', 'RESOURCE', 'CAMPAIGN'].includes(kind) || (profile && /تعريف|نبذة|من نحن/.test(profileType));
+  const showGallery = ['NEWS', 'EVENT', 'ACHIEVEMENT', 'ALBUM'].includes(kind);
+  const showAttachment = ['NEWS', 'ALBUM', 'RESOURCE'].includes(kind);
+  const attachmentType = kind === 'RESOURCE' ? 'pdf' : 'video';
+  const showLink = ['PROGRAM', 'EVENT', 'RESOURCE', 'PAYMENT'].includes(kind);
   const [cover, setCover] = useState(item.imageUrl ?? '');
   const [gallery, setGallery] = useState(item.images ?? []);
   const [resource, setResource] = useState(item.resourceUrl ?? '');
   const [uploading, setUploading] = useState(false);
-  const [questions, setQuestions] = useState(item.questions ?? []);
+  const [questions, setQuestions] = useState(Array.isArray(item.questions) ? item.questions : []);
   const changeQuestion = (index, next) => setQuestions(previous =>
     previous.map((question, position) => index === position ? { ...question, ...next } : question));
   function submit(event) {
@@ -393,11 +440,11 @@ function ContentEditor({ item, collection, pending, save, close }) {
     save({
       id: item.id,
       payload: {
-        kind, title: form.get('title'), summary: form.get('summary'),
-        category: section ? 'section:' + section : staff ? item.category ?? 'الكادر' : form.get('category'),
+        kind, title: form.get('title'), summary: stats ? String(form.get('title')) : (form.get('summary') || item.summary || String(form.get('title'))),
+        category: section ? 'section:' + section : staff ? item.category ?? 'الكادر' : privacy ? 'سياسة الخصوصية' : form.get('category'),
         ...(staff && { staffCount: Number(form.get('staffCount')) }),
-        ...(kind === 'STAT' && { statisticSource: form.get('statisticSource') || null }),
-        body: staff ? item.body ?? '' : form.get('body'), imageUrl: cover || null,
+        ...(stats && { statisticSource: statSource || null, ...(!statSource && { statisticValue: Number(form.get('statisticValue')) }) }),
+        body: stats || staff ? item.body ?? '' : form.get('body') ?? '', imageUrl: cover || null,
         resourceUrl: resource || null,
         images: gallery,
         startsAt: time ? new Date(time).toISOString() : null,
@@ -411,10 +458,11 @@ function ContentEditor({ item, collection, pending, save, close }) {
   const localTime = date ? new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
   return <form className="box" onSubmit={submit}>
     <div className="formgrid">
-      <label>{staff ? 'المسمى الوظيفي' : 'العنوان'}<input name="title" required maxLength={160} defaultValue={item.title} /></label>
+      <label>{staff ? 'المسمى الوظيفي' : stats ? 'اسم الإحصائية' : payment ? 'اسم طريقة الدفع' : kind === 'PROGRAM' ? 'اسم البرنامج' : kind === 'EVENT' ? 'اسم الفعالية' : 'العنوان'}<input name="title" required maxLength={160} defaultValue={item.title} /></label>
       {staff ? <label>عدد العاملين<input name="staffCount" type="number" required min={0} max={100000} defaultValue={item.questions?.staffCount ?? ''} /></label>
-        : !section && <label>التصنيف<input name="category" required maxLength={80} defaultValue={item.category} /></label>}
-      {kind === 'STAT' && <label>مصدر الرقم<select name="statisticSource" defaultValue={item.statisticSource ?? ''}>
+        : profile ? <label>نوع المحتوى<select name="category" value={profileType} onChange={event => setProfileType(event.target.value)}>{[...new Set(['التعريف بالمدرسة','الرؤية','الرسالة','الأهداف','القيم',profileType])].map(value => <option key={value}>{value}</option>)}</select></label>
+        : !section && !privacy && <label>{payment ? 'نوع الدفع' : 'التصنيف'}<input name="category" required maxLength={80} defaultValue={item.category} /></label>}
+      {stats && <label>مصدر الرقم<select name="statisticSource" value={statSource} onChange={event => setStatSource(event.target.value)}>
         <option value="">إحصائية يدوية</option>
         <option value="students">الطلاب النشطون المعتمدون</option>
         <option value="teachers">المحفظون النشطون</option>
@@ -423,11 +471,12 @@ function ContentEditor({ item, collection, pending, save, close }) {
         <option value="achievements">الإنجازات المنشورة</option>
         <option value="applications">عدد طلبات الالتحاق</option>
       </select></label>}
-      {!staff && <label>رابط الملف أو التسجيل<input type="text" inputMode="url" name="resourceUrl" maxLength={2048} value={resource} onChange={event => setResource(event.target.value)} /></label>}
+      {stats && (!statSource ? <label>العدد<input name="statisticValue" type="number" required min={0} max={2147483647} step={1} defaultValue={item.statisticSource ? '' : item.statisticValue ?? ''} /></label> : <p>يُحتسب العدد تلقائياً من النظام.</p>)}
+      {showLink && <label>{kind === 'PROGRAM' || kind === 'EVENT' ? 'رابط التسجيل (اختياري)' : kind === 'PAYMENT' ? 'رابط الدفع (اختياري)' : 'رابط المادة (اختياري)'}<input type="text" inputMode="url" name="resourceUrl" maxLength={2048} value={resource} onChange={event => setResource(event.target.value)} /></label>}
       {kind === 'EVENT' && <label>موعد الفعالية<input type="datetime-local" required name="startsAt" defaultValue={localTime} /></label>}
     </div>
-    <label>{staff ? 'وصف المهام' : 'الملخص'}<textarea name="summary" required maxLength={500} defaultValue={item.summary} /></label>
-    {!staff && <label>المحتوى<textarea name="body" maxLength={12000} defaultValue={item.body} /></label>}
+    {!stats && !privacy && <label>{staff ? 'وصف المهام' : profile ? 'نبذة مختصرة' : payment ? 'ملخص طريقة الدفع' : kind === 'PROGRAM' ? 'وصف البرنامج' : kind === 'GAME' ? 'تعليمات النشاط' : 'الملخص'}<textarea name="summary" required={!profile} maxLength={500} defaultValue={item.summary} /></label>}
+    {!staff && !stats && <label>{privacy ? 'نص سياسة الخصوصية' : payment ? 'بيانات الحساب وتعليمات التحويل' : profile ? 'النص التفصيلي' : kind === 'PROGRAM' ? 'تفاصيل البرنامج' : kind === 'EVENT' ? 'تفاصيل الفعالية' : 'المحتوى'}<textarea name="body" required={privacy || payment || profile} maxLength={12000} defaultValue={item.body} /></label>}
     {kind === 'GAME' && <section>
       <h3>الأسئلة والخيارات</h3>
       {questions.map((question, index) => <fieldset className="box" key={index}>
@@ -446,7 +495,7 @@ function ContentEditor({ item, collection, pending, save, close }) {
       <button className="btn outline" type="button" disabled={questions.length >= 30} onClick={() =>
         setQuestions(previous => [...previous, { prompt: '', choices: ['', '', ''], correct: 0 }])}>إضافة سؤال</button>
     </section>}
-    {!staff && <ContentImages cover={cover} gallery={gallery} resource={resource} setCover={setCover} setGallery={setGallery} setResource={setResource} uploading={uploading} setUploading={setUploading} />}
+    {(showCover || showGallery || showAttachment) && <ContentImages cover={cover} gallery={gallery} resource={resource} setCover={setCover} setGallery={setGallery} setResource={setResource} uploading={uploading} setUploading={setUploading} showCover={showCover} showGallery={showGallery} showAttachment={showAttachment} attachmentType={attachmentType} />}
     <label className="check"><input type="checkbox" name="published" defaultChecked={item.published} /> نشر على الموقع</label>
     <div className="actions">
       <button className="btn" type="submit" disabled={pending || uploading}>حفظ</button>
@@ -501,9 +550,9 @@ function ContentManager({ collection }) {
     </div>}
     <Status query={list} />
     <div className="tablewrap"><table>
-      <thead><tr><th>{collection.kind === 'STAFF' ? 'المسمى الوظيفي' : 'العنوان'}</th><th>{collection.kind === 'STAFF' ? 'عدد العاملين' : collection.section ? 'القسم' : 'التصنيف'}</th><th>الحالة</th><th>الإجراءات</th></tr></thead>
+      <thead><tr><th>{collection.kind === 'STAFF' ? 'المسمى الوظيفي' : 'العنوان'}</th><th>{collection.kind === 'STAFF' ? 'عدد العاملين' : collection.section ? 'القسم' : 'التصنيف'}</th>{collection.kind === 'STAT' && <><th>العدد</th><th>المصدر</th></>}<th>الحالة</th><th>الإجراءات</th></tr></thead>
       <tbody>{(list.data?.items ?? []).map(row => <tr key={row.id}>
-        <td>{row.title}</td><td>{collection.section ? collection.adminTitle : collection.kind === 'STAFF' ? row.questions?.staffCount ?? '—' : row.category}</td><td>{row.published ? 'منشور' : 'مسودة'}</td>
+        <td>{row.title}</td><td>{collection.section ? collection.adminTitle : collection.kind === 'STAFF' ? row.questions?.staffCount ?? '—' : row.category}</td>{collection.kind === 'STAT' && <><td>{row.statisticValue == null ? 'غير محدد' : statisticFormat.format(row.statisticValue)}</td><td>{row.statisticSource ? 'تلقائي' : 'يدوي'}</td></>}<td>{row.published ? 'منشور' : 'مسودة'}</td>
         <td><div className="actions">
           <button className="btn small outline" onClick={() => { save.reset(); setItem(row); }}>تعديل</button>
           <button className="btn small outline" onClick={() => { remove.reset(); setRemoving(row); }}>حذف</button>

@@ -9,14 +9,30 @@ import RecoverableErrorBoundary from '@/components/RecoverableErrorBoundary';
 import OfflineStatus from './components/OfflineStatus';
 import { ConfirmProvider } from '@/components/ui';
 import { queryClient } from '@/lib/queryClient';
+import { canonicalSiteRedirect } from '@/lib/app-links';
 import './index.css';
 import './styles/interface.css';
 import './styles/premium.css';
 
+const native = Capacitor.isNativePlatform();
+const canonicalDestination = native ? null : canonicalSiteRedirect(new URL(window.location.href));
+if (canonicalDestination) window.location.replace(canonicalDestination);
+
 // Capacitor APKs ship the built web assets locally. Do not register the PWA
 // service worker inside the native WebView: it can interfere with startup and
 // plugin bridge injection. The browser build still uses the service worker.
-if (!Capacitor.isNativePlatform() && import.meta.env.PROD && 'serviceWorker' in navigator) {
+if (!canonicalDestination && !native && import.meta.env.PROD && 'serviceWorker' in navigator) {
+  let hasSeenController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    const shouldReload = hasSeenController;
+    hasSeenController = true;
+    if (!shouldReload) return;
+    const key = 'qc.service-worker-reloaded';
+    if (sessionStorage.getItem(key) === '1') return;
+    sessionStorage.setItem(key, '1');
+    window.location.reload();
+  });
+  window.setTimeout(() => sessionStorage.removeItem('qc.service-worker-reloaded'), 10000);
   const prepareOfflineShell = async () => {
     try {
       const registration = await navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' });
@@ -28,7 +44,7 @@ if (!Capacitor.isNativePlatform() && import.meta.env.PROD && 'serviceWorker' in 
   window.addEventListener('online', () => { void prepareOfflineShell(); });
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+if (!canonicalDestination) ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <RecoverableErrorBoundary>
@@ -61,3 +77,4 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 );
 
 import './styles/mobile-social.css';
+import './styles/school-tokens.css';

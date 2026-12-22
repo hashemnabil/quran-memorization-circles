@@ -1,5 +1,6 @@
 export const DEFAULT_SCHOOL_NAME = 'مدرسة عبدالله بن عمر لتعليم القران الكريم والسنة النبوية';
 export const DEFAULT_SCHOOL_LOGO = '/brand-logo.png';
+export const SCHOOL_DISPLAY_LOGO = '/onboarding/school-logo.webp';
 export const BRANDING_CACHE_KEY = 'qc.schoolBranding';
 export function schoolName(name?: string | null): string {
   const oldNames = ['مدرسة عبدالله بن عمر', 'مدرسة عبدالله بن عمر لتحفيظ القرآن الكريم', 'مدرسة عبدالله بن عمر لتعلم القرآن الكريم والسنة النبوية', 'مدرسة عبدالله بن عمر لتحفيظ القرآن الكريم والسنة النبوية'];

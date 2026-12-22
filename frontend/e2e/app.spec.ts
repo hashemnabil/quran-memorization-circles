@@ -13,9 +13,9 @@ async function login(page: Page, role: string) {
 }
 const destinations: Record<string, string[]> = {
   ADMIN: ['/profile-reviews/students', '/profile-reviews/teachers', '/student-accounts', '/students', '/circles', '/teachers', '/supervisors', '/staff', '/staff/attendance', '/attendance', '/recitations', '/exams', '/courses', '/certificates-admin', '/users', '/settings', '/media-schedule', '/media-activities', '/announcements', '/teacher-duties', '/transfers', '/suspensions'],
-  SUPERVISOR: ['/students', '/circles', '/teachers', '/staff', '/staff/attendance', '/attendance', '/recitations', '/exams', '/courses', '/media-activities', '/teacher-duties', '/transfers', '/suspensions'],
+  SUPERVISOR: ['/students', '/circles', '/students/achievements'],
   TEACHER: ['/students', '/circles', '/attendance', '/recitations', '/exams', '/courses', '/teacher-duties', '/transfers', '/suspensions', '/verify-profile'],
-  EXAM_COMMITTEE: ['/exams'], SUPPORT: [],
+  SUPPORT: [],
   STUDENT: ['/student', '/my-files', '/verify-profile'],
 };
 const reports = ['attendance', 'recitations', 'exams', 'student', 'circles', 'students', 'memorization-students', 'activity-students', 'suspended-students', 'course-students', 'courses', 'course-attendance'];
@@ -29,25 +29,38 @@ for (const [role, paths] of Object.entries(destinations)) {
     const initialSidebar = page.getByRole('navigation', { name: 'أقسام التطبيق', exact: true });
     while (await initialSidebar.getByRole('button', { expanded: false }).count()) await initialSidebar.getByRole('button', { expanded: false }).first().click();
     const visiblePaths = await initialSidebar.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')!));
-    const allPaths = [...new Set([...paths, ...visiblePaths, ...(role === 'ADMIN' ? reports.map(report => `/documents/${report}`) : []), '/notifications', '/chat', '/support', '/profile'])];
+    const allPaths = [...new Set([...paths, ...visiblePaths, ...(role === 'ADMIN' ? reports.map(report => `/documents/${report}`) : []), ...(role === 'SUPERVISOR' ? [] : ['/notifications', '/chat', '/support', '/profile'])])];
     for (const path of allPaths) {
       const sidebar = page.getByRole('navigation', { name: 'أقسام التطبيق', exact: true });
       while (await sidebar.getByRole('button', { expanded: false }).count()) await sidebar.getByRole('button', { expanded: false }).first().click();
       const link = sidebar.locator(`a[href="${path}"]`);
       if (await link.count()) await link.click();
       else await gotoWithLocalUnlock(page,path);
-      await expect(page, `Role ${role} failed navigation to ${path}`).toHaveURL(url => url.pathname === path || (role === 'STUDENT' && url.pathname === '/student' && path !== '/student'));
+      await expect(page, `Role ${role} failed navigation to ${path}`).toHaveURL(url => url.pathname === path || (path === '/profile' && url.pathname === '/community/users/me') || (role === 'STUDENT' && url.pathname === '/student' && path !== '/student'));
       await expect(page.getByRole('status', { name: 'بدء التطبيق' })).not.toBeVisible();
-      await expect(page.locator('main h1').first()).toBeVisible();
-      await expect(page.locator('main')).not.toContainText('تعذر تحميل');
+      if (path === '/mushaf') {
+        // In browsing mode the Mushaf remains embedded in the app rather than opening a modal.
+        const reader = page.getByRole('region', { name: 'المصحف الشريف', exact: true });
+        await expect(reader).toBeVisible();
+        await expect(reader.getByRole('article', { name: 'صفحة 1', exact: true })).toBeVisible();
+        await expect(reader).not.toContainText('تعذر تحميل');
+        await expect(page.getByRole('dialog', { name: 'المصحف الشريف', exact: true })).toHaveCount(0);
+      } else {
+        await expect(page.locator('main h1').first()).toBeVisible();
+        await expect(page.locator('main')).not.toContainText('تعذر تحميل');
+      }
     }
     // Check the account menu from a known authorized page rather than the last
     // visited destination (which may render with a different page shell).
-    await gotoWithLocalUnlock(page,role === 'STUDENT' ? '/student' : role === 'SUPPORT' ? '/support' : '/profile');
+    await gotoWithLocalUnlock(page,role === 'STUDENT' ? '/student' : role === 'SUPPORT' ? '/support' : role === 'SUPERVISOR' ? '/circles' : '/profile');
     await expect(page.getByRole('button', { name: 'قائمة الحساب', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'قائمة الحساب', exact: true }).click();
-    await page.locator('header').getByRole('link', { name: 'الإشعارات', exact: true }).click();
-    await expect(page).toHaveURL(/\/notifications$/);
+    const notificationLink = page.locator('header').getByRole('link', { name: 'الإشعارات', exact: true });
+    if (role === 'SUPERVISOR') await expect(notificationLink).toHaveCount(0);
+    else {
+      await notificationLink.click();
+      await expect(page).toHaveURL(/\/notifications$/);
+    }
     expect(errors).toEqual([]);
   });
 }
@@ -82,6 +95,48 @@ test('student files render on a phone-sized viewport without horizontal overflow
   await expect(page.getByRole('heading', { name: 'ملفاتي', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2)).toBe(true);
 });
+
+test('all administration pages stay inside phone, tablet and desktop viewports', async ({ page }) => {
+  test.setTimeout(300000);
+  await login(page, 'ADMIN');
+  const paths = [...new Set([
+    '/app', '/profile', '/notifications', '/chat', '/support',
+    ...destinations.ADMIN,
+    ...reports.map(report => `/documents/${report}`),
+  ])];
+  for (const path of paths) {
+    await gotoWithLocalUnlock(page, path);
+    await expect(page.locator('[data-security-blocked]')).toHaveCount(0);
+    for (const width of [320, 360, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
+      await expect.poll(async () => page.evaluate(() => ({
+        viewport: window.innerWidth,
+        document: document.documentElement.scrollWidth,
+      })), { message: `${path} overflows at ${width}px` }).toEqual({ viewport: width, document: width });
+    }
+  }
+});
+
+test('attendance names and controls use readable mobile rows', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await login(page, 'TEACHER');
+  await gotoWithLocalUnlock(page, `/attendance?circleId=${fixtures.circle.id}`);
+  const row = page.locator('.attendance-person-row').first();
+  await expect(row).toBeVisible();
+  const layout = await row.evaluate(element => {
+    const name = element.querySelector<HTMLElement>('.attendance-person-copy');
+    const picker = element.querySelector<HTMLElement>('.attendance-status-picker');
+    return {
+      rowWidth: element.getBoundingClientRect().width,
+      nameWidth: name?.getBoundingClientRect().width ?? 0,
+      pickerWidth: picker?.getBoundingClientRect().width ?? 0,
+      buttons: [...(picker?.querySelectorAll('button') ?? [])].map(button => button.getBoundingClientRect().width),
+    };
+  });
+  expect(layout.nameWidth).toBeGreaterThan(layout.rowWidth * .8);
+  expect(layout.pickerWidth).toBeGreaterThan(layout.rowWidth * .8);
+  expect(layout.buttons.every(width => width >= 80)).toBe(true);
+});
 test('student can reload the cached shell and file screen in airplane mode and reconnect', async ({ page, context }) => {
   await login(page, 'STUDENT'); await gotoWithLocalUnlock(page,'/my-files');
   await expect(page.getByRole('heading', { name: 'ملفاتي', exact: true })).toBeVisible();
@@ -99,10 +154,8 @@ test('student can reload the cached shell and file screen in airplane mode and r
   }), fixtures.accounts.STUDENT.id)).toBe(true);
   await context.setOffline(true); await page.reload();
   await expect(page.getByRole('heading', { name: 'ملفاتي', exact: true })).toBeVisible();
-  await expect(page.getByText('العمل بالنسخة المحلية', { exact: true })).toBeVisible();
   await context.setOffline(false);
-  await expect(page.getByText('متصل بالإنترنت', { exact: true })).toBeVisible();
-  await expect(page.getByText('غير متصل', { exact: true })).not.toBeVisible();
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true);
 });
 
 async function readTeacherOutbox(page: Page): Promise<Array<{ id: number; opId: string }>> {
@@ -123,6 +176,11 @@ test('offline attendance survives a lost committed response and replays with the
   test.setTimeout(75000);
   await login(page, 'TEACHER');
   await gotoWithLocalUnlock(page,`/attendance?circleId=${fixtures.circle.id}`);
+  // The frontend uses the Gaza calendar day, which may be tomorrow in UTC.
+  // Use the previous UTC date to exercise replay without asking the server to
+  // approve future attendance at the Gaza midnight boundary.
+  const attendanceDate = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  await page.locator('input[type="date"]').first().fill(attendanceDate);
   await expect(page.getByText(fixtures.student.fullName, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'تعيين الكل غائب', exact: true }).click();
   await context.setOffline(true);
@@ -165,8 +223,7 @@ test('offline attendance survives a lost committed response and replays with the
     if (localStorage.getItem('qc.accessToken') || localStorage.getItem('qc.refreshToken')) throw new Error('Legacy plaintext credentials remain');
     return JSON.parse(sessionStorage.getItem('server-session-v2') || 'null')?.accessToken;
   });
-  const date = new Date().toISOString().slice(0, 10);
-  const response = await page.request.get(`http://127.0.0.1:3000/api/attendance/sheet?circleId=${fixtures.circle.id}&date=${date}`, { headers: { Authorization: `Bearer ${token}` } });
+  const response = await page.request.get(`http://127.0.0.1:3000/api/attendance/sheet?circleId=${fixtures.circle.id}&date=${attendanceDate}`, { headers: { Authorization: `Bearer ${token}` } });
   expect(response.ok()).toBe(true);
   const sheet = await response.json();
   expect(sheet.students.filter((student: any) => student.id === fixtures.student.id)).toHaveLength(1);

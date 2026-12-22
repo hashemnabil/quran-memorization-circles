@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { recordNotificationChange } from '../notifications/notifications.service';
+import { SCHOOL_TIME_ZONE } from '../common/school-time';
 
 @Injectable()
 export class ExamRemindersService implements OnModuleInit, OnModuleDestroy {
@@ -35,7 +36,7 @@ export class ExamRemindersService implements OnModuleInit, OnModuleDestroy {
           if (await tx.notification.findFirst({ where: { userId, type: 'EXAM_SCHEDULED', data: { path: ['reminderKey'], equals: reminderKey } } })) return;
           const saved = await tx.notification.create({ data: { userId, type: 'EXAM_SCHEDULED',
             title: hour ? 'تذكير: اختبارك خلال ساعة' : 'تذكير: اختبارك خلال 24 ساعة',
-            body: `موعد الاختبار: ${exam.scheduledAt.toLocaleString('ar', { timeZone: 'Asia/Riyadh' })}${exam.location ? ` — ${exam.location}` : ''}`,
+            body: `موعد الاختبار: ${exam.scheduledAt.toLocaleString('ar', { timeZone: SCHOOL_TIME_ZONE })} بتوقيت غزة${exam.location ? ` — ${exam.location}` : ''}`,
             link: '/student', data: { examId: exam.id, reminderKey, scheduledAt: exam.scheduledAt.toISOString() } } });
           await recordNotificationChange(tx, saved);
           return saved;

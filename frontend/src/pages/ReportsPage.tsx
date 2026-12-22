@@ -32,11 +32,11 @@ const reports: {id:ReportType;title:string;description:string}[] = [
  {id:'courseStudents',title:'طلاب الدورات',description:'تصدير المسجلين في دورة محددة وبياناتهم الأساسية'},
  {id:'courseAttendance',title:'حضور وغياب الدورات',description:'سجل حضور وغياب الطلاب في دورة محددة حسب التاريخ'},
 ];
-export default function ReportsPage() {
+export default function ReportsPage({ preset, showTypes = true }: { preset?: string; showTypes?: boolean }) {
  const user=useAuthStore(s=>s.user);
  const location=useLocation();
  const [searchParams]=useSearchParams();
- const documentSlug=location.pathname.startsWith('/documents/')?location.pathname.split('/').pop()??null:null;
+ const documentSlug = preset ?? (location.pathname.startsWith('/documents/') ? location.pathname.split('/').filter(Boolean).at(-1) : undefined);
  const documentConfig: Record<string,{type:ReportType;title:string;status?:string;track?:string}> = {
   attendance:{type:'attendance',title:'تقرير الحضور والغياب'}, recitations:{type:'recitations',title:'تقرير التسميع اليومي'}, exams:{type:'exams',title:'تقرير الاختبارات والنتائج'}, student:{type:'student',title:'الملف الشامل للطالب'}, circles:{type:'circles',title:'إحصائية الحلقات والمحفظين'}, students:{type:'students',title:'سجل الطلاب'}, 'memorization-students':{type:'students',title:'سجل طلاب التحفيظ',track:'CIRCLE'}, 'activity-students':{type:'students',title:'سجل طلاب النشاط',status:'ACTIVITY'}, 'suspended-students':{type:'students',title:'سجل طلاب المفصولين',status:'SUSPENDED'}, 'course-students':{type:'courseStudents',title:'سجل طلاب الدورات'}, courses:{type:'courses',title:'حلقات الدورات'}, 'course-attendance':{type:'courseAttendance',title:'حضور وغياب الدورات'}
  };
@@ -63,7 +63,7 @@ export default function ReportsPage() {
  const courses=(courseResponse?.data??courseResponse??[]) as any[];
  const coursesErrorMessage=apiError(coursesQueryError,'تعذّر تحميل قائمة الدورات.');
  const {data:students}=useQuery({queryKey:['reports','students'],queryFn:async()=> (await api.get<any>('/students',{params:{limit:100}})).data});
- const {data:teachers}=useQuery({queryKey:['reports','teachers'],queryFn:async()=> (await api.get<any>('/teachers',{params:{limit:100}})).data,enabled:user?.role==='ADMIN'||user?.role==='SUPERVISOR'});
+ const {data:teachers}=useQuery({queryKey:['reports','teachers'],queryFn:async()=> (await api.get<any>('/teachers',{params:{limit:100}})).data,enabled:(user?.role === 'ADMIN' || user?.role === 'FOUNDER')||user?.role==='SUPERVISOR'});
  const params=useMemo(()=>({type,from:from||undefined,to:to||undefined,circleId:circleId||undefined,courseId:courseId||undefined,teacherId:teacherId||undefined,studentId:studentId||undefined,search:search||undefined,status:status||undefined,track:track||undefined,evaluation:evaluation||undefined,_refresh:refresh}),[type,from,to,circleId,courseId,teacherId,studentId,search,status,track,evaluation,refresh]);
  const {data,isLoading,isError,error}=useQuery<ReportData>({queryKey:['reports',params],queryFn:async()=>{try{return (await api.get('/reports',{params})).data;}catch(error){return localReport(params);}}, enabled:(type!=='student'||!!studentId)&&(!['courseStudents','courseAttendance'].includes(type)||!!courseId)});
  const reportError=(()=>{const err=error as {response?:{status?:number;data?:{message?:string|string[]}};message?:string}|null; const message=err?.response?.data?.message; if(Array.isArray(message)) return message.join('، '); if(message) return message; if(err?.response?.status) return `فشل تحميل التقرير (HTTP ${err.response.status}).`; return 'تعذّر الاتصال بالخادم. تحقق من الاتصال وحاول مجددًا.';})();
@@ -106,7 +106,7 @@ export default function ReportsPage() {
  };
  return <div dir="rtl" className="space-y-6">
   <PageHeader title={documentPage?.title ?? (status==='SUSPENDED'?'سجل طلاب المفصولين':status==='ACTIVITY'?'سجل طلاب النشاط':track==='CIRCLE'?'سجل طلاب التحفيظ':status==='ACTIVE'?'سجل طلاب التحفيظ':'التقارير والمستندات')} subtitle="حدد الفترة من وإلى، ثم صدّر التقرير بجداوله وتفاصيله إلى PDF أو Excel." />
-  {!documentPage && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{reports.map(r=><button key={r.id} onClick={()=>setType(r.id)} className={`rounded-2xl border p-4 text-right transition hover:-translate-y-0.5 hover:shadow-md ${type===r.id?'border-primary-700 bg-primary-50 ring-1 ring-primary-700':'border-slate-200 bg-white'}`}><span className="mb-2 inline-flex rounded-xl bg-primary-100 p-2 text-primary-800"><IconClipboard size={20}/></span><div className="font-bold text-slate-900">{r.title}</div><p className="mt-1 text-sm text-slate-500">{r.description}</p></button>)}</div>}
+  {showTypes && !documentPage && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{reports.map(r=><button key={r.id} onClick={()=>setType(r.id)} className={`rounded-2xl border p-4 text-right transition hover:-translate-y-0.5 hover:shadow-md ${type===r.id?'border-primary-700 bg-primary-50 ring-1 ring-primary-700':'border-slate-200 bg-white'}`}><span className="mb-2 inline-flex rounded-xl bg-primary-100 p-2 text-primary-800"><IconClipboard size={20}/></span><div className="font-bold text-slate-900">{r.title}</div><p className="mt-1 text-sm text-slate-500">{r.description}</p></button>)}</div>}
   <Card><div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
    {<label className="text-sm font-semibold text-slate-700">من تاريخ<input type="date" value={from} onChange={e=>setFrom(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 p-2.5"/></label>}
    {<label className="text-sm font-semibold text-slate-700">إلى تاريخ<input type="date" value={to} onChange={e=>setTo(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 p-2.5"/></label>}

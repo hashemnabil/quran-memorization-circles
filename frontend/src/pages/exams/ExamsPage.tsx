@@ -25,12 +25,11 @@ import {
   PageHeader,
   Pagination,
   Select,
-  StatCard,
   Tabs,
   Textarea,
   useConfirm,
 } from '@/components/ui';
-import { IconAward, IconCalendar, IconCheck, IconClock, IconPlus, IconX } from '@/components/ui/Icons';
+import { IconAward, IconCalendar, IconCheck, IconPlus, IconX } from '@/components/ui/Icons';
 import {
   EVALUATION_COLORS,
   EVALUATION_LABELS,
@@ -42,8 +41,12 @@ import {
   scoreEvaluation,
 } from '@/lib/labels';
 import { formatDateShort, formatDateTime, toInputDateTime } from '@/lib/format';
+import { gazaDateTimeToIso } from '@/lib/school-time';
 import type { Exam, ExamEligibility, ExamRequest, PaginatedResponse, Student } from '@/types';
 import { ExamProgressionTable } from './ExamProgressionTable';
+import { exportLocalPdf } from '@/lib/local-pdf';
+import { exportLocalWorkbook } from '@/lib/local-xlsx';
+import { saveDeviceFile } from '@/lib/save-device-file';
 
 interface ExamStats {
   pendingRequests: number;
@@ -52,11 +55,6 @@ interface ExamStats {
   passed: number;
   failed: number;
   passRate: number;
-}
-
-interface Examiner {
-  id: string;
-  fullName: string;
 }
 
 function ExamStudentName({ student }: { student: { id: string; fullName: string } }) {
@@ -92,10 +90,11 @@ export default function ExamsPage() {
   const location = useLocation();
   const requestStudent = (location.state as { requestStudent?: Student } | null)?.requestStudent ?? null;
   const user = useAuthStore((s) => s.user)!;
-  const canManage = user.role === 'ADMIN' || user.role === 'EXAM_COMMITTEE';
+  const canManage = (user.role === 'ADMIN' || user.role === 'FOUNDER');
   const canRequest = ['ADMIN', 'SUPERVISOR', 'TEACHER'].includes(user.role);
 
-  const [tab, setTab] = useState<'requests' | 'scheduled' | 'history' | 'progression' | 'combined' | 'committees'>('requests');
+  const [tab, setTab] = useState<'requests' | 'scheduled' | 'history' | 'progression' | 'combined' | 'committees'>(user.role === 'TEACHER' || location.search.includes('tab=committees') ? 'committees' : 'requests');
+  const [assignmentCommittee, setAssignmentCommittee] = useState<string>();
   const [creating, setCreating] = useState(!!requestStudent);
   const [progressSearch, setProgressSearch] = useState('');
   const debouncedProgressSearch = useDebounce(progressSearch);
@@ -130,12 +129,12 @@ export default function ExamsPage() {
 
       <NotificationRecord />
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="طلبات بالانتظار" value={stats.data?.pendingRequests ?? 0} icon={<IconClock size={20} />} tone="amber" />
-        <StatCard label="اختبارات مجدولة" value={stats.data?.scheduled ?? 0} icon={<IconCalendar size={20} />} tone="sky" />
-        <StatCard label="اختبارات مكتملة" value={stats.data?.completed ?? 0} icon={<IconCheck size={20} />} tone="primary" />
-        <StatCard label="نسبة النجاح" value={`${stats.data?.passRate ?? 0}%`} icon={<IconAward size={20} />} tone="emerald" />
-      </div>
+      {tab !== 'requests' && stats.data && <dl className="school-metrics mb-4" aria-label="إحصائيات الاختبارات">
+        <div><dt>طلبات بالانتظار</dt><dd>{stats.data.pendingRequests ?? '—'}</dd></div>
+        <div><dt>اختبارات مجدولة</dt><dd>{stats.data.scheduled ?? '—'}</dd></div>
+        <div><dt>اختبارات مكتملة</dt><dd>{stats.data.completed ?? '—'}</dd></div>
+        <div><dt>نسبة النجاح</dt><dd>{stats.data.passRate == null ? '—' : `${stats.data.passRate}%`}</dd></div>
+      </dl>}
 
       <Tabs
         tabs={[
@@ -144,18 +143,18 @@ export default function ExamsPage() {
           { key: 'history', label: 'سجل الاختبارات' },
           { key: 'combined', label: 'مجتمعة' },
           { key: 'requests', label: 'طلبات الاختبار', badge: stats.data?.pendingRequests },
-          { key: 'committees', label: 'اللجان' },
+          { key: 'committees', label: user.role === 'TEACHER' ? 'اختباراتي المسندة' : 'اللجان' },
           { key: 'progression', label: 'تسلسل الأحزاب والأجزاء' },
         ]}
         active={tab}
         onChange={(key) => setTab(key as typeof tab)}
       />
 
-      {tab === 'requests' && <RequestsTab canManage={canManage} />}
+      {tab === 'requests' && <RequestsTab canManage={canManage} assignmentCommittee={assignmentCommittee} />}
       {tab === 'scheduled' && <ExamsTab mode="scheduled" canManage={canManage} />}
       {tab === 'history' && <ExamsTab mode="history" canManage={canManage} />}
       {tab === 'combined' && <CombinedTab canRequest={canRequest}/>}
-      {tab === 'committees' && <CommitteesTab/>}
+      {tab === 'committees' && <CommitteesTab onAssign={id => { setAssignmentCommittee(id); setTab('requests'); }} />}
       {tab === 'progression' && (
         <div className="mt-5 space-y-4">
           <Card title="متابعة تسلسل الاختبارات">
@@ -175,7 +174,7 @@ export default function ExamsPage() {
               </div>
             )}
           </Card>
-          {progressStudent && <ExamProgressionTable studentId={progressStudent.id} canRequest={canRequest} canEditMilestones={user.role === 'ADMIN'} eligibility={progressEligibility.data} exams={progressExams.data?.data ?? []} loading={progressEligibility.isLoading || progressExams.isLoading} />}
+          {progressStudent && <ExamProgressionTable studentId={progressStudent.id} canRequest={canRequest} canEditMilestones={(user.role === 'ADMIN' || user.role === 'FOUNDER')} eligibility={progressEligibility.data} exams={progressExams.data?.data ?? []} loading={progressEligibility.isLoading || progressExams.isLoading} />}
         </div>
       )}
 
@@ -188,23 +187,82 @@ export default function ExamsPage() {
 // REQUESTS TAB
 // ============================================================================
 
-function RequestsTab({ canManage }: { canManage: boolean }) {
+function RequestsTab({ canManage, assignmentCommittee }: { canManage: boolean; assignmentCommittee?: string }) {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
   const [status, setStatus] = useState('PENDING');
   const [page, setPage] = useState(1);
-  const [scheduling, setScheduling] = useState<ExamRequest | null>(null);
-  const [rejecting, setRejecting] = useState<ExamRequest | null>(null);
+  const [scheduling, setScheduling] = useState<ExamRequest[]>([]);
+  const [rejecting, setRejecting] = useState<ExamRequest[]>([]);
+  const [details, setDetails] = useState<ExamRequest | null>(null);
+  const [selected, setSelected] = useState<ExamRequest[]>([]);
+  const [search, setSearch] = useState('');
+  const [committeeId, setCommitteeId] = useState('');
+  const [examType, setExamType] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const [selectingAll, setSelectingAll] = useState(false);
+  const searchText = useDebounce(search);
+  const params = { status: status || undefined, search: searchText || undefined,
+    committeeId: committeeId || undefined, examType: examType || undefined };
+  const committees = useQuery({
+    queryKey: ['examCommittees'], enabled: canManage,
+    queryFn: async () => (await api.get<Committee[]>('/examCommittees')).data,
+  });
+  const summary = useQuery({
+    queryKey: ['exams', 'requests-summary'], enabled: canManage,
+    queryFn: async () => (await api.get<{ total: number; pending: number; accepted: number; rejected: number; completed: number }>('/exams/requests-summary')).data,
+  });
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['exams', 'requests', { status, page }],
+    queryKey: ['exams', 'requests', { ...params, page }],
     queryFn: async () =>
       (
         await api.get<PaginatedResponse<ExamRequest>>('/exams/requests', {
-          params: { page, limit: 20, status: status || undefined },
+          params: { ...params, page, limit: 20 },
         })
       ).data,
   });
+  const pending = data?.data.filter(row => row.status === 'PENDING') ?? [];
+  const selectedIds = new Set(selected.map(row => row.id));
+  const allOnPageSelected = pending.length > 0 && pending.every(row => selectedIds.has(row.id));
+  const clearSelection = () => { setSelected([]); setPage(1); };
+  const selectAllPending = async () => {
+    setSelectingAll(true);
+    try {
+      const matches: ExamRequest[] = [];
+      for (let selectionPage = 1; ; selectionPage++) {
+        const result = (await api.get<PaginatedResponse<ExamRequest>>('/exams/requests', {
+          params: { ...params, status: 'PENDING', page: selectionPage, limit: 100 },
+        })).data;
+        matches.push(...result.data);
+        if (selectionPage >= result.meta.totalPages) break;
+      }
+      setSelected(matches);
+    } catch (error) { toast.error(apiError(error, 'تعذر تحديد الطلبات')); }
+    finally { setSelectingAll(false); }
+  };
+  const saveExport = async (pdf: boolean) => {
+    setExporting(true);
+    try {
+      const rows: Record<string, unknown>[] = [];
+      for (let exportPage = 1; ; exportPage++) {
+        const result = (await api.get<PaginatedResponse<ExamRequest>>('/exams/requests', {
+          params: { ...params, page: exportPage, limit: 100 },
+        })).data;
+        rows.push(...result.data.map(row => ({
+          الطالب: row.student.fullName, الحلقة: row.student.circle?.name ?? '',
+          المحفظ: row.teacher?.user.fullName ?? '', المقرر: describeRequest(row),
+          اللجنة: row.preferredCommittee?.number ?? '', الحالة: EXAM_REQUEST_STATUS_LABELS[row.status],
+          التاريخ: formatDateShort(row.createdAt),
+        })));
+        if (exportPage >= result.meta.totalPages) break;
+      }
+      if (!rows.length) { toast.error('لا توجد طلبات مطابقة للتصدير'); return; }
+      await saveDeviceFile(pdf ? await exportLocalPdf('طلبات الاختبارات', rows) : await exportLocalWorkbook(rows),
+        pdf ? 'exam-requests.pdf' : 'exam-requests.xlsx');
+    } catch (error) { toast.error(apiError(error, 'تعذر تصدير الطلبات')); }
+    finally { setExporting(false); }
+  };
 
   const cancel = useMutation({
     mutationFn: (id: string) => api.patch(`/exams/requests/${id}/cancel`),
@@ -226,14 +284,29 @@ function RequestsTab({ canManage }: { canManage: boolean }) {
 
   return (
     <>
-      <Card className="mb-5">
+      {summary.data && <dl className="exam-queue-summary mb-4">
+        {([['total', 'إجمالي الطلبات'], ['pending', 'المعلقة'], ['accepted', 'المقبولة'],
+          ['rejected', 'المرفوضة'], ['completed', 'المكتملة']] as const).map(([key, label]) =>
+          <div key={key}><dt>{label}</dt><dd className="numeric">{summary.data[key]}</dd></div>)}
+      </dl>}
+      <Card className="exam-request-controls mb-5">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Input label="الطالب أو المحفظ أو الحلقة" value={search} disabled={selectingAll} onChange={event => { setSearch(event.target.value); clearSelection(); }} />
+          {canManage && <Select label="اللجنة" value={committeeId} disabled={selectingAll} onChange={event => { setCommitteeId(event.target.value); clearSelection(); }}>
+            <option value="">كل اللجان</option>
+            {committees.data?.map(row => <option key={row.id} value={row.id}>{row.number}</option>)}
+          </Select>}
+          <Select label="نوع الاختبار" value={examType} disabled={selectingAll} onChange={event => { setExamType(event.target.value); clearSelection(); }}>
+            <option value="">كل الأنواع</option><option value="HIZB">حزب</option>
+            <option value="JUZ">جزء</option><option value="COMBINED">مجتمعة</option>
+          </Select>
           <Select
             label="الحالة"
             value={status}
+            disabled={selectingAll}
             onChange={(e) => {
               setStatus(e.target.value);
-              setPage(1);
+              clearSelection();
             }}
           >
             <option value="">كل الحالات</option>
@@ -244,6 +317,20 @@ function RequestsTab({ canManage }: { canManage: boolean }) {
             ))}
           </Select>
         </div>
+        {canManage && <div className="mt-4 flex flex-wrap gap-2">
+          <Button size="sm" variant="secondary" disabled={exporting} onClick={() => void saveExport(false)}>تصدير Excel</Button>
+          <Button size="sm" variant="secondary" disabled={exporting} onClick={() => void saveExport(true)}>تصدير PDF</Button>
+          {!!pending.length && <Button size="sm" variant="secondary" disabled={selectingAll} onClick={() => {
+            const current = new Set(pending.map(row => row.id));
+            setSelected(rows => [...rows.filter(row => !current.has(row.id)), ...(allOnPageSelected ? [] : pending)]);
+          }}>{allOnPageSelected ? 'إلغاء تحديد الصفحة' : 'تحديد طلبات الصفحة'}</Button>}
+          {status === 'PENDING' && (data?.meta.total ?? 0) > pending.length && <Button size="sm" variant="secondary"
+            loading={selectingAll} onClick={() => void selectAllPending()}>تحديد كل الطلبات المطابقة</Button>}
+          {!!selected.length && <>
+            <Button size="sm" disabled={selectingAll} onClick={() => setScheduling(selected)}>قبول وجدولة ({selected.length})</Button>
+            <Button size="sm" variant="danger" disabled={selectingAll} onClick={() => setRejecting(selected)}>رفض ({selected.length})</Button>
+          </>}
+        </div>}
       </Card>
 
       <Card padded={false}>
@@ -260,7 +347,7 @@ function RequestsTab({ canManage }: { canManage: boolean }) {
         ) : (
           <>
             <div className="table-wrap border-0 shadow-none">
-              <table className="table">
+              <table className="table exam-queue-table">
                 <thead>
                   <tr>
                     <th>الطالب</th>
@@ -275,11 +362,15 @@ function RequestsTab({ canManage }: { canManage: boolean }) {
                   {data.data.map((r) => (
                     <tr key={r.id}>
                       <td>
+                        {canManage && r.status === 'PENDING' && <input type="checkbox"
+                          aria-label={`تحديد طلب ${r.student.fullName}`} checked={selectedIds.has(r.id)} disabled={selectingAll}
+                          onChange={event => setSelected(rows => event.target.checked ? [...rows, r] : rows.filter(row => row.id !== r.id))} />}
                         <ExamStudentName student={r.student} />
                         <span className="block text-[11px] text-slate-400">{r.student.circle?.name ?? '—'}</span>
                       </td>
                       <td className="text-sm">
                         {describeRequest(r)}
+                        {r.preferredCommittee && <span className="block text-xs text-slate-500">اللجنة المطلوبة {r.preferredCommittee.number}</span>}
                         {r.note && <span className="block text-[11px] text-slate-400">{r.note}</span>}
                       </td>
                       <td className="text-sm text-slate-600">{r.teacher?.user.fullName ?? '—'}</td>
@@ -291,14 +382,15 @@ function RequestsTab({ canManage }: { canManage: boolean }) {
                         )}
                       </td>
                       <td>
-                        {r.status === 'PENDING' ? (
-                          <div className="flex justify-center gap-1.5">
+                          <div className="flex flex-wrap justify-center gap-1.5">
+                            <Button size="sm" variant="secondary" onClick={() => setDetails(r)}>التفاصيل</Button>
+                            {r.status === 'PENDING' && <>
                             {canManage && (
                               <>
-                                <Button size="sm" variant="success" icon={<IconCalendar size={14} />} onClick={() => setScheduling(r)}>
+                                <Button size="sm" variant="success" icon={<IconCalendar size={14} />} onClick={() => setScheduling([r])}>
                                   جدولة
                                 </Button>
-                                <Button size="sm" variant="danger" icon={<IconX size={14} />} onClick={() => setRejecting(r)}>
+                                <Button size="sm" variant="danger" icon={<IconX size={14} />} onClick={() => setRejecting([r])}>
                                   رفض
                                 </Button>
                               </>
@@ -308,10 +400,8 @@ function RequestsTab({ canManage }: { canManage: boolean }) {
                                 إلغاء الطلب
                               </Button>
                             )}
+                            </>}
                           </div>
-                        ) : (
-                          <span className="block text-center text-slate-300">—</span>
-                        )}
                       </td>
                     </tr>
                   ))}
@@ -323,8 +413,19 @@ function RequestsTab({ canManage }: { canManage: boolean }) {
         )}
       </Card>
 
-      {scheduling && <ScheduleModal request={scheduling} onClose={() => setScheduling(null)} />}
-      {rejecting && <RejectModal request={rejecting} onClose={() => setRejecting(null)} />}
+      {!!scheduling.length && <ScheduleModal requests={scheduling} initialCommitteeId={assignmentCommittee} onClose={() => setScheduling([])} onReviewed={() => setSelected([])} />}
+      {!!rejecting.length && <RejectModal requests={rejecting} onClose={() => setRejecting([])} onReviewed={() => setSelected([])} />}
+      {details && <Modal open title="تفاصيل طلب الاختبار" onClose={() => setDetails(null)}>
+        <dl className="exam-committee-details">
+          <div><dt>الطالب وسجله</dt><dd><ExamStudentName student={details.student} /></dd></div>
+          <div><dt>المقرر</dt><dd>{describeRequest(details)}</dd></div>
+          <div><dt>الحالة</dt><dd>{EXAM_REQUEST_STATUS_LABELS[details.status]}</dd></div>
+          {details.preferredCommittee && <div><dt>اللجنة المطلوبة</dt><dd>{details.preferredCommittee.number} · {formatDateTime(details.preferredCommittee.heldAt)} · {details.preferredCommittee.location}</dd></div>}
+          {details.exam?.scheduledAt && <div><dt>الموعد المعتمد</dt><dd>{formatDateTime(details.exam.scheduledAt)}</dd></div>}
+          {details.note && <div><dt>ملاحظات الطلب</dt><dd>{details.note}</dd></div>}
+          {details.reviewNote && <div><dt>ملاحظات المراجعة</dt><dd>{details.reviewNote}</dd></div>}
+        </dl>
+      </Modal>}
     </>
   );
 }
@@ -334,7 +435,7 @@ function RequestsTab({ canManage }: { canManage: boolean }) {
 // ============================================================================
 
 function ExamsTab({ mode, canManage }: { mode: 'scheduled' | 'history'; canManage: boolean }) {
-  const canCorrect = useAuthStore(state => state.user?.role === 'ADMIN');
+  const canCorrect = useAuthStore(state => (state.user?.role === 'ADMIN' || state.user?.role === 'FOUNDER'));
   const queryClient = useQueryClient();
   const confirm = useConfirm();
   const [historyStatus, setHistoryStatus] = useState('COMPLETED');
@@ -507,35 +608,45 @@ function ExamsTab({ mode, canManage }: { mode: 'scheduled' | 'history'; canManag
 // MODALS
 // ============================================================================
 
-function useExaminers() {
-  return useQuery({
-    queryKey: ['exams', 'examiners'],
-    queryFn: async () => (await api.get<Examiner[]>('/exams/examiners')).data,
-  });
+async function reviewRequestBatch(requests: ExamRequest[], action: (request: ExamRequest) => Promise<unknown>) {
+  const failed: string[] = [];
+  const results: unknown[] = [];
+  for (const request of requests) {
+    try { results.push(await action(request)); }
+    catch (error) { failed.push(`${request.student.fullName}: ${apiError(error)}`); }
+  }
+  return { failed, results };
 }
 
-function ScheduleModal({ request, onClose }: { request: ExamRequest; onClose: () => void }) {
+function ScheduleModal({ requests, onClose, onReviewed, initialCommitteeId }: { requests: ExamRequest[]; onClose: () => void; onReviewed: () => void; initialCommitteeId?: string }) {
   const queryClient = useQueryClient();
-  const examiners = useExaminers();
-  const [scheduledAt, setScheduledAt] = useState('');
+  const request = requests[0];
+  const bulk = requests.length > 1;
+  const [failures, setFailures] = useState<string[]>([]);
   const [examinerId, setExaminerId] = useState('');
-  const [location, setLocation] = useState('');
   const [notes, setNotes] = useState('');
-  const [committeeId,setCommitteeId]=useState('');
+  const [committeeId,setCommitteeId]=useState(initialCommitteeId ?? (bulk ? '' : request.preferredCommittee?.id ?? ''));
   const committees=useQuery({queryKey:['examCommittees'],queryFn:async()=>(await api.get<Committee[]>('/examCommittees')).data});
 
+  const committee = committees.data?.find(row => row.id === committeeId);
+  const scheduledAt = committee?.heldAt;
+  const location = committee?.location ?? '';
   const mutation = useMutation({
-    mutationFn: () =>
-      api.post(`/exams/requests/${request.id}/schedule`, {
+    mutationFn: async () => {
+      const schedule = (row: ExamRequest) => api.post(`/exams/requests/${row.id}/schedule`, {
         committeeId,
-        scheduledAt: new Date(scheduledAt).toISOString(),
+        scheduledAt,
         examinerId: examinerId || undefined,
         location: location || undefined,
         notes: notes || undefined,
-      }),
-    onSuccess: (_offlineWriteResult) => {
-      notifyWriteSuccess(_offlineWriteResult, 'تمت جدولة الاختبار');
+      });
+      return bulk ? reviewRequestBatch(requests, schedule) : { failed: [], results: [await schedule(request)] };
+    },
+    onSuccess: ({ failed, results }) => {
       queryClient.invalidateQueries({ queryKey: ['exams'] });
+      onReviewed();
+      if (results.length) notifyWriteSuccess(results, bulk ? `تمت جدولة ${results.length} من الطلبات المحددة` : 'تمت جدولة الاختبار');
+      if (failed.length) { setFailures(failed); return; }
       onClose();
     },
     onError: (error) => toast.error(apiError(error)),
@@ -545,29 +656,26 @@ function ScheduleModal({ request, onClose }: { request: ExamRequest; onClose: ()
     <Modal
       open
       onClose={onClose}
-      title={`جدولة اختبار ${request.student.fullName}`}
+      title={bulk ? `جدولة ${requests.length} طلبات` : `جدولة اختبار ${request.student.fullName}`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             إلغاء
           </Button>
-          <Button loading={mutation.isPending} disabled={!committeeId || !scheduledAt || committees.isLoading} onClick={() => mutation.mutate()}>
+          <Button loading={mutation.isPending} disabled={!!failures.length || !committeeId || !examinerId || !scheduledAt || committees.isLoading} onClick={() => mutation.mutate()}>
             جدولة
           </Button>
         </>
       }
     >
       <div className="space-y-3">
-        <p className="text-sm text-slate-500">المطلوب: {describeRequest(request)}</p>
-        <Select label="اللجنة" required value={committeeId} onChange={e=>{setCommitteeId(e.target.value);const row=committees.data?.find(row=>row.id===e.target.value);setScheduledAt(row?toInputDateTime(row.heldAt):'');setLocation(row?.location||'');}}><option value="">اختر اللجنة</option>{committees.data?.map(row=><option key={row.id} value={row.id}>لجنة {row.number} · {row.heldAt.slice(0,10)} · {row.location}</option>)}</Select>
+        {!bulk && <p className="text-sm text-slate-500">المطلوب: {describeRequest(request)}</p>}
+        {!!failures.length && <ul role="alert" className="text-sm text-red-700">{failures.map((issue, index) => <li key={index}>{issue}</li>)}</ul>}
+        <Select label="اللجنة" required value={committeeId} onChange={e=>{setCommitteeId(e.target.value);setExaminerId('');}}><option value="">اختر اللجنة</option>{committees.data?.map(row=><option key={row.id} value={row.id}>لجنة {row.number} · {formatDateShort(row.heldAt)} · {row.location}</option>)}</Select>
         {committeeId&&<p className="text-xs text-slate-500">موعد الاختبار ومكانه حسب بيانات اللجنة المختارة.</p>}
         <Select label="الممتحن" value={examinerId} onChange={(e) => setExaminerId(e.target.value)}>
-          <option value="">غير محدد</option>
-          {examiners.data?.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.fullName}
-            </option>
-          ))}
+          <option value="">اختر محفّظًا</option>
+          {committees.data?.find(row=>row.id===committeeId)?.members.map(member=>member.userId && <option key={member.userId} value={member.userId}>{member.name}</option>)}
         </Select>
         <Input label="المكان" placeholder="قاعة الاختبارات" value={location} readOnly />
         <Textarea label="ملاحظات" value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -576,15 +684,23 @@ function ScheduleModal({ request, onClose }: { request: ExamRequest; onClose: ()
   );
 }
 
-function RejectModal({ request, onClose }: { request: ExamRequest; onClose: () => void }) {
+function RejectModal({ requests, onClose, onReviewed }: { requests: ExamRequest[]; onClose: () => void; onReviewed: () => void }) {
   const queryClient = useQueryClient();
+  const request = requests[0];
+  const bulk = requests.length > 1;
   const [reviewNote, setReviewNote] = useState('');
+  const [failures, setFailures] = useState<string[]>([]);
 
   const mutation = useMutation({
-    mutationFn: () => api.patch(`/exams/requests/${request.id}/reject`, { reviewNote: reviewNote || undefined }),
-    onSuccess: (_offlineWriteResult) => {
-      notifyWriteSuccess(_offlineWriteResult, 'تم رفض الطلب');
+    mutationFn: async () => {
+      const reject = (row: ExamRequest) => api.patch(`/exams/requests/${row.id}/reject`, { reviewNote: reviewNote || undefined });
+      return bulk ? reviewRequestBatch(requests, reject) : { failed: [], results: [await reject(request)] };
+    },
+    onSuccess: ({ failed, results }) => {
       queryClient.invalidateQueries({ queryKey: ['exams'] });
+      onReviewed();
+      if (results.length) notifyWriteSuccess(results, bulk ? `تم رفض ${results.length} من الطلبات المحددة` : 'تم رفض الطلب');
+      if (failed.length) { setFailures(failed); return; }
       onClose();
     },
     onError: (error) => toast.error(apiError(error)),
@@ -594,27 +710,29 @@ function RejectModal({ request, onClose }: { request: ExamRequest; onClose: () =
     <Modal
       open
       onClose={onClose}
-      title={`رفض طلب اختبار ${request.student.fullName}`}
+      title={bulk ? `رفض ${requests.length} طلبات` : `رفض طلب اختبار ${request.student.fullName}`}
       size="sm"
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             إلغاء
           </Button>
-          <Button variant="danger" loading={mutation.isPending} onClick={() => mutation.mutate()}>
+          <Button variant="danger" loading={mutation.isPending} disabled={!!failures.length} onClick={() => mutation.mutate()}>
             رفض الطلب
           </Button>
         </>
       }
     >
       <Textarea label="سبب الرفض" value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} />
+      {!!failures.length && <ul role="alert" className="mt-3 text-sm text-red-700">{failures.map((issue, index) => <li key={index}>{issue}</li>)}</ul>}
     </Modal>
   );
 }
 
 function EditExamModal({ exam, onClose }: { exam: Exam; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const examiners = useExaminers();
+  const committees=useQuery({queryKey:['examCommittees'],queryFn:async()=>(await api.get<Committee[]>('/examCommittees')).data});
+  const committeeId = exam.committeeId;
   const [scheduledAt, setScheduledAt] = useState(toInputDateTime(exam.scheduledAt));
   const [examinerId, setExaminerId] = useState(exam.examiner?.id ?? '');
   const [location, setLocation] = useState(exam.location ?? '');
@@ -622,8 +740,8 @@ function EditExamModal({ exam, onClose }: { exam: Exam; onClose: () => void }) {
   const mutation = useMutation({
     mutationFn: () =>
       api.patch(`/exams/${exam.id}`, {
-        scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : undefined,
-        examinerId: examinerId || undefined,
+        scheduledAt: scheduledAt ? gazaDateTimeToIso(scheduledAt, exam.scheduledAt) : undefined,
+        examinerId: examinerId && examinerId !== exam.examiner?.id ? examinerId : undefined,
         location: location || undefined,
       }),
     onSuccess: (_offlineWriteResult) => {
@@ -651,14 +769,10 @@ function EditExamModal({ exam, onClose }: { exam: Exam; onClose: () => void }) {
       }
     >
       <div className="space-y-3">
-        <Input label="موعد الاختبار" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
+        <Input label="موعد الاختبار بتوقيت غزة" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
         <Select label="الممتحن" value={examinerId} onChange={(e) => setExaminerId(e.target.value)}>
-          <option value="">غير محدد</option>
-          {examiners.data?.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.fullName}
-            </option>
-          ))}
+          <option value="">اختر محفّظًا</option>
+          {committees.data?.find(row=>row.id===committeeId)?.members.map(member=>member.userId && <option key={member.userId} value={member.userId}>{member.name}</option>)}
         </Select>
         <Input label="المكان" value={location} onChange={(e) => setLocation(e.target.value)} />
       </div>

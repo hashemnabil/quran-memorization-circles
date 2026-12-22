@@ -1,0 +1,74 @@
+.allah-names {
+  --names-ink: #203d32;
+  --names-muted: #53665c;
+  --names-gold: #946b28;
+  --names-paper: #fffdf7;
+  --names-line: #e3d8bd;
+  width: min(100%, 70rem);
+  margin-inline: auto;
+  color: var(--names-ink);
+}
+
+[data-theme='dark'] .allah-names {
+  --names-ink: #edf5ee;
+  --names-muted: #adc5b8;
+  --names-gold: #daba7b;
+  --names-paper: #17241e;
+  --names-line: #465244;
+}
+
+.allah-names-hero {
+  display: grid;
+  place-items: center;
+  padding: clamp(1.25rem, 5vw, 3.5rem);
+  border: 1px solid #77643d;
+  border-radius: 1.5rem;
+  background: radial-gradient(ellipse at 50% 120%, #2d6a51, transparent 70%), #133b30;
+  color: #fff8e7;
+  text-align: center;
+}
+
+.allah-names-verse {
+  width: min(100%, 40rem);
+  padding: clamp(1rem, 3vw, 1.8rem) .65rem;
+  border-block: 3px double #d5b476b3;
+}
+.allah-names-hero h1 { margin: 0; font: 700 clamp(1.85rem, 5.2vw, 3.65rem)/1.5 'Traditional Arabic', 'Noto Naskh Arabic', Georgia, serif; }
+.allah-names-hero p { margin: .5rem 0 0; color: #f0d8a5; font-size: clamp(1rem, 2.35vw, 1.35rem); line-height: 1.8; }
+.allah-names-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; margin-block: 1.15rem; }
+.allah-names-toolbar p { margin: 0; color: var(--names-muted); font-size: .85rem; }
+.allah-names-search {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  width: min(100%, 21rem);
+  padding-inline: .8rem;
+  border: 1px solid var(--names-line);
+  border-radius: .8rem;
+  background: var(--names-paper);
+  color: var(--names-gold);
+}
+.allah-names-search svg { flex: none; }
+.allah-names-search input { width: 100%; min-width: 0; min-height: 2.85rem; border: 0; background: transparent; color: var(--names-ink); }
+.allah-names-search input::placeholder { color: var(--names-muted); }
+.allah-names-search input:focus { outline: none; }
+.allah-names-search:focus-within { outline: 2px solid var(--names-gold); outline-offset: 2px; }
+
+.allah-names-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(8rem, 100%), 1fr)); gap: .65rem; margin: 0; padding: 0; list-style: none; }
+.allah-names-grid li {
+  display: grid;
+  place-items: center;
+  min-height: 6.25rem;
+  padding: .55rem;
+  border: 1px solid var(--names-line);
+  border-radius: 1.5rem 1.5rem .75rem .75rem;
+  background: var(--names-paper);
+  box-shadow: inset 0 3px 0 -1px var(--names-gold);
+  text-align: center;
+}
+.allah-names-grid span { font: 700 clamp(1.25rem, 2.6vw, 1.8rem)/1.6 'Traditional Arabic', 'Noto Naskh Arabic', Georgia, serif; }
+.allah-names-empty { padding: 1rem; border: 1px solid var(--names-line); border-radius: .8rem; background: var(--names-paper); }
+
+@media (min-width: 760px) {
+  .allah-names-grid { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .9rem; }
+}

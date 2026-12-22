@@ -29,14 +29,27 @@ export class SchoolOperationsService {
   private admin(user: AuthUser) { if (user.role !== 'ADMIN') throw new ForbiddenException('الإدارة فقط'); }
   async meetings(user: AuthUser) { this.admin(user); return this.prisma.meeting.findMany({ orderBy: { heldAt: 'desc' } }); }
   async committees(user: AuthUser) {
-    if (!['ADMIN','SUPERVISOR','TEACHER','EXAM_COMMITTEE'].includes(user.role)) throw new ForbiddenException();
+    if (!['ADMIN','SUPERVISOR','TEACHER'].includes(user.role)) throw new ForbiddenException();
     // Lists contain committee logistics only; student/results access stays in ExamsService.
-    return this.prisma.examCommittee.findMany({ orderBy: { heldAt: 'desc' } });
+    return this.prisma.examCommittee.findMany({
+      where: user.role === 'ADMIN' ? undefined : { members: { array_contains: [{ userId: user.id }] } },
+      orderBy: { heldAt: 'desc' },
+    });
   }
   async write(user: AuthUser, kind: 'meetings'|'examCommittees', body: unknown, id?: string, create = false) {
     this.admin(user);
     const model = kind === 'meetings' ? this.prisma.meeting : this.prisma.examCommittee;
-    const data = kind === 'meetings' ? meetingData(body) : committeeData(body);
+    const committee = kind === 'examCommittees' ? committeeData(body) : undefined;
+    const data = committee ?? meetingData(body);
+    if (committee) {
+      const members = committee.members;
+      const ids = members.flatMap(member => member.userId ? [member.userId] : []);
+      const count = await this.prisma.user.count({
+        where: { id: { in: ids }, role: 'TEACHER', isActive: true, deletedAt: null,
+          teacher: { isActive: true, deletedAt: null } },
+      });
+      if (count !== members.length) throw new BadRequestException('اختر محفّظين نشطين للجنة');
+    }
     if (create || !id) return (model as any).create({ data: { ...data, ...(id ? { id } : {}), createdById: user.id } });
     const existing = await (model as any).findUnique({ where: { id } }); if (!existing) throw new NotFoundException();
     return (model as any).update({ where: { id }, data });

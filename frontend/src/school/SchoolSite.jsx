@@ -64,7 +64,10 @@ function renderNode(node, key, invoke, managed) {
     props.fetchPriority = 'high';
     props.loading = 'eager';
     props.decoding = 'async';
-    props.onLoad = event => { event.currentTarget.dataset.loaded = 'true'; };
+    props.onLoad = event => {
+      event.currentTarget.dataset.loaded = 'true';
+      event.currentTarget.closest('.hero-photo')?.setAttribute('data-photo-ready', '');
+    };
     props.onError = event => {
       const image = event.currentTarget;
       delete image.dataset.loaded;
@@ -73,6 +76,9 @@ function renderNode(node, key, invoke, managed) {
         if (!url.searchParams.has('size')) {
           url.searchParams.set('size', 'thumb');
           image.src = url.href;
+        } else {
+          const status = image.closest('.hero-photo')?.querySelector('.hero-photo-status');
+          if (status) status.textContent = 'تعذّر تحميل الصورة';
         }
       }
     };
@@ -180,6 +186,12 @@ function setPublishedImage(container, id) {
   image.setAttribute('data-published-image', '');
   if (logo) container.append(image);
   else {
+    const status = container.ownerDocument.createElement('span');
+    status.className = 'hero-photo-status';
+    status.textContent = 'جارٍ تحميل الصورة…';
+    status.setAttribute('role', 'status');
+    container.append(status);
+    container.style.setProperty('--hero-preview', 'url(' + JSON.stringify(schoolMediaUrl(path, true)) + ')');
     const picture = container.ownerDocument.createElement('picture');
     const source = container.ownerDocument.createElement('source');
     source.media = '(max-width: 520px)';
@@ -343,7 +355,7 @@ function SchoolAdministration({ route }) {
 function useScrollReveal(root, route) {
   useLayoutEffect(() => {
     if (route.startsWith('admin') || typeof IntersectionObserver === 'undefined' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const selector = '.hero-copy, .hero-photo, .quick > *, .section-title, .card, .box, .split, .metricsgrid';
+    const selector = '.hero-copy, .quick > *, .section-title, .card, .box, .split, .metricsgrid';
     const observed = new Set();
     const observer = new IntersectionObserver(entries => {
       let order = 0;

@@ -1,0 +1,39 @@
+name: Test APK 1.1.21 (24)
+on:
+  push:
+    branches: [test/apk-1.1.21-24]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: halaqat-release-1.1.21-24
+          run-id: 51060290572
+          github-token: ${{ github.token }}
+          path: release
+      - name: Generate and verify test APK
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum -c SHA256SUMS.txt
+          curl -fsSL --retry 3 -o bundletool.jar https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar
+          keytool -genkeypair -keystore test.jks -storepass android -keypass android -alias test -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Halaqat Test"
+          java -jar bundletool.jar build-apks --mode=universal --bundle=Halaqat-1.1.21-24.aab --output=test.apks --ks=test.jks --ks-key-alias=test --ks-pass=pass:android --key-pass=pass:android
+          unzip -p test.apks universal.apk > Halaqat-1.1.21-24-test.apk
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/apksigner" verify --verbose Halaqat-1.1.21-24-test.apk
+          "$tools/aapt" dump badging Halaqat-1.1.21-24-test.apk > apk-info.txt
+          grep -F "package: name='com.abdullahschool.myapp' versionCode='24' versionName='1.1.21'" apk-info.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Halaqat-1.1.21-24-test-apk
+          path: release/Halaqat-1.1.21-24-test.apk
+          if-no-files-found: error

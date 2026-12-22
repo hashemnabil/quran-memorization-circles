@@ -1,0 +1,63 @@
+name: school-experience
+on:
+  pull_request:
+    branches: [main]
+    paths: ['frontend/**', 'backend/**', '.github/workflows/school-experience.yml']
+permissions:
+  contents: read
+jobs:
+  exam-path:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: quran_test
+        ports: ['5432:5432']
+        options: --health-cmd="pg_isready -U postgres -d quran_test" --health-interval=5s --health-timeout=5s --health-retries=10
+    env:
+      NODE_ENV: test
+      JWT_ACCESS_SECRET: test-only-key-for-school-experience-ci-123456789
+      CORS_ORIGINS: http://127.0.0.1:4197
+      DATABASE_URL: postgresql://postgres@localhost:5432/quran_test?schema=public
+      DIRECT_URL: postgresql://postgres@localhost:5432/quran_test?schema=public
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm run prisma:deploy
+      - run: node --test -r ts-node/register src/common/school-time.test.ts src/exams/administrative-path.test.ts src/exams/administrative-path.service.test.ts src/exams/administrative-path.integration.test.ts
+      - run: npm run test:api-integration
+  browser:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: node --import ./scripts/register-test-loader.mjs --test src/lib/mobile-navigation.test.ts src/lib/school-time.test.ts src/lib/back-navigation.test.ts
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --config playwright.login.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: school-experience-browser
+          path: frontend/test-results/
+      - run: npm run test:full-offline
+        if: always()

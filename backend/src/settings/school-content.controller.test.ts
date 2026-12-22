@@ -102,9 +102,9 @@ test('requires playable questions before publishing a game and validates each an
   assert.equal((await validate(input))[0]?.property, 'questions');
 });
 
-test('only published opted-in statistics resolve to live aggregate values', async () => {
+test('public statistics resolve only published entries; administrators see current counts and manual values', async () => {
   const automatic = { kind: SchoolContentKind.STAT, statisticSource: 'students', published: true };
-  const manual = { kind: SchoolContentKind.STAT, statisticSource: null, published: true, summary: 'نص وصفي' };
+  const manual = { kind: SchoolContentKind.STAT, statisticSource: null, published: true, summary: 'نص وصفي', questions: { statisticValue: 42 } };
   let counts = 0;
   const controller = new SchoolContentController({
     schoolContent: {
@@ -113,6 +113,7 @@ test('only published opted-in statistics resolve to live aggregate values', asyn
         return Promise.resolve(where.published ? [automatic, manual] : [automatic, manual, { ...automatic, published: false, statisticSource: 'attendance' }]);
       },
     },
+    attendance: { count: async () => 13 },
     student: {
       count: ({ where }: { where: unknown }) => {
         counts++;
@@ -122,9 +123,24 @@ test('only published opted-in statistics resolve to live aggregate values', asyn
     },
     $transaction: (queries: Promise<unknown>[]) => Promise.all(queries),
   } as unknown as PrismaService);
-  await controller.manage({ kind: SchoolContentKind.STAT });
-  assert.equal(counts, 0);
-  const result = await controller.published({ kind: SchoolContentKind.STAT });
-  assert.deepEqual(result.items, [{ ...automatic, statisticValue: 0 }, manual]);
+  const managed = await controller.manage({ kind: SchoolContentKind.STAT });
   assert.equal(counts, 1);
+  assert.equal((managed.items[1] as any).statisticValue, 42);
+  assert.equal((managed.items[2] as any).statisticValue, 13);
+  const result = await controller.published({ kind: SchoolContentKind.STAT });
+  assert.deepEqual(result.items, [{ ...automatic, statisticValue: 0 }, { ...manual, statisticValue: 42 }]);
+  assert.equal(counts, 2);
+});
+
+test('manual statistic accepts zero, rejects omitted values and stores the number separately from text', async () => {
+  const writes: any[] = [];
+  const controller = new SchoolContentController({
+    schoolContent: { create: async ({ data }: { data: unknown }) => { writes.push(data); return data; } },
+  } as unknown as PrismaService);
+  const input = { ...valid, kind: SchoolContentKind.STAT, statisticSource: null };
+  assert.throws(() => controller.create(input), BadRequestException);
+  assert.deepEqual(await validate(plainToInstance(SaveSchoolContentDto, { ...input, statisticValue: 0 })), []);
+  assert.equal((await validate(plainToInstance(SaveSchoolContentDto, { ...input, statisticValue: -1 })))[0]?.property, 'statisticValue');
+  await controller.create({ ...input, statisticValue: 0 });
+  assert.deepEqual(writes[0].questions, { statisticValue: 0 });
 });

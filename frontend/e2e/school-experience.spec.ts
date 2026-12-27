@@ -261,6 +261,28 @@ test('visitors can open the retained school login from the public homepage', asy
   await expect(page.getByRole('main', { name: 'التعريف بالتطبيق' })).toHaveCount(0);
 });
 
+test('public header keeps one directly reachable login link at desktop and mobile widths', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/**', route => route.fulfill({ json: {} }));
+  await page.goto('/');
+  const header = page.locator('[data-school-route=home] header');
+  const login = header.locator('a[href="/login"]');
+  for (const width of [1440, 1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(login).toHaveCount(1);
+    await expect(login).toBeVisible();
+    const box = await login.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
+  }
+  await header.getByRole('button', { name: 'فتح القائمة' }).click();
+  await expect(login).toHaveCount(1);
+  await expect(login).toBeVisible();
+  await login.click();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
 test('login controls remain ready while the school background image is delayed', async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
   let release = () => {};

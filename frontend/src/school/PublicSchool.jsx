@@ -33,7 +33,7 @@ export function PublicHeader({route,configuration:c}) {
   const active = parents[route] ?? route;
   const close=()=>{setOpen(false);setExpanded(null);};
   useEffect(()=>{setOpen(false);setExpanded(null);},[route]);
-  const actions = <>{shown(c,'donate') && <Link className="btn outline" to={pageLink('donate')} onClick={close}><IconHeart size={17}/> ساهم معنا</Link>}<Link className="btn gold" to="/login" onClick={close}><IconLock size={15}/> تسجيل الدخول</Link></>;
+  const donateAction = shown(c,'donate') && <Link className="btn outline" to={pageLink('donate')} onClick={close}><IconHeart size={17}/> ساهم معنا</Link>;
   return <header className="school-header"><div className="wrap school-header-bar">
     <Brand configuration={c}/>
     <nav className={'school-nav'+(open?' is-open':'')} id="school-main-nav" aria-label="التنقل الرئيسي" onKeyDown={e=>{if(e.key==='Escape')close();}}>
@@ -44,9 +44,9 @@ export function PublicHeader({route,configuration:c}) {
           {!!children.length && <button className="school-nav-expand" type="button" aria-label={'خيارات '+item.label} aria-expanded={expanded===item.route} onClick={()=>setExpanded(expanded===item.route?null:item.route)}><IconChevronDown size={15}/></button>}
         </div>{!!children.length && expanded===item.route && <div className="school-subnav">{children.map(r=><Link key={r} to={pageLink(r)} onClick={close}>{publicPageLabels[r]}</Link>)}</div>}</div>;
       })}
-      <div className="school-mobile-actions">{actions}</div>
+      {donateAction && <div className="school-mobile-actions">{donateAction}</div>}
     </nav>
-    <div className="school-header-actions">{actions}</div>
+    <div className="school-header-actions">{donateAction}<Link className="btn gold school-login-action" to="/login" onClick={close}><IconLock size={15}/> تسجيل الدخول</Link></div>
     <button type="button" className="school-menu-toggle" aria-controls="school-main-nav" aria-expanded={open} aria-label={open?'إغلاق القائمة':'فتح القائمة'} onClick={()=>{setOpen(!open);setExpanded(null);}}>{open?<IconX size={25}/>:<IconMenu size={25}/>}</button>
   </div></header>;
 }

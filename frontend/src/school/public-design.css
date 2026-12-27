@@ -108,7 +108,7 @@
 .school-footer-bottom{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;border-top:1px solid #ffffff25;padding:18px 0;margin-top:35px;font-size:12px;color:#c7d5ce}
 .school-back-top{position:fixed;bottom:20px;inset-inline-end:20px;display:grid;place-items:center;z-index:15;width:44px;height:44px;border:1px solid var(--school-gold);background:var(--school-dark);color:white;border-radius:9px;font-size:23px;box-shadow:0 5px 20px #102f2e24}
 @media(max-width:1280px){
-.school-header-actions,.school-header .school-nav{display:none}.school-menu-toggle{display:grid;min-width:44px;min-height:44px}
+.school-header .school-nav{display:none}.school-header-actions .btn.outline{display:none}.school-header-actions{margin-inline-start:auto}.school-header .school-brand{flex:0 1 auto;min-width:0}.school-header .school-brand span{min-width:0;overflow-wrap:anywhere}.school-menu-toggle{display:grid;min-width:44px;min-height:44px;flex-shrink:0}
 .school-header .school-nav.is-open{position:absolute;inset-inline:0;top:100%;display:flex;flex-direction:column;align-items:stretch;gap:0;background:var(--school-dark);padding:8px 4% 20px;overflow:auto;max-height:calc(100dvh - 75px);box-shadow:0 16px 20px #102f2e20}
 .school-header .school-nav.is-open a{flex:1;min-height:44px;padding-block:10px}
 .school-nav-expand{width:44px;height:44px}.school-subnav{position:static;margin-bottom:8px}
@@ -122,6 +122,7 @@
 }
 @media(max-width:510px){
 .school-public .wrap{width:91%}.school-brand img{width:44px;height:44px}.school-brand strong{font-size:14px}.school-brand small{font-size:10px}
+.school-header-bar{gap:6px}.school-header .school-login-action{font-size:11px;padding-inline:8px;gap:4px}.school-header .school-login-action svg{display:none}.school-header .school-brand{gap:6px}.school-header .school-brand strong{font-size:12px}.school-header .school-brand small{font-size:9px}
 .school-hero{padding-block:35px}.school-eyebrow{font-size:12px;margin-bottom:13px}.school-hero h1{font-size:clamp(28px,7.7vw,36px)}
 .school-hero-description{font-size:15px}.school-hero .btn{padding-inline:15px;font-size:13px}
 .school-section-heading h2{font-size:23px}.school-more{font-size:12px}

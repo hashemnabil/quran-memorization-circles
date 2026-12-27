@@ -24,6 +24,21 @@ function routeFragment(decorator) {
 
 const routes = [];
 const controllers = new Set();
+const workerTables = new Map([
+  ['auth/auth.controller.ts#changePassword', 'users, teacher_profiles, refresh_tokens, login_limits, activity_logs'],
+  ['auth/auth.controller.ts#login', 'users, teacher_profiles, refresh_tokens, login_limits, activity_logs'],
+  ['auth/auth.controller.ts#logout', 'users, teacher_profiles, refresh_tokens'],
+  ['auth/auth.controller.ts#me', 'users, teacher_profiles, refresh_tokens, circles'],
+  ['auth/auth.controller.ts#updateProfile', 'users, teacher_profiles, refresh_tokens, activity_logs'],
+  ['auth/auth.controller.ts#refresh', 'users, teacher_profiles, refresh_tokens'],
+  ['users/users.controller.ts#directory', 'users, teacher_profiles, refresh_tokens, students, circles, circle_teachers'],
+  ['users/users.controller.ts#staff', 'users, teacher_profiles, refresh_tokens, circles, circle_teachers, courses'],
+  ['users/users.controller.ts#stats', 'users, teacher_profiles, refresh_tokens'],
+  ['users/users.controller.ts#findAll', 'users, teacher_profiles, refresh_tokens'],
+  ['users/users.controller.ts#findOne', 'users, teacher_profiles, refresh_tokens, circles'],
+  ...['create', 'update', 'resetPassword', 'activate', 'deactivate', 'removeMany', 'remove'].map(handler =>
+    ['users/users.controller.ts#' + handler, 'users, teacher_profiles, refresh_tokens, activity_logs']),
+]);
 const verbs = new Set(['Get', 'Post', 'Put', 'Patch', 'Delete', 'All', 'Head', 'Options']);
 for (const source of sources.values()) {
   for (const statement of source.statements.filter(ts.isClassDeclaration)) {
@@ -46,10 +61,13 @@ for (const source of sources.values()) {
         .map(decorator => decorator.getText()).join(' / ') || 'JWT';
       for (const handler of methodDecorators.filter(decorator => verbs.has(name(decorator)))) {
         const route = ['', 'api', routeFragment(controller), routeFragment(handler)].filter((fragment, index) => !index || fragment).join('/');
-        const migrated = route === '/api/health' && name(handler) === 'Get';
-        routes.push([name(handler).toUpperCase(), route, access, migrated ? 'SELECT 1' : candidates,
-          migrated ? 'Local' : 'Pending', migrated ? 'Hono + D1 readiness' : 'Worker route + service',
-          file + '#' + member.name.getText()]);
+        const sourceHandler = file + '#' + member.name.getText();
+        const readiness = route === '/api/health' && name(handler) === 'Get';
+        const verifiedTables = workerTables.get(sourceHandler);
+        routes.push([name(handler).toUpperCase(), route, access, readiness ? 'SELECT 1' : verifiedTables ?? candidates,
+          readiness || verifiedTables ? 'Local' : 'Pending',
+          readiness ? 'Hono + D1 readiness' : verifiedTables ? 'Hono + D1' : 'Worker route + service',
+          sourceHandler]);
       }
     }
   }
@@ -64,9 +82,9 @@ const infrastructure = files.map(file => file.replaceAll('\\', '/'))
 writeFileSync(new URL('../../docs/CLOUDFLARE_BACKEND_MIGRATION_MAP.md', import.meta.url), [
   '# Cloudflare backend migration map', '',
   routes.length + ' HTTP handler mappings across ' + controllers.size + ' source files.', '',
-  'Access lists decorator metadata. Per-record policies and inline checks require source review. Table candidates are controller-level references from the controller and direct imports. Each pending handler still needs confirmation of its exact reads and writes, including indirect dependencies.', '',
+  'Access lists decorator metadata. Per-record policies and inline checks require source review. Local rows list Worker tables, including authentication middleware. Pending rows list controller-level candidates from the controller and direct imports. Each pending handler still needs confirmation of its exact reads and writes, including indirect dependencies.', '',
   '| Method | Path | Access metadata | Candidate tables | Status | Worker implementation | Source under backend/src |',
   '| --- | --- | --- | --- | --- | --- | --- |',
-  ...rows, '', '## Additional source inventory', '', ...infrastructure, '',
+  ...rows, '', 'The Worker also provides GET /api/users/me as an alias for the current profile, subject to the normal users-route session guard.', '', '## Additional source inventory', '', ...infrastructure, '',
   'Bootstrap also configures Swagger, Express middleware and the legacy static /uploads/ mount. Socket.IO events and background jobs require separate compatibility checks.', '',
 ].join('\n'));

@@ -16,10 +16,12 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4",
+    "miniflare": "^5.20261217.1",
     "typescript": "^5.9",
     "wrangler": "^4"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "hono": "^4"
   }
 }

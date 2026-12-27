@@ -2,7 +2,7 @@
 
 432 HTTP handler mappings across 48 source files.
 
-Access lists decorator metadata. Per-record policies and inline checks require source review. Table candidates are controller-level references from the controller and direct imports. Each pending handler still needs confirmation of its exact reads and writes, including indirect dependencies.
+Access lists decorator metadata. Per-record policies and inline checks require source review. Local rows list Worker tables, including authentication middleware. Pending rows list controller-level candidates from the controller and direct imports. Each pending handler still needs confirmation of its exact reads and writes, including indirect dependencies.
 
 | Method | Path | Access metadata | Candidate tables | Status | Worker implementation | Source under backend/src |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -28,12 +28,12 @@ Access lists decorator metadata. Per-record policies and inline checks require s
 | GET | /api/attendance/stats | Roles(Role.ADMIN, Role.SUPERVISOR, Role.TEACHER, Role.STUDENT) | absence_permission_requests, attendance, circles, guardian_summons, staff_attendance, students | Pending | Worker route + service | attendance/attendance.controller.ts#stats |
 | GET | /api/attendance/summons | Roles(Role.ADMIN, Role.SUPERVISOR, Role.TEACHER, Role.STUDENT) / Roles(Role.ADMIN) | absence_permission_requests, attendance, circles, guardian_summons, staff_attendance, students | Pending | Worker route + service | attendance/attendance.controller.ts#summons |
 | POST | /api/attendance/summons | Roles(Role.ADMIN, Role.SUPERVISOR, Role.TEACHER, Role.STUDENT) / Roles(Role.ADMIN) | absence_permission_requests, attendance, circles, guardian_summons, staff_attendance, students | Pending | Worker route + service | attendance/attendance.controller.ts#createSummons |
-| PATCH | /api/auth/change-password | JWT | circles, refresh_tokens, users | Pending | Worker route + service | auth/auth.controller.ts#changePassword |
-| POST | /api/auth/login | Public() | circles, refresh_tokens, users | Pending | Worker route + service | auth/auth.controller.ts#login |
-| POST | /api/auth/logout | JWT | circles, refresh_tokens, users | Pending | Worker route + service | auth/auth.controller.ts#logout |
-| GET | /api/auth/me | JWT | circles, refresh_tokens, users | Pending | Worker route + service | auth/auth.controller.ts#me |
-| PATCH | /api/auth/profile | JWT | circles, refresh_tokens, users | Pending | Worker route + service | auth/auth.controller.ts#updateProfile |
-| POST | /api/auth/refresh | Public() | circles, refresh_tokens, users | Pending | Worker route + service | auth/auth.controller.ts#refresh |
+| PATCH | /api/auth/change-password | JWT | users, teacher_profiles, refresh_tokens, login_limits, activity_logs | Local | Hono + D1 | auth/auth.controller.ts#changePassword |
+| POST | /api/auth/login | Public() | users, teacher_profiles, refresh_tokens, login_limits, activity_logs | Local | Hono + D1 | auth/auth.controller.ts#login |
+| POST | /api/auth/logout | JWT | users, teacher_profiles, refresh_tokens | Local | Hono + D1 | auth/auth.controller.ts#logout |
+| GET | /api/auth/me | JWT | users, teacher_profiles, refresh_tokens, circles | Local | Hono + D1 | auth/auth.controller.ts#me |
+| PATCH | /api/auth/profile | JWT | users, teacher_profiles, refresh_tokens, activity_logs | Local | Hono + D1 | auth/auth.controller.ts#updateProfile |
+| POST | /api/auth/refresh | Public() | users, teacher_profiles, refresh_tokens | Local | Hono + D1 | auth/auth.controller.ts#refresh |
 | POST | /api/certificates/issue | Roles(Role.ADMIN) | certificate_records, certificate_templates, notifications, student_file_requests, students, users | Pending | Worker route + service | certificates/certificates.controller.ts#issue |
 | GET | /api/certificates/issued | Roles(Role.ADMIN) | certificate_records, certificate_templates, notifications, student_file_requests, students, users | Pending | Worker route + service | certificates/certificates.controller.ts#issued |
 | GET | /api/certificates/mine | Roles(Role.STUDENT) | certificate_records, certificate_templates, notifications, student_file_requests, students, users | Pending | Worker route + service | certificates/certificates.controller.ts#myCertificates |
@@ -426,18 +426,20 @@ Access lists decorator metadata. Per-record policies and inline checks require s
 | POST | /api/uploads/image | JWT | circle_teachers, circles, conversation_members, students, users | Pending | Worker route + service | uploads/uploads.controller.ts#image |
 | GET | /api/uploads/private-r2/:filename | JWT | circle_teachers, circles, conversation_members, students, users | Pending | Worker route + service | uploads/uploads.controller.ts#privateImage |
 | GET | /api/uploads/public-r2/:folder/:filename | Public() | circle_teachers, circles, conversation_members, students, users | Pending | Worker route + service | uploads/uploads.controller.ts#publicImage |
-| GET | /api/users | Roles(Role.ADMIN, Role.FOUNDER) | refresh_tokens, teacher_profiles, users | Pending | Worker route + service | users/users.controller.ts#findAll |
-| POST | /api/users | Roles(Role.ADMIN, Role.FOUNDER) | refresh_tokens, teacher_profiles, users | Pending | Worker route + service | users/users.controller.ts#create |
-| DELETE | /api/users/:id | Roles(Role.ADMIN, Role.FOUNDER) | refresh_tokens, teacher_profiles, users | Pending | Worker route + service | users/users.controller.ts#remove |
-| GET | /api/users/:id | Roles(Role.ADMIN, Role.FOUNDER) | refresh_tokens, teacher_profiles, users | Pending | Worker route + service | users/users.controller.ts#findOne |
-| PATCH | /api/users/:id | Roles(Role.ADMIN, Role.FOUNDER) | refresh_tokens, teacher_profiles, users | Pending | Worker route + service | users/users.controller.ts#update |
-| PATCH | /api/users/:id/activate | Roles(Role.ADMIN, Role.FOUNDER) | refresh_tokens, teacher_profiles, users | Pending | Worker route + service | users/users.controller.ts#activate |
-| PATCH | /api/users/:id/deactivate | Roles(Role.ADMIN, Role.FOUNDER) | refresh_tokens, teacher_profiles, users | Pending | Worker route + service | users/users.controller.ts#deactivate |
-| PATCH | /api/users/:id/reset-password | Roles(Role.ADMIN, Role.FOUNDER) | refresh_tokens, teacher_profiles, users | Pending | Worker route + service | users/users.controller.ts#resetPassword |
-| POST | /api/users/bulk-delete | Roles(Role.ADMIN, Role.FOUNDER) | refresh_tokens, teacher_profiles, users | Pending | Worker route + service | users/users.controller.ts#removeMany |
-| GET | /api/users/directory | JWT | refresh_tokens, teacher_profiles, users | Pending | Worker route + service | users/users.controller.ts#directory |
-| GET | /api/users/staff | Roles(Role.ADMIN, Role.SUPERVISOR) | refresh_tokens, teacher_profiles, users | Pending | Worker route + service | users/users.controller.ts#staff |
-| GET | /api/users/stats | Roles(Role.ADMIN, Role.FOUNDER) | refresh_tokens, teacher_profiles, users | Pending | Worker route + service | users/users.controller.ts#stats |
+| GET | /api/users | Roles(Role.ADMIN, Role.FOUNDER) | users, teacher_profiles, refresh_tokens | Local | Hono + D1 | users/users.controller.ts#findAll |
+| POST | /api/users | Roles(Role.ADMIN, Role.FOUNDER) | users, teacher_profiles, refresh_tokens, activity_logs | Local | Hono + D1 | users/users.controller.ts#create |
+| DELETE | /api/users/:id | Roles(Role.ADMIN, Role.FOUNDER) | users, teacher_profiles, refresh_tokens, activity_logs | Local | Hono + D1 | users/users.controller.ts#remove |
+| GET | /api/users/:id | Roles(Role.ADMIN, Role.FOUNDER) | users, teacher_profiles, refresh_tokens, circles | Local | Hono + D1 | users/users.controller.ts#findOne |
+| PATCH | /api/users/:id | Roles(Role.ADMIN, Role.FOUNDER) | users, teacher_profiles, refresh_tokens, activity_logs | Local | Hono + D1 | users/users.controller.ts#update |
+| PATCH | /api/users/:id/activate | Roles(Role.ADMIN, Role.FOUNDER) | users, teacher_profiles, refresh_tokens, activity_logs | Local | Hono + D1 | users/users.controller.ts#activate |
+| PATCH | /api/users/:id/deactivate | Roles(Role.ADMIN, Role.FOUNDER) | users, teacher_profiles, refresh_tokens, activity_logs | Local | Hono + D1 | users/users.controller.ts#deactivate |
+| PATCH | /api/users/:id/reset-password | Roles(Role.ADMIN, Role.FOUNDER) | users, teacher_profiles, refresh_tokens, activity_logs | Local | Hono + D1 | users/users.controller.ts#resetPassword |
+| POST | /api/users/bulk-delete | Roles(Role.ADMIN, Role.FOUNDER) | users, teacher_profiles, refresh_tokens, activity_logs | Local | Hono + D1 | users/users.controller.ts#removeMany |
+| GET | /api/users/directory | JWT | users, teacher_profiles, refresh_tokens, students, circles, circle_teachers | Local | Hono + D1 | users/users.controller.ts#directory |
+| GET | /api/users/staff | Roles(Role.ADMIN, Role.SUPERVISOR) | users, teacher_profiles, refresh_tokens, circles, circle_teachers, courses | Local | Hono + D1 | users/users.controller.ts#staff |
+| GET | /api/users/stats | Roles(Role.ADMIN, Role.FOUNDER) | users, teacher_profiles, refresh_tokens | Local | Hono + D1 | users/users.controller.ts#stats |
+
+The Worker also provides GET /api/users/me as an alias for the current profile, subject to the normal users-route session guard.
 
 ## Additional source inventory
 

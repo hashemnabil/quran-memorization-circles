@@ -15,6 +15,7 @@ const fixtures = [
 ];
 let runtime;
 let db;
+let storage;
 let hash;
 
 before(async () => {
@@ -22,8 +23,10 @@ before(async () => {
     modules: true,
     script: 'export default { fetch() { return new Response() } };',
     d1Databases: ['DB'],
+    r2Buckets: ['SCHOOL_STORAGE'],
   }));
   db = await runtime.getD1Database('DB');
+  storage = await runtime.getR2Bucket('SCHOOL_STORAGE');
   hash = await bcrypt.hash(password, 4);
   const migrations = new URL('../migrations/', import.meta.url);
   for (const name of readdirSync(migrations).filter(name => name.endsWith('.sql')).sort()) {
@@ -34,7 +37,7 @@ before(async () => {
 
 beforeEach(async () => {
   await db.batch([
-    ...['students', 'circles', 'users', 'login_limits', 'activity_logs'].map(table => db.prepare('DELETE FROM ' + table)),
+    ...['school_admission_applications', 'school_admission_forms', 'admission_request_limits', 'school_content', 'school_site_configuration', 'school_media', 'announcements', 'courses', 'students', 'circles', 'users', 'login_limits', 'activity_logs'].map(table => db.prepare('DELETE FROM ' + table)),
     ...fixtures.map(([id, role]) => db.prepare('INSERT INTO users (id, username, fullName, role, passwordHash, updatedAt) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(id, id, id, role, hash, new Date().toISOString())),
     db.prepare("INSERT INTO teacher_profiles (id, userId, updatedAt) VALUES ('profile-one', 'teacher-one', ?)").bind(new Date().toISOString()),
@@ -52,8 +55,9 @@ async function request(path, { method = 'GET', body, token, ip = '127.0.0.1', bi
       ...(token ? { Authorization: 'Bearer ' + token } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
-  }, { DB: db, JWT_ACCESS_SECRET: secret, ...bindings });
-  return { status: response.status, data: await response.json(), headers: response.headers };
+  }, { DB: db, SCHOOL_STORAGE: storage, JWT_ACCESS_SECRET: secret, ...bindings });
+  const type = response.headers.get('content-type') ?? '';
+  return { status: response.status, data: type.includes('application/json') ? await response.json() : await response.text(), headers: response.headers };
 }
 
 const login = (username, given = password, options) =>
@@ -251,4 +255,186 @@ test('role changes provision a teacher profile and revoke previous sessions', as
   const teacher = (await login('support-one')).data;
   assert.equal(teacher.user.role, 'TEACHER');
   assert.ok(teacher.user.teacherId);
+});
+
+test('announcements publish, filter, update and remove while safeguarding founder popups', async () => {
+  const admin = await access('admin-one');
+  const student = await access('student-one');
+  const teacher = await access('teacher-one');
+  const call = (path, options) => request('/announcements' + path, options);
+  assert.equal((await call('/active')).status, 401);
+  assert.equal((await call('', { token: student })).status, 403);
+  assert.equal((await call('', { method: 'POST', token: admin, body: { title: 'Bad', link: 'javascript:alert(1)' } })).status, 400);
+  const created = await call('', { method: 'POST', token: admin, body: { title: 'Circle news', audience: ['STUDENT'], link: '/courses' } });
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  const id = created.data.id;
+  assert.equal(created.data.createdBy.id, 'admin-one');
+  assert.deepEqual((await call('/active', { token: teacher })).data, []);
+  assert.equal((await call('/active', { token: student })).data[0].id, id);
+  assert.equal((await call('?search=NEWS&limit=1', { token: admin })).data.meta.total, 1);
+  const updated = await call('/' + id, { method: 'PATCH', token: admin, body: { expiresAt: '2000-01-01' } });
+  assert.equal(updated.status, 200, JSON.stringify(updated.data));
+  assert.deepEqual((await call('/active', { token: student })).data, []);
+  await db.prepare("INSERT INTO announcements (id,title,isPopup,updatedAt) VALUES ('owner-popup','Popup',1,?)").bind(new Date().toISOString()).run();
+  assert.equal((await call('/owner-popup', { method: 'DELETE', token: admin })).status, 403);
+  assert.equal((await call('/' + id, { method: 'DELETE', token: admin })).status, 200);
+  assert.equal((await call('', { token: admin })).data.meta.total, 0);
+});
+
+test('admissions enforce visibility and capacity and serve PDF attachments only to management', async () => {
+  const admin = await access('admin-one');
+  const student = await access('student-one');
+  const call = (path, options) => request('/school-admissions' + path, options);
+  const body = { title: 'Admission', summary: 'Description', open: false, capacity: 1, fields: [
+    { key: 'name', type: 'text', label: 'Name', required: true },
+    { key: 'proof', type: 'attachment', label: 'PDF', required: true },
+  ] };
+  assert.equal((await call('/manage/forms', { token: student })).status, 403);
+  const created = await call('/manage/forms', { method: 'POST', token: admin, body });
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  const id = created.data.id;
+  assert.equal((await call('/manage/forms', { token: admin })).data.length, 1);
+  assert.equal((await call('/manage/forms/' + id, { token: admin })).data.open, false);
+  assert.deepEqual((await call('/forms')).data, []);
+  assert.equal((await call('/forms/' + id)).status, 404);
+  assert.equal((await call('/manage/forms/' + id, { method: 'PATCH', token: admin, body: { ...body, open: true } })).status, 200);
+  assert.equal((await call('/forms')).data[0].id, id);
+  assert.equal((await call('/forms/' + id)).data.fields.length, 2);
+  const apply = attachment => call('/apply/' + id, { method: 'POST', body: { consent: true, answers: { name: 'Student' }, attachment } });
+  assert.equal((await apply()).status, 400);
+  const attachment = btoa('%PDF-1.7 fixture');
+  const submissions = await Promise.all([apply(attachment), apply(attachment)]);
+  assert.deepEqual(submissions.map(item => item.status).sort(), [201, 409]);
+  const receipt = submissions.find(item => item.status === 201).data.receipt;
+  assert.deepEqual((await call('/track', { method: 'POST', body: { receipt } })).data, { status: 'NEW', instruction: '' });
+  assert.equal((await call('/manage/applications?status=NEW&q=admission', { token: admin })).data.counts.NEW, 1);
+  const detail = await call('/manage/applications/' + receipt, { token: admin });
+  assert.deepEqual(detail.data.answers, [{ label: 'Name', value: 'Student' }]);
+  assert.equal(detail.data.hasAttachment, true);
+  const document = '/manage/applications/' + receipt + '/attachment';
+  assert.equal((await call(document)).status, 401);
+  assert.equal((await call(document, { token: student })).status, 403);
+  const download = await call(document, { token: admin });
+  assert.equal(download.status, 200);
+  assert.equal(download.data, '%PDF-1.7 fixture');
+  assert.equal(download.headers.get('content-disposition'), 'attachment; filename="admission-document.pdf"');
+  assert.equal((await call('/manage/applications/' + receipt, { method: 'PATCH', token: admin,
+    body: { status: 'ACCEPTED', instruction: 'Welcome', internalNote: 'Private' } })).status, 200);
+  assert.deepEqual((await call('/track', { method: 'POST', body: { receipt } })).data, { status: 'ACCEPTED', instruction: 'Welcome' });
+  assert.equal((await call('/manage/forms/' + id, { method: 'DELETE', token: admin })).status, 409);
+  const unused = await call('/manage/forms', { method: 'POST', token: admin, body });
+  assert.equal((await call('/manage/forms/' + unused.data.id, { method: 'DELETE', token: admin })).status, 204);
+});
+
+test('school content separates drafts and public news sections and publishes valid media references', async () => {
+  const admin = await access('admin-one');
+  const student = await access('student-one');
+  const call = (path, options) => request('/school-content' + path, options);
+  const body = { kind: 'NEWS', title: 'News', summary: 'Summary', body: 'Body', category: 'School', published: false };
+  assert.equal((await call('/manage?kind=NEWS', { token: student })).status, 403);
+  const draft = await call('/manage', { method: 'POST', token: admin, body });
+  assert.equal(draft.status, 201, JSON.stringify(draft.data));
+  const id = draft.data.id;
+  assert.equal((await call('/published/' + id)).status, 404);
+  assert.deepEqual((await call('/published?kind=NEWS')).data.items, []);
+  assert.equal((await call('/manage?kind=NEWS', { token: admin })).data.items[0].id, id);
+  const media = crypto.randomUUID();
+  const section = crypto.randomUUID();
+  await db.batch([
+    db.prepare("INSERT INTO school_media (id,objectKey,storage,name,mime,size,updatedAt) VALUES (?,?, 'r2','photo','image/png',1,?)")
+      .bind(media, 'photo', new Date().toISOString()),
+    db.prepare('INSERT INTO school_site_configuration (id,draft,published,updatedAt) VALUES (1,?,?,?)')
+      .bind(JSON.stringify({ sections: [{ id: section }] }), JSON.stringify({ sections: [{ id: section, visible: true }] }), new Date().toISOString()),
+  ]);
+  const updated = await call('/manage/' + id, { method: 'PATCH', token: admin, body: {
+    ...body, published: true, category: 'section:' + section, resourceUrl: '/api/school-media/files/' + media,
+  } });
+  assert.equal(updated.status, 200, JSON.stringify(updated.data));
+  assert.equal(await db.prepare('SELECT published FROM school_media WHERE id = ?').bind(media).first('published'), 1);
+  assert.equal((await call('/published/' + id)).data.resourceMime, 'image/png');
+  assert.deepEqual((await call('/published?kind=NEWS')).data.items, []);
+  assert.equal((await call('/published?kind=NEWS&section=' + section)).data.items[0].id, id);
+  assert.equal((await call('/manage/' + id, { method: 'DELETE', token: admin })).status, 204);
+  assert.equal((await call('/published/' + id)).status, 404);
+});
+
+test('academic read routes respect student, circle, course and reporting scopes', async () => {
+  const now = new Date().toISOString();
+  const c1 = crypto.randomUUID();
+  const c2 = crypto.randomUUID();
+  await db.batch([
+    ...[c1, c2].map((id, i) => db.prepare('INSERT INTO circles (id, code, name, supervisorId, updatedAt) VALUES (?,?,?,?,?)')
+      .bind(id, 'C' + i, 'Circle ' + i, i === 0 ? 'supervisor-one' : null, now)),
+    db.prepare("INSERT INTO circle_teachers (id,circleId,teacherId,role) VALUES ('ct1',?,'profile-one','PRIMARY')").bind(c1),
+    ...[[c1, 's1', 'student-one'], [c2, 's2', 'student-other']].map(([id, student, user]) =>
+      db.prepare('INSERT INTO students (id,code,fullName,userId,circleId,totalPoints,updatedAt) VALUES (?,?,?,?,?,10,?)')
+        .bind(student, student, user, user, id, now)),
+    db.prepare("INSERT INTO attendance (id,studentId,circleId,date,status,points,recordedById,updatedAt) VALUES ('a1','s1',?,'2026-12-10','PRESENT',2,'teacher-one',?)").bind(c1, now),
+    db.prepare("INSERT INTO attendance (id,studentId,circleId,date,status,points,recordedById,updatedAt) VALUES ('a2','s2',?,'2026-12-10','ABSENT',0,'admin-one',?)").bind(c2, now),
+    db.prepare("INSERT INTO courses (id,name,code,type,instructorId,updatedAt) VALUES ('course1','Course 1','ONE','TAJWEED','teacher-one',?)").bind(now),
+    db.prepare("INSERT INTO courses (id,name,code,type,instructorId,updatedAt) VALUES ('course2','Course 2','TWO','SHARIA','admin-one',?)").bind(now),
+    db.prepare("INSERT INTO course_enrollments (id,courseId,studentId) VALUES ('e1','course1','s1')"),
+    db.prepare("INSERT INTO course_attendance (id,courseId,studentId,date,status,recordedById,updatedAt) VALUES ('ca1','course1','s1','2026-12-10','PRESENT','teacher-one',?)").bind(now),
+  ]);
+  const admin = await access('admin-one');
+  const teacher = await access('teacher-one');
+  const student = await access('student-one');
+  async function get(path, token, status = 200) {
+    const response = await request(path, { token });
+    assert.equal(response.status, status, path + ': ' + JSON.stringify(response.data));
+    return response.data;
+  }
+  assert.deepEqual((await get('/students?track=CIRCLE', teacher)).data.map(row => row.id), ['s1']);
+  await get('/students?circleId=' + c2, teacher, 403);
+  await get('/students', student, 403);
+  assert.deepEqual((await get('/circles/options', teacher)).map(row => row.id), [c1]);
+  assert.equal((await get('/circles', teacher)).data[0].primaryTeacher.id, 'profile-one');
+  assert.equal((await get('/circles/' + c1, teacher)).students[0].id, 's1');
+  await get('/circles/' + c2, teacher, 403);
+  assert.equal((await get('/circles/' + c1 + '/history', teacher)).teachers[0].id, 'ct1');
+  assert.equal((await get('/attendance?from=2026-12-01', student)).data[0].id, 'a1');
+  await get('/attendance?studentId=s2', student, 403);
+  assert.equal((await get('/attendance/stats', admin)).attendanceRate, 50);
+  assert.equal((await get('/attendance/stats', student)).total, 1);
+  assert.deepEqual((await get('/courses', teacher)).data.map(row => row.id), ['course1']);
+  assert.equal((await get('/courses/course1', teacher)).instructor.id, 'teacher-one');
+  await get('/courses/course2', teacher, 403);
+  assert.equal((await get('/courses/course1/attendance/sheet?date=2026-12-10', teacher)).students[0].attendance.status, 'PRESENT');
+  assert.equal((await get('/courses/course1/attendance/history', teacher))[0].attendanceRate, 100);
+  assert.equal((await get('/courses/course1/attendance/2026-12-10', teacher)).records[0].recordedBy.id, 'teacher-one');
+  await get('/courses/course2/attendance/history', teacher, 403);
+  assert.equal((await get('/courses/stats', admin)).total, 2);
+  await get('/courses/stats', teacher, 403);
+  assert.equal((await get('/dashboard/activity', admin)).meta.limit, 200);
+  await get('/dashboard/activity', student, 403);
+  assert.equal((await get('/dashboard/honor-roll', student)).students.length, 2);
+  assert.deepEqual((await get('/dashboard/honor-roll/circles', student)).map(row => row.id), [c1]);
+  assert.equal((await get('/dashboard/honor-roll/circle', student)).students[0].sources.attendance, 2);
+  await get('/dashboard/honor-roll/circle?circleId=' + c2, student, 403);
+  assert.equal((await get('/dashboard/student-ranking?period=all', teacher)).students[0].id, 's1');
+});
+
+test('course create, patch and delete validate dates and preserve admin-only deletion', async () => {
+  const admin = await access('admin-one');
+  const teacher = await access('teacher-one');
+  const supervisor = await access('supervisor-one');
+  const create = (token, body) => request('/courses', { token, method: 'POST', body });
+  const input = { name: 'First course', type: 'SHARIA', startDate: '2026-12-01', endDate: '2026-12-31' };
+  assert.equal((await create(teacher, input)).status, 403);
+  const [first, second] = await Promise.all([create(admin, input), create(admin, input)]);
+  assert.equal(first.status, 201, JSON.stringify(first.data));
+  assert.equal(second.status, 201, JSON.stringify(second.data));
+  assert.deepEqual([first.data.code, second.data.code].sort(), ['SHR-0001', 'SHR-0002']);
+  const id = first.data.id;
+  const patch = body => request('/courses/' + id, { token: admin, method: 'PATCH', body });
+  assert.equal((await patch({ endDate: '2026-11-30' })).status, 400);
+  assert.equal((await patch({ code: second.data.code })).status, 409);
+  const updated = await patch({ name: 'Updated', capacity: 10 });
+  assert.equal(updated.status, 200, JSON.stringify(updated.data));
+  assert.equal(updated.data.name, 'Updated');
+  assert.equal(updated.data.capacity, 10);
+  const remove = token => request('/courses/' + id, { token, method: 'DELETE' });
+  assert.equal((await remove(supervisor)).status, 403);
+  assert.equal((await remove(admin)).status, 200);
+  assert.equal((await request('/courses/' + id, { token: admin })).status, 404);
 });

@@ -1,0 +1,71 @@
+import { Hono } from 'hono';
+import { requireAccount } from '../middleware/access.ts';
+import { pageOptions, pageResult, type Scalar } from '../repositories/query.ts';
+import { assertCircle, assertStudent, isoDate, studentScope } from '../repositories/school-scope.ts';
+import type { ApiEnv } from '../types/env.ts';
+import { badRequest } from '../validators/accounts.ts';
+
+export const attendance = new Hono<ApiEnv>();
+const access = requireAccount(['ADMIN', 'SUPERVISOR', 'TEACHER', 'STUDENT']);
+const statuses = ['PRESENT', 'LATE', 'ABSENT', 'EXCUSED'];
+const emptyCounts = () => ({ PRESENT: 0, LATE: 0, ABSENT: 0, EXCUSED: 0 });
+type Status = keyof ReturnType<typeof emptyCounts>;
+
+async function filters(db: D1Database, user: ApiEnv['Variables']['account'], query: Record<string, string>, stats: boolean) {
+  if (query.status && !statuses.includes(query.status)) throw badRequest();
+  if (query.circleId) await assertCircle(db, user, query.circleId);
+  if (query.studentId) await assertStudent(db, user, query.studentId);
+  const scope = await studentScope(db, user);
+  const terms = ['s.deletedAt IS NULL', scope.sql];
+  const args: Scalar[] = [...scope.args];
+  for (const [key, value] of [['circleId', query.circleId], ['studentId', query.studentId], ['status', stats ? null : query.status]]) {
+    if (value) { terms.push('a.' + key + ' = ?'); args.push(value); }
+  }
+  for (const [operator, value] of [['>=', query.from], ['<=', query.to]]) {
+    if (!value) continue;
+    if (!/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(value) || !Number.isFinite(Date.parse(value))) throw badRequest();
+    terms.push('date(a.date) ' + operator + ' ?');
+    args.push(new Date(value).toISOString().slice(0, 10));
+  }
+  return { where: ' FROM attendance a JOIN students s ON s.id = a.studentId WHERE ' + terms.join(' AND '), args };
+}
+
+attendance.get('/', access, async c => {
+  const query = c.req.query();
+  const { limit, page, offset } = pageOptions(query);
+  const db = c.env.DB;
+  const { where, args } = await filters(db, c.get('account'), query, false);
+  const source = where.replace(' WHERE ', ' JOIN circles ci ON ci.id = a.circleId LEFT JOIN users u ON u.id = a.recordedById WHERE ');
+  const [rows, counts] = await db.batch<{ date: string; student: string; circle: string; recordedBy: string | null; scoringSnapshot: string | null; total: number }>([
+    db.prepare("SELECT a.*, json_object('id',s.id,'code',s.code,'fullName',s.fullName) AS student," +
+      " json_object('id',ci.id,'name',ci.name,'code',ci.code) AS circle," +
+      " CASE WHEN u.id IS NOT NULL THEN json_object('id',u.id,'fullName',u.fullName) END AS recordedBy" +
+      source + ' ORDER BY date(a.date) DESC,a.createdAt DESC,a.id LIMIT ? OFFSET ?').bind(...args, limit, offset),
+    db.prepare('SELECT count(*) AS total' + where).bind(...args),
+  ]);
+  return c.json(pageResult(rows.results.map(row => ({ ...row, date: isoDate(row.date), student: JSON.parse(row.student),
+    circle: JSON.parse(row.circle), scoringSnapshot: JSON.parse(row.scoringSnapshot ?? 'null'), recordedBy: JSON.parse(row.recordedBy ?? 'null') })), counts.results[0].total, page, limit));
+});
+
+attendance.get('/stats', access, async c => {
+  const db = c.env.DB;
+  const { where, args } = await filters(db, c.get('account'), c.req.query(), true);
+  const [totals, daily] = await db.batch<{ status: Status; count: number; day: string }>([
+    db.prepare('SELECT a.status,count(*) AS count' + where + ' GROUP BY a.status').bind(...args),
+    db.prepare('SELECT a.status,date(a.date) AS day,count(*) AS count' + where + ' GROUP BY date(a.date),a.status ORDER BY day DESC LIMIT 120').bind(...args),
+  ]);
+  const counts = emptyCounts();
+  for (const row of totals.results) counts[row.status] = row.count;
+  const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
+  const trend = new Map<string, ReturnType<typeof emptyCounts>>();
+  for (const row of daily.results) {
+    const day = trend.get(row.day) ?? emptyCounts();
+    day[row.status] = row.count;
+    trend.set(row.day, day);
+  }
+  return c.json({ total, counts,
+    attendanceRate: total ? Math.round((counts.PRESENT + counts.LATE) / total * 100) : 0,
+    absenceRate: total ? Math.round((counts.ABSENT + counts.EXCUSED) / total * 100) : 0,
+    trend: [...trend].sort(([a], [b]) => a.localeCompare(b)).slice(-30).map(([date, values]) => ({ date, ...values })),
+  });
+});

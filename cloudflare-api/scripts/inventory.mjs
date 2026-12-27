@@ -63,7 +63,20 @@ for (const source of sources.values()) {
         const route = ['', 'api', routeFragment(controller), routeFragment(handler)].filter((fragment, index) => !index || fragment).join('/');
         const sourceHandler = file + '#' + member.name.getText();
         const readiness = route === '/api/health' && name(handler) === 'Get';
-        const verifiedTables = workerTables.get(sourceHandler);
+        const academicTables = [
+          [/^\/api\/announcements(?:\/|$)/, ['Get', 'Post', 'Patch', 'Delete'], 'announcements, activity_logs, users, teacher_profiles, refresh_tokens'],
+          [/^\/api\/school-admissions(?:\/|$)/, ['Get', 'Post', 'Patch', 'Delete'], 'school_admission_forms, school_admission_applications, admission_request_limits, users, teacher_profiles, refresh_tokens'],
+          [/^\/api\/school-content(?:\/|$)/, ['Get', 'Post', 'Patch', 'Delete'], 'school_content, school_media, school_site_configuration, students, users, teacher_profiles, refresh_tokens, circles, attendance, school_admission_applications'],
+          [/^\/api\/students$/, ['Get'], 'students, course_enrollments, circles, circle_teachers, users, teacher_profiles, refresh_tokens'],
+          [/^\/api\/attendance(?:\/stats)?$/, ['Get'], 'attendance, students, circles, circle_teachers, users, teacher_profiles, refresh_tokens'],
+          [/^\/api\/circles(?:\/options|\/:id(?:\/history)?)?$/, ['Get'], 'circles, circle_teachers, circle_memberships, students, attendance, recitations, users, teacher_profiles, refresh_tokens'],
+          [/^\/api\/courses(?:\/stats|\/:id(?:\/attendance\/(?:sheet|history|:date))?)?$/, ['Get'], 'courses, course_enrollments, course_attendance, students, users, teacher_profiles, refresh_tokens'],
+          [/^\/api\/courses$/, ['Post'], 'courses, activity_logs, users, teacher_profiles, refresh_tokens'],
+          [/^\/api\/courses\/:id$/, ['Patch', 'Delete'], 'courses, activity_logs, users, teacher_profiles, refresh_tokens'],
+          [/^\/api\/dashboard\/(?:activity|honor-roll(?:\/circles?)?|student-ranking)$/, ['Get'], 'activity_logs, circles, circle_teachers, students, attendance, recitations, surah_completions, users, teacher_profiles, refresh_tokens'],
+        ];
+        const verifiedTables = workerTables.get(sourceHandler) ??
+          academicTables.find(([pattern, methods]) => pattern.test(route) && methods.includes(name(handler)))?.[2];
         routes.push([name(handler).toUpperCase(), route, access, readiness ? 'SELECT 1' : verifiedTables ?? candidates,
           readiness || verifiedTables ? 'Local' : 'Pending',
           readiness ? 'Hono + D1 readiness' : verifiedTables ? 'Hono + D1' : 'Worker route + service',
@@ -82,7 +95,7 @@ const infrastructure = files.map(file => file.replaceAll('\\', '/'))
 writeFileSync(new URL('../../docs/CLOUDFLARE_BACKEND_MIGRATION_MAP.md', import.meta.url), [
   '# Cloudflare backend migration map', '',
   routes.length + ' HTTP handler mappings across ' + controllers.size + ' source files.', '',
-  'Access lists decorator metadata. Per-record policies and inline checks require source review. Local rows list Worker tables, including authentication middleware. Pending rows list controller-level candidates from the controller and direct imports. Each pending handler still needs confirmation of its exact reads and writes, including indirect dependencies.', '',
+  'Access lists decorator metadata. Per-record policies and inline checks require source review. Local rows list Worker tables at the route or route-family level, including authentication middleware as applicable. Pending rows list controller-level candidates from the controller and direct imports. Each pending handler still needs confirmation of its exact reads and writes, including indirect dependencies.', '',
   '| Method | Path | Access metadata | Candidate tables | Status | Worker implementation | Source under backend/src |',
   '| --- | --- | --- | --- | --- | --- | --- |',
   ...rows, '', 'The Worker also provides GET /api/users/me as an alias for the current profile, subject to the normal users-route session guard.', '', '## Additional source inventory', '', ...infrastructure, '',

@@ -14,8 +14,8 @@ const navigation = Object.entries({
   achievements: 'الإنجازات', kids: 'عالم الطفل', services: 'الخدمات الإلكترونية', contact: 'تواصل معنا',
 }).map(([route, label]) => ({ route, label, visible: true }));
 const labels = {
-  hero: 'الواجهة الترحيبية', services: 'اختصارات الخدمات', programs: 'برامجنا القرآنية', about: 'من نحن',
-  stats: 'المدرسة في أرقام', news: 'أخبارنا وأنشطتنا', reviews: 'آراء وتجارب الأهالي',
+  hero: 'الواجهة الترحيبية', stats: 'المدرسة في أرقام', services: 'اختصارات الخدمات', about: 'من نحن',
+  programs: 'برامجنا القرآنية', news: 'أخبارنا وأنشطتنا', achievements: 'الإنجازات', events: 'الفعاليات', gallery: 'معرض الوسائط', reviews: 'آراء وتجارب الأهالي',
   donate: 'ساهم معنا', contact: 'تواصل مع المدرسة',
 };
 const copyFields = {"heroTitle":"عنوان الترحيب","heroText":"نص الترحيب","aboutText":"نبذة عن المدرسة","contactAddress":"العنوان","contactEmail":"البريد الإلكتروني","contactPhone":"رقم التواصل","footerText":"نص الفوتر"};

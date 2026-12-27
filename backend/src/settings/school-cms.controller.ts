@@ -5,7 +5,7 @@ import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Is
 import { Public, Roles } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
 
-const homeBlocks = ['hero', 'services', 'programs', 'about', 'stats', 'news', 'reviews', 'donate', 'contact'];
+const homeBlocks = ['hero', 'stats', 'services', 'about', 'programs', 'news', 'achievements', 'events', 'gallery', 'reviews', 'donate', 'contact'];
 const navigationLinks = ['home', 'about', 'programs', 'news', 'achievements', 'kids', 'services', 'contact'];
 const publicPages = ['about', 'programs', 'staff', 'news', 'events', 'gallery', 'achievements', 'reviews', 'kids', 'library', 'donate', 'services', 'apply', 'track', 'verify', 'contact', 'support', 'privacy'];
 const trim = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value;

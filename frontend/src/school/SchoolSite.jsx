@@ -4,17 +4,19 @@ import { SocialLinks } from './SocialLinks';
 import { Fragment, createElement, useCallback, useEffect, useLayoutEffect, useReducer, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { IconPost, IconCamera, IconSettings, IconClipboard } from '@/components/ui/Icons';
+import { IconPost, IconCamera, IconClipboard } from '@/components/ui/Icons';
 import interactionsCss from './interactions.css?inline';
 import approvedCss from '../school-preview/design.css?inline';
 import { createSchoolDesign } from './design';
 import { createHandlers } from './actions';
-import { schoolPath, schoolRoutes } from './routes';
-import { ContentManagement, PublicManagedContent, SchoolCollectionPreview, SchoolNewsPreview, PublishedContentSection, adminCollection, publicCollection } from './ManagedContent';
+import { schoolPath, schoolRoutes, isSchoolPageVisible } from './routes';
+import { ContentManagement, PublicManagedContent, adminCollection, publicCollection } from './ManagedContent';
 import { SchoolMediaManagement, schoolMediaUrl } from './SchoolMedia';
 import { AdmissionAdmin, AdmissionPublic, isAdmissionAdmin, isAdmissionPublic } from './Admissions';
-import { SchoolReviewsPreview, SchoolService, SchoolServiceAdmin, isSchoolService, isSchoolServiceAdmin } from './SchoolServices';
+import { SchoolService, SchoolServiceAdmin, isSchoolService, isSchoolServiceAdmin } from './SchoolServices';
 import { SchoolCmsAdmin, isCmsAdmin, usePublishedSchoolConfiguration } from './SchoolCms';
+import { PublicHeader, PublicFooter, PublicHome, PublicPageHeading, ContactLinks, BackToTop } from './PublicSchool';
+import publicDesignCss from './public-design.css?inline';
 import './fonts.css';
 
 const scopedCss = ':host{all:initial}' + approvedCss
@@ -223,7 +225,7 @@ function customizeHeader(template, configuration) {
   }
 }
 
-function DesignElements({ html, invoke, managed, header, blocks, heroMediaId, copy }) {
+function DesignElements({ html, invoke, managed, header, blocks, heroMediaId, copy, visibility }) {
   const template = document.createElement('template');
   // Convert the reference actions to inert metadata before the browser parses the markup.
   template.innerHTML = html.replace(/\son(click|submit|change|input)=/g, ' data-school-action-$1=');
@@ -277,78 +279,86 @@ function DesignElements({ html, invoke, managed, header, blocks, heroMediaId, co
       else node?.remove();
     }
   }
+  const pageConfig = visibility ?? copy ?? header;
+  if (pageConfig) {
+    for (const link of template.content.querySelectorAll('a[href^="#"]')) {
+      const destination = link.getAttribute('href').slice(1);
+      if (!isSchoolPageVisible(destination, pageConfig)) {
+        // A service tile has a single destination; remove the tile instead of leaving empty copy.
+        const tile = link.closest('.box, .card');
+        if (tile && tile.querySelectorAll('a').length === 1 && tile.closest('.grid')) tile.remove();
+        else link.remove();
+      }
+    }
+  }
   return Array.from(template.content.childNodes, (node, index) => renderNode(node, index, invoke, managed));
 }
 
 function PublicSchoolLayout({ design, route, invoke, configuration }) {
   const collection = publicCollection(route);
+  const visible = isSchoolPageVisible(route, configuration);
   const service = isAdmissionPublic(route) ? <AdmissionPublic key={route} route={route} />
     : isSchoolService(route) ? <SchoolService key={route} route={route} /> : null;
-  return <>
-    <DesignElements html={design.publicHeader(route)} invoke={invoke} header={configuration} />
+  return <div className="school-public">
+    <PublicHeader route={route} configuration={configuration} />
     <main>
-      {service ? <>
-        <DesignElements html={design.publicHeading(route, '')} invoke={invoke} />
-        {service}
-        {route === 'contact' && <div className="wrap">
-          {Object.entries({ address: configuration?.contactAddress, email: configuration?.contactEmail, phone: configuration?.contactPhone })
-            .filter(([, value]) => value).map(([kind, value]) => {
-              const href = contactHref(kind, value);
-              return <p key={kind}>{href ? <a className="link" href={href}>{value}</a> : value}</p>;
-            })}
-          <SocialLinks links={configuration?.socialLinks} />
-        </div>}
-      </> : collection ? <>
-        <DesignElements html={design.publicHeading(route, collection.title)} invoke={invoke} />
-        <PublicManagedContent key={route} route={route} collection={collection} />
-      </> : <DesignElements html={design.publicContent(route)} invoke={invoke}
-        copy={configuration}
-        blocks={route === 'home' ? configuration?.blocks : null}
-        heroMediaId={route === 'home' ? configuration?.heroMediaId : undefined}
-        managed={route === 'home' ? {
-          news: <SchoolNewsPreview />,
-          programs: <SchoolCollectionPreview route="programs" />,
-          stats: <SchoolCollectionPreview route="stats" />,
-          donate: <SchoolCollectionPreview route="donate" />,
-          reviews: <SchoolReviewsPreview />,
-        } : route === 'about' ? {
-          staff: <SchoolCollectionPreview route="staff" />,
-          stats: <SchoolCollectionPreview route="stats" />,
-        } : null} />}
-      {route === 'home' && configuration?.sections?.filter(section => section.visible).map(section =>
-        <PublishedContentSection key={section.id} section={section} />)}
+      {!visible ? <section className="section"><div className="wrap box"><h1>الصفحة غير متاحة حاليًا</h1><Link className="btn outline" to="/">العودة إلى الرئيسية</Link></div></section>
+        : route === 'home' ? <PublicHome configuration={configuration} />
+        : service ? <>
+          <PublicPageHeading route={route} title={design.pageLabel(route)} />
+          {service}
+          {route === 'contact' && <section className="section"><div className="wrap"><ContactLinks configuration={configuration} /><SocialLinks links={configuration.socialLinks} /></div></section>}
+        </> : collection ? <>
+          <PublicPageHeading route={route} title={design.pageLabel(route)} />
+          <PublicManagedContent key={route} route={route} collection={collection} configuration={configuration} />
+        </> : <DesignElements html={design.publicContent(route)} invoke={invoke} copy={configuration} />}
     </main>
-    <DesignElements html={design.publicFooter().replace('</footer>', '<div class="wrap" data-school-content-slot></div></footer>')} invoke={invoke} header={configuration} copy={configuration}
-      managed={<div className="wrap"><SocialLinks links={configuration?.socialLinks} /></div>} />
-  </>;
+    <PublicFooter configuration={configuration} />
+    <BackToTop />
+  </div>;
 }
 
 const cmsMenus = [
-  ['المحتوى', IconPost, [['builder', 'أقسام المحتوى'], ['news', 'الأخبار'], ['events', 'الفعاليات'], ['programs', 'البرامج والحلقات'], ['staff', 'الكادر'], ['achievements', 'الإنجازات'], ['stats', 'الإحصائيات'], ['kids', 'الطفل والمكتبة'], ['profile', 'تعريف المدرسة'], ['pages', 'سياسة الخصوصية']]],
-  ['الوسائط', IconCamera, [['media', 'مكتبة الوسائط والألبومات']]],
-  ['الخدمات', IconClipboard, [['forms', 'نماذج الالتحاق'], ['applications', 'طلبات الالتحاق'], ['donations', 'التبرعات'], ['payment', 'طرق الدفع'], ['certificates', 'الشهادات'], ['support', 'الدعم'], ['reviews', 'آراء الزوار']]],
+  ['المحتوى التعريفي', IconPost, [['profile', 'من نحن'], ['programs', 'البرامج والحلقات'], ['staff', 'الكادر'], ['achievements', 'الإنجازات'], ['pages', 'سياسة الخصوصية']]],
+  ['المحتوى الإعلامي', IconCamera, [['news', 'الأخبار'], ['events', 'الفعاليات'], ['kids', 'الطفل والمكتبة']]],
+  ['الخدمات الإلكترونية', IconClipboard, [['forms', 'نماذج الالتحاق'], ['applications', 'طلبات الالتحاق'], ['donations', 'التبرعات'], ['payment', 'طرق الدفع'], ['certificates', 'الشهادات'], ['support', 'الدعم'], ['reviews', 'آراء الزوار']]],
 ];
+const cmsSections = [['settings', 'إدارة الموقع'], ['content', 'إدارة المحتوى'], ['publishing', 'النشر'], ['media', 'إدارة الوسائط'], ['builder', 'ترتيب وظهور الأقسام'], ['stats', 'إدارة الإحصائيات']];
 
+function ContentDirectory() {
+  return <div className="cms-editor">
+    <h1>إدارة المحتوى</h1>
+    {cmsMenus.map(([title, Icon, items]) => <section className="box" key={title}>
+      <h2>{title}</h2>
+      <div className="cms-directory-grid">
+        {items.map(([id, label]) => <Link className="cms-directory-link" key={id} to={schoolPath('admin-' + id)}>
+          <span className="cms-directory-icon"><Icon size={20} aria-hidden="true" /></span>
+          <strong>{label}</strong><span aria-hidden="true" className="cms-directory-arrow">‹</span>
+        </Link>)}
+      </div>
+    </section>)}
+  </div>;
+}
 function SchoolAdministration({ route }) {
-  const activeRoute = route === 'admin' ? 'admin-builder' : route;
+  const activeRoute = route === 'admin' ? 'admin-content' : route;
   const collection = adminCollection(route);
-  const managed = isAdmissionAdmin(route) ? <AdmissionAdmin key={route} route={route} />
+  const managed = activeRoute === 'admin-content' ? <ContentDirectory />
+    : isAdmissionAdmin(route) ? <AdmissionAdmin key={route} route={route} />
     : isSchoolServiceAdmin(route) ? <SchoolServiceAdmin key={route} route={route} />
     : isCmsAdmin(route) ? <SchoolCmsAdmin key={activeRoute} route={activeRoute} />
     : collection || route === 'admin-media' ? <>
       {route === 'admin-media' && <SchoolMediaManagement />}
       {collection && <ContentManagement key={route} collection={collection} />}
     </> : null;
-  const link = (id, title, Icon) => <Link key={id} to={schoolPath(id)} aria-current={activeRoute === id ? 'page' : undefined}>{Icon && <Icon size={18} aria-hidden="true" />}{title}</Link>;
-  return <div className="cms-workspace">
-    <nav className="cms-menu school-admin-links" aria-label="إدارة الموقع الإلكتروني">
-      {cmsMenus.map(([label, Icon, items]) => <details key={label} open={items.some(([id]) => activeRoute === 'admin-' + id) && (activeRoute === 'admin-builder' || !window.matchMedia('(max-width: 680px)').matches)}>
-        <summary><Icon size={18} aria-hidden="true" />{label}</summary>
-        {items.map(([id, title]) => link('admin-' + id, title))}
-      </details>)}
-      {link('admin-settings', 'إعدادات الموقع', IconSettings)}
-    </nav>
-    <section className="cms-main">{managed}</section>
+  const direct = cmsSections.some(([id]) => activeRoute === 'admin-' + id);
+  return <div className="cms-workspace cms-workspace-single">
+    <section className="cms-main">
+      <div className="cms-breadcrumb"><span>الموقع الإلكتروني</span>
+        {!direct && <><span aria-hidden="true">‹</span><Link to={schoolPath('admin-content')}>إدارة المحتوى</Link></>}
+        <span aria-hidden="true">‹</span><strong>{cmsSections.find(([id]) => activeRoute === 'admin-' + id)?.[1] ?? cmsMenus.flatMap(([, , items]) => items).find(([id]) => activeRoute === 'admin-' + id)?.[1] ?? 'التفاصيل'}</strong>
+      </div>
+      {managed}
+    </section>
   </div>;
 }
 
@@ -363,8 +373,6 @@ function useScrollReveal(root, route) {
         if (entry.isIntersecting) {
           entry.target.style.setProperty('--school-enter-delay', Math.min(order++, 4) * 65 + 'ms');
           entry.target.dataset.schoolEntered = '';
-        } else {
-          delete entry.target.dataset.schoolEntered;
         }
       }
     }, { threshold: 0, rootMargin: '0px 0px -6% 0px' });
@@ -398,11 +406,12 @@ function SchoolDocument({ root, route, navigate }) {
   const [overlay, setOverlay] = useState(null);
   const [design] = useState(() => createSchoolDesign(root, refresh, id => navigate(schoolPath(id)), setOverlay));
   const [invoke] = useState(() => createHandlers(design));
-  const { data: configuration } = usePublishedSchoolConfiguration();
+  const published = usePublishedSchoolConfiguration();
+  const configuration = published.data;
   const identity = useSchoolIdentity();
-  const publicConfiguration = { ...configuration, fallbackLogo: identity.fallback };
+  const publicConfiguration = { ...configuration, fallbackLogo: identity.fallback, logo: identity.logo };
   useScrollReveal(root, route);
-  useSchoolMetadata(route, configuration, design.pageLabel(route));
+  useSchoolMetadata(isSchoolPageVisible(route, configuration) ? route : null, configuration, design.pageLabel(route));
   useLayoutEffect(() => {
     setOverlay(null);
     window.scrollTo(0, 0);
@@ -418,11 +427,11 @@ function SchoolDocument({ root, route, navigate }) {
     return () => root.removeEventListener('keydown', escape);
   }, [root]);
   return <>
-    <style>{scopedCss + interactionsCss}</style>
+    <style>{scopedCss + interactionsCss + publicDesignCss}</style>
     <div id="root" data-school-route={route} key={route + revision}>
       {route.startsWith('admin')
         ? <SchoolAdministration route={route} />
-        : <PublicSchoolLayout design={design} route={route} invoke={invoke} configuration={publicConfiguration} />}
+        : published.isPending ? <p className="wrap" role="status">جارٍ تحميل الموقع…</p> : <PublicSchoolLayout design={design} route={route} invoke={invoke} configuration={publicConfiguration} />}
     </div>
     <div id="toast" className="toast hidden" role="status" />
     {overlay && <div id="overlay" style={{ position: 'fixed', inset: 0, background: '#102f2e99', display: 'grid', placeItems: 'center', padding: 20, zIndex: 100 }}>

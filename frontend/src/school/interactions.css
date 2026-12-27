@@ -110,3 +110,26 @@ nav.cms-menu { display: block; padding: 8px; }
   .school-number-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .school-about-intro { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Website management: a single main workspace with focused tools. */
+.cms-workspace-single { grid-template-columns: minmax(0, 1fr); max-width: 1500px; margin-inline: auto; }
+.cms-breadcrumb { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-bottom: 20px; font-size: .86rem; color: #607570; }
+.cms-breadcrumb a { color: #174548; text-decoration: underline; }
+.cms-breadcrumb strong { color: #174548; }
+.cms-directory-grid, .cms-visibility-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin-top: 14px; }
+.cms-directory-link { display: flex; align-items: center; gap: 12px; min-height: 70px; padding: 12px; border: 1px solid #dce5de; border-radius: 10px; color: #174548; text-decoration: none; background: #fff; transition: background .18s, border-color .18s; }
+.cms-directory-link:hover { background: #f1f7f3; border-color: #98b5a6; }
+.cms-directory-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px; border-radius: 9px; color: #174548; background: #e8f1ee; }
+.cms-directory-arrow { margin-inline-start: auto; font-size: 1.5rem; }
+.cms-visibility-row { display: flex; align-items: center; gap: 10px; border: 1px solid #dce5de; border-radius: 10px; padding: 12px; color: #174548; }
+.cms-visibility-row strong { flex: 1; }
+.cms-visibility-row input { width: 20px; height: 20px; accent-color: #174548; flex: none; }
+.cms-visible, .cms-hidden { font-size: .8rem; white-space: nowrap; }
+.cms-visible { color: #176346; }
+.cms-hidden { color: #726b60; }
+.cms-publish-status { padding: 18px; border: 1px solid #dce5de; border-radius: 10px; background: #f5faf7; }
+.cms-publish-status .actions { margin-top: 14px; }
+.cms-section-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 15px 2px; }
+.cms-section-row .actions { margin-top: 0; }
+.cms-section-row > .formgrid { flex: 1 1 100%; }
+.cms-directory-link:focus-visible, .cms-visibility-row:focus-within { outline: 2px solid #287b78; outline-offset: 2px; }

@@ -51,8 +51,18 @@ export const NAV_GROUPS: NavGroup[] = [
     title: 'الرئيسية',
     items: [
       { to: '/app', label: 'الرئيسية', icon: <IconDashboard size={19} />, roles: ALL },
-      { to: '/admin/website', label: 'إدارة الموقع الإلكتروني', icon: <IconBook size={19} />, roles: ['ADMIN', 'FOUNDER'] },
       { to: '/student-ranking', label: 'ترتيب الطلاب', icon: <IconAward size={19} />, roles: ALL },
+    ],
+  },
+  {
+    title: 'صلاحيات الموقع الإلكتروني',
+    items: [
+      { to: '/admin/website/settings', label: 'إدارة الموقع', icon: <IconSettings size={19} />, roles: ['ADMIN', 'FOUNDER'] },
+      { to: '/admin/website/content', label: 'إدارة المحتوى', icon: <IconBook size={19} />, roles: ['ADMIN', 'FOUNDER'] },
+      { to: '/admin/website/publishing', label: 'النشر', icon: <IconPost size={19} />, roles: ['ADMIN', 'FOUNDER'] },
+      { to: '/admin/website/media', label: 'إدارة الوسائط', icon: <IconCamera size={19} />, roles: ['ADMIN', 'FOUNDER'] },
+      { to: '/admin/website/builder', label: 'ترتيب وظهور الأقسام', icon: <IconClipboard size={19} />, roles: ['ADMIN', 'FOUNDER'] },
+      { to: '/admin/website/stats', label: 'إدارة الإحصائيات', icon: <IconDashboard size={19} />, roles: ['ADMIN', 'FOUNDER'] },
     ],
   },
   {
@@ -170,7 +180,8 @@ const SECTION_PATHS = [
   ['ملفي الدراسي', ['/student','/student/achievements','/my-files']],
   ['التقارير والشهادات', ['/reports']],
   ['التواصل', ['/community','/community/posts','/community/stories','/community/school','/community/users/me','/notifications','/chat','/support']],
-  ['الكادر والإدارة', ['/teachers','/supervisors','/staff','/meetings','/profile-reviews/students','/profile-reviews/teachers','/admin/password-requests','/admin/notifications','/admin/sms','/admin/activity','/admin/website','/moderation']],
+  ['الكادر والإدارة', ['/teachers','/supervisors','/staff','/meetings','/profile-reviews/students','/profile-reviews/teachers','/admin/password-requests','/admin/notifications','/admin/sms','/admin/activity','/moderation']],
+  ['صلاحيات الموقع الإلكتروني', ['/admin/website/settings','/admin/website/content','/admin/website/publishing','/admin/website/media','/admin/website/builder','/admin/website/stats']],
   ['الإعلام والمشاركة', ['/announcements','/media-schedule','/media-activities','/donations']],
   ['الإعدادات والحساب', ['/users','/settings','/profile','/verify-profile','/about']],
 ] as const;
@@ -179,6 +190,12 @@ export const reportDestinations = NAV_GROUPS.flatMap(group => group.items)
   .filter(item => item.to.startsWith('/documents/') || item.to === '/certificates-admin');
 
 export function sidebarPath(pathname: string) {
+  if (pathname === '/admin/website') return '/admin/website/content';
+  if (pathname.startsWith('/admin/website/')) {
+    const section = pathname.split('/')[3];
+    const direct = ['settings', 'content', 'publishing', 'media', 'builder', 'stats'];
+    return '/admin/website/' + (direct.includes(section) ? section : section === 'preview' ? 'settings' : 'content');
+  }
   return reportDestinations.some(item => pathname === item.to || pathname.startsWith(item.to + '/'))
     ? '/reports'
     : pathname;
@@ -219,6 +236,7 @@ const ROUTES = NAV_GROUPS.flatMap((g) => g.items)
 export function rolesForPath(path?: string | null): Role[] | null {
   if (!path || !path.startsWith('/')) return null;
   const clean = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+  if (clean === '/admin/website' || clean.startsWith('/admin/website/')) return ['ADMIN', 'FOUNDER'];
   const match = ROUTES.find((r) => clean === r.path || (r.path !== '/' && clean.startsWith(`${r.path}/`)));
   return match ? match.roles : null;
 }

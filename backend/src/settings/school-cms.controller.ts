@@ -5,14 +5,20 @@ import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Is
 import { Public, Roles } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
 
-const homeBlocks = ['hero', 'services', 'programs', 'about', 'stats', 'news', 'reviews', 'donate', 'contact'];
+const homeBlocks = ['hero', 'stats', 'services', 'about', 'programs', 'news', 'achievements', 'events', 'gallery', 'reviews', 'donate', 'contact'];
 const navigationLinks = ['home', 'about', 'programs', 'news', 'achievements', 'kids', 'services', 'contact'];
+const publicPages = ['about', 'programs', 'staff', 'news', 'events', 'gallery', 'achievements', 'reviews', 'kids', 'library', 'donate', 'services', 'apply', 'track', 'verify', 'contact', 'support', 'privacy'];
 const trim = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value;
 const booleanValue = ({ obj, key }: { obj: Record<string, unknown>; key: string }) => obj[key];
 
 class NavigationSetting {
   @IsIn(navigationLinks) route!: string;
   @Transform(trim) @IsString() @MinLength(1) @MaxLength(60) label!: string;
+  @Transform(booleanValue) @IsBoolean() visible!: boolean;
+}
+
+class PageVisibilitySetting {
+  @IsIn(publicPages) route!: string;
   @Transform(booleanValue) @IsBoolean() visible!: boolean;
 }
 
@@ -39,6 +45,8 @@ class SocialLink {
 }
 
 class SiteConfigDraft extends SiteConfigRevision {
+  @IsOptional() @IsArray() @ArrayMaxSize(publicPages.length) @ValidateNested({ each: true })
+  @Type(() => PageVisibilitySetting) pageVisibility?: PageVisibilitySetting[];
   @IsOptional() @IsArray() @ArrayMaxSize(20) @ValidateNested({ each: true })
   @Type(() => SocialLink) socialLinks?: SocialLink[];
   @IsOptional() @IsArray() @ArrayMaxSize(40) @ValidateNested({ each: true })
@@ -101,6 +109,7 @@ export class SchoolCmsController {
   @Patch('manage')
   async save(@Body() { revision, name, tagline, title, description, navigation, blocks, logoMediaId, heroMediaId, ...copy }: SiteConfigDraft) {
     if ((copy.sections && new Set(copy.sections.map(item => item.id)).size !== copy.sections.length)
+      || (copy.pageVisibility && new Set(copy.pageVisibility.map(item => item.route)).size !== copy.pageVisibility.length)
       || new Set(navigation.map(item => item.route)).size !== navigation.length
       || new Set(blocks.map(item => item.id)).size !== blocks.length) throw new BadRequestException('Duplicate site configuration item');
     await this.validateImages([logoMediaId, heroMediaId]);

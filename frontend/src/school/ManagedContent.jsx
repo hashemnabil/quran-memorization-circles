@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '@/lib/api';
-import { schoolPath } from './routes';
+import { IconBook } from '@/components/ui/Icons';
+import { schoolPath, isSchoolPageVisible } from './routes';
 import { schoolMediaUrl } from './SchoolMedia';
 import { DonationReceipt, DonationReviews } from './SchoolDonations';
 
@@ -66,14 +67,6 @@ function ContentPhoto({ url, large = false }) {
   return <img src={schoolMediaUrl(url, !large)} alt="" className={large ? 'photo bigphoto cms-detail-photo' : 'photo'} loading={large ? 'eager' : 'lazy'} decoding="async" onError={() => setFailedUrl(url)} style={{ display: 'block', width: '100%', objectFit: 'cover' }} />;
 }
 
-function StaffIllustration({ large = false }) {
-  return <div className={'photo staff-illustration' + (large ? ' bigphoto' : '')} aria-hidden="true">
-    <span className="ico"><svg className="lucide" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 7v14M3 18V5a2 2 0 0 1 2-2h2a5 5 0 0 1 5 5 5 5 0 0 1 5-5h2a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1h-3a5 5 0 0 0-5 2 5 5 0 0 0-5-2H4a1 1 0 0 1-1-1Z" />
-    </svg></span>
-  </div>;
-}
-
 function SchoolGame({ questions }) {
   const [round, setRound] = useState(0);
   const [answer, setAnswer] = useState(null);
@@ -98,7 +91,7 @@ function SchoolGame({ questions }) {
   </section>;
 }
 
-function ContentDetail({ id, collection }) {
+function ContentDetail({ id, collection, configuration }) {
   const [activePhoto, setActivePhoto] = useState(null);
   const result = useQuery({
     queryKey: ['school-content', 'detail', id],
@@ -110,14 +103,14 @@ function ContentDetail({ id, collection }) {
   const item = result.data;
   return <>
     <div className="section-title"><h2>{item.title}</h2></div>
-    <div className={'split equal' + (!item.imageUrl && collection.kind !== 'STAFF' ? ' cms-text-only' : '')}>
-      {collection.kind === 'STAFF' ? <StaffIllustration large /> : <ContentPhoto url={item.imageUrl} large />}
+    <div className={'split equal' + ((!item.imageUrl || collection.kind === 'STAFF') ? ' cms-text-only' : '')}>
+      {collection.kind !== 'STAFF' && <ContentPhoto url={item.imageUrl} large />}
       <article className="box">
         <ContentLabel item={item} />
         <p>{item.summary}</p>
         {item.startsAt && <time dateTime={item.startsAt}>{new Date(item.startsAt).toLocaleDateString('ar')}</time>}
         {collection.kind !== 'STAFF' && <p style={{ whiteSpace: 'pre-wrap' }}>{item.body}</p>}
-        {collection.kind === 'PROGRAM' && <Link className="btn" to={
+        {collection.kind === 'PROGRAM' && isSchoolPageVisible('apply', configuration) && <Link className="btn" to={
           item.resourceUrl?.startsWith('/website/apply-form?') ? item.resourceUrl : schoolPath('apply')
         }>طلب الالتحاق</Link>}
         {item.resourceMime === 'video/mp4' && <video className="cms-video" controls preload="metadata" src={schoolMediaUrl(item.resourceUrl)} />}
@@ -126,7 +119,7 @@ function ContentDetail({ id, collection }) {
     </div>
     {collection.kind === 'CAMPAIGN' && <DonationReceipt key={item.id} campaignId={item.id} />}
     {collection.kind === 'GAME' && !!item.questions?.length && <SchoolGame key={item.id} questions={item.questions} />}
-    {!!item.images.length && <div className="gallery-grid">
+    {collection.kind !== 'STAFF' && !!item.images.length && <div className="gallery-grid">
       {item.images.map((url, index) => <button key={index} type="button" aria-label={'معاينة الصورة ' + (index + 1)} onClick={() => setActivePhoto(index)}><ContentPhoto url={url} /></button>)}
     </div>}
     {activePhoto !== null && <div role="dialog" aria-label="معاينة الصورة" className="box">
@@ -147,11 +140,13 @@ function ContentLabel({ item }) {
 }
 
 function ContentGrid({ items, collection }) {
-  return <div className="grid">
+  return <div className={"grid school-content-" + collection.kind.toLowerCase()}>
       {items.map(item => <article className="card" key={item.id}>
-        {collection.kind === 'STAFF' ? <StaffIllustration /> : <ContentPhoto url={item.imageUrl} />}
+        {collection.kind !== 'STAFF' && <ContentPhoto url={item.imageUrl} />}
         <div className="body">
+          {collection.kind === 'PROGRAM' && !item.imageUrl && <span className="school-program-icon"><IconBook size={24} /></span>}
           <ContentLabel item={item} />
+          {collection.kind === 'EVENT' && item.startsAt && <time className="school-event-date" dateTime={item.startsAt}>{new Date(item.startsAt).toLocaleDateString('ar')}</time>}
           <h3 style={{ marginTop: 6 }}>{item.title}</h3>
           <p>{item.summary}</p>
           <Link className="link" to={{ pathname: schoolPath(collection.detail), search: '?id=' + item.id }}>عرض التفاصيل ←</Link>
@@ -185,11 +180,11 @@ function CollectionPreview({ collection }) {
   if (list.isSuccess && !list.data?.items?.length) return <span data-empty-school-section hidden />;
   return <>
     <Status query={list} />
-    <ContentGrid items={(list.data?.items ?? []).slice(0, 3)} collection={collection} />
+    <ContentGrid items={(list.data?.items ?? []).slice(0, collection.kind === 'PROGRAM' ? 4 : 3)} collection={collection} />
   </>;
 }
 
-function PublicList({ collection }) {
+function PublicList({ collection, configuration }) {
   const list = useContentList(collection, false);
   return <>
     <div className="section-title"><h2>{collection.title}</h2></div>
@@ -197,8 +192,8 @@ function PublicList({ collection }) {
     <Status query={list} />
     <ContentGrid items={list.data?.items ?? []} collection={collection} />
     {collection.kind === 'NEWS' && <div className="actions" style={{ marginTop: 22 }}>
-      <Link className="btn outline" to={schoolPath('events')}>تقويم الفعاليات</Link>
-      <Link className="btn outline" to={schoolPath('gallery')}>معرض الوسائط</Link>
+      {isSchoolPageVisible('events', configuration) && <Link className="btn outline" to={schoolPath('events')}>تقويم الفعاليات</Link>}
+      {isSchoolPageVisible('gallery', configuration) && <Link className="btn outline" to={schoolPath('gallery')}>معرض الوسائط</Link>}
     </div>}
     {collection.kind === 'CAMPAIGN' && <SupplementalContent kind="PAYMENT" title="طرق المساهمة" />}
     {collection.kind === 'PROFILE' && <SupplementalContent kind="STAT" title="إحصائيات المدرسة" />}
@@ -256,9 +251,9 @@ function SupplementalContent({ kind, title, hideEmptySection }) {
   </section>;
 }
 
-function AboutPage({ collection }) {
+function AboutPage({ collection, configuration }) {
   const list = useContentList(collection, false);
-  if (!list.data?.items?.length) return <Status query={list} />;
+  if (!list.data?.items?.length) return list.isSuccess && configuration?.aboutText ? <div className="school-about"><p className="school-about-body">{configuration.aboutText}</p><SupplementalContent kind="STAT" title="المدرسة في أرقام" /></div> : <Status query={list} />;
   const items = list.data.items;
   const rank = item => {
     const value = item.category + ' ' + item.title;
@@ -284,17 +279,17 @@ function AboutPage({ collection }) {
       {item.body && item.body !== item.summary && <p className="school-about-body">{item.body}</p>}
     </article>)}</div>}
     <SupplementalContent kind="STAT" title="المدرسة في أرقام" />
-    <div className="actions"><Link className="btn outline" to={schoolPath('staff')}>الكادر التعليمي والإداري</Link><Link className="btn outline" to={schoolPath('programs')}>البرامج والحلقات</Link></div>
+    <div className="actions">{isSchoolPageVisible('staff', configuration) && <Link className="btn outline" to={schoolPath('staff')}>الكادر التعليمي والإداري</Link>}{isSchoolPageVisible('programs', configuration) && <Link className="btn outline" to={schoolPath('programs')}>البرامج والحلقات</Link>}</div>
   </div>;
 }
 
-export function PublicManagedContent({ route, collection }) {
+export function PublicManagedContent({ route, collection, configuration }) {
   const [params] = useSearchParams();
   const id = params.get('id');
   return <section className="section"><div className="wrap">
     {route === 'privacy' ? <PrivacyPolicy collection={collection} />
-      : collection.kind === 'PROFILE' ? <AboutPage collection={collection} /> : id ? <ContentDetail key={id} collection={collection} id={id} />
-      : route === collection.detail && collections[route] !== collection ? <p>اختر مادة من القائمة.</p> : <PublicList collection={collection} />}
+      : collection.kind === 'PROFILE' ? <AboutPage collection={collection} configuration={configuration} /> : id ? <ContentDetail key={id} collection={collection} id={id} configuration={configuration} />
+      : route === collection.detail && collections[route] !== collection ? <p>اختر مادة من القائمة.</p> : <PublicList collection={collection} configuration={configuration} />}
   </div></section>;
 }
 

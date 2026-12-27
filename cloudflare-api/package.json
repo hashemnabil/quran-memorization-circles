@@ -1,0 +1,25 @@
+{
+  "name": "quran-cloudflare-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-strip-types --test",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "typecheck": "tsc --noEmit",
+    "migrate:d1": "wrangler d1 migrations apply DB --local",
+    "seed:d1": "wrangler d1 execute DB --local --file seed.sql",
+    "dev:cloudflare": "wrangler dev --local",
+    "deploy:cloudflare": "wrangler deploy"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4",
+    "typescript": "^5.9",
+    "wrangler": "^4"
+  },
+  "dependencies": {
+    "hono": "^4"
+  }
+}

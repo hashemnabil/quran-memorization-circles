@@ -13,7 +13,8 @@ export function requireAccount(required: readonly string[] = [], sessionAction =
     if (!token) throw unauthorized();
     const claims = await sessionClaims(context.env, token);
     const user = claims && await bySession(context.env.DB, claims.userId, claims.sessionId);
-    if (!user) throw unauthorized();
+    if (!user || !claims) throw unauthorized();
+    context.set('sessionId', claims.sessionId);
     if (user.mustChangePassword && !sessionAction) throw forbidden();
     if (user.role === 'SUPERVISOR' && !['GET', 'HEAD', 'OPTIONS'].includes(context.req.method) && !sessionAction) {
       throw forbidden();

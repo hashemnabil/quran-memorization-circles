@@ -4,6 +4,8 @@ import { pageOptions, pageResult, type Scalar } from '../repositories/query.ts';
 import { isoDate, notFound } from '../repositories/school-scope.ts';
 import type { ApiEnv } from '../types/env.ts';
 import { badRequest, jsonBody } from '../validators/accounts.ts';
+import { endEnrollments, enrollCourse, recordCourseAttendance, studentIds } from '../services/course-register.ts';
+import { deliverNotices } from '../services/realtime-delivery.ts';
 import { courseDate, removeCourse, saveCourse } from '../services/course-management.ts';
 
 export const courses = new Hono<ApiEnv>();
@@ -151,3 +153,18 @@ courses.get('/:id/attendance/:date', instructional, async c => {
   return c.json({ date, records: results.map(row => ({ ...row, date: isoDate(row.date),
     student: JSON.parse(row.student), recordedBy: JSON.parse(row.recordedBy) })) });
 });
+
+courses.post('/:id/students', management, async c => {
+  const body = await jsonBody(c.req.raw);
+  const { notices, ...result } = await enrollCourse(c.env.DB, c.get('account'), c.req.param('id'), studentIds(body.studentIds));
+  deliverNotices(c, notices);
+  return c.json(result, 201);
+});
+courses.delete('/:id/students/:studentId', management, async c => c.json(
+  await endEnrollments(c.env.DB, c.get('account'), c.req.param('id'), [c.req.param('studentId')], true)));
+courses.post('/:id/students/bulk-unenroll', management, async c => {
+  const body = await jsonBody(c.req.raw);
+  return c.json(await endEnrollments(c.env.DB, c.get('account'), c.req.param('id'), studentIds(body.studentIds), false), 201);
+});
+courses.post('/:id/attendance', instructional, async c => c.json(
+  await recordCourseAttendance(c.env.DB, c.get('account'), c.req.param('id'), await jsonBody(c.req.raw)), 201));

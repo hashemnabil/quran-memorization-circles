@@ -3,7 +3,10 @@ import { requireAccount } from '../middleware/access.ts';
 import { pageOptions, pageResult, type Scalar } from '../repositories/query.ts';
 import { assertCircle, assertStudent, isoDate, studentScope } from '../repositories/school-scope.ts';
 import type { ApiEnv } from '../types/env.ts';
-import { badRequest } from '../validators/accounts.ts';
+import { badRequest, jsonBody } from '../validators/accounts.ts';
+import { correctCircleAttendance, recordCircleAttendance } from '../services/circle-attendance.ts';
+import { deliverNotices } from '../services/realtime-delivery.ts';
+import { bodyLimit } from 'hono/body-limit';
 
 export const attendance = new Hono<ApiEnv>();
 const access = requireAccount(['ADMIN', 'SUPERVISOR', 'TEACHER', 'STUDENT']);
@@ -68,4 +71,16 @@ attendance.get('/stats', access, async c => {
     absenceRate: total ? Math.round((counts.ABSENT + counts.EXCUSED) / total * 100) : 0,
     trend: [...trend].sort(([a], [b]) => a.localeCompare(b)).slice(-30).map(([date, values]) => ({ date, ...values })),
   });
+});
+
+const writeAccess = requireAccount(['ADMIN', 'SUPERVISOR', 'TEACHER']);
+attendance.post('/', writeAccess, bodyLimit({ maxSize: 262144 }), async c => {
+  const { notices, ...result } = await recordCircleAttendance(c.env.DB, c.get('account'), await jsonBody(c.req.raw));
+  deliverNotices(c, notices);
+  return c.json(result, 201);
+});
+attendance.patch('/:id', writeAccess, bodyLimit({ maxSize: 8192 }), async c => {
+  const { notices, ...result } = await correctCircleAttendance(c.env.DB, c.get('account'), c.req.param('id'), await jsonBody(c.req.raw));
+  deliverNotices(c, notices);
+  return c.json(result);
 });

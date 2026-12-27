@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import { decode, sign } from 'hono/jwt';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import app from '../src/index.ts';
+import { DeliveryError, drainFcm } from '../src/services/push.ts';
 
 const secret = crypto.randomUUID();
 const password = crypto.randomUUID();
@@ -37,7 +38,7 @@ before(async () => {
 
 beforeEach(async () => {
   await db.batch([
-    ...['school_admission_applications', 'school_admission_forms', 'admission_request_limits', 'school_content', 'school_site_configuration', 'school_media', 'announcements', 'courses', 'students', 'circles', 'users', 'login_limits', 'activity_logs'].map(table => db.prepare('DELETE FROM ' + table)),
+    ...['conversations', 'notifications', 'school_admission_applications', 'school_admission_forms', 'admission_request_limits', 'school_content', 'school_site_configuration', 'school_media', 'announcements', 'courses', 'students', 'circles', 'users', 'login_limits', 'activity_logs'].map(table => db.prepare('DELETE FROM ' + table)),
     ...fixtures.map(([id, role]) => db.prepare('INSERT INTO users (id, username, fullName, role, passwordHash, updatedAt) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(id, id, id, role, hash, new Date().toISOString())),
     db.prepare("INSERT INTO teacher_profiles (id, userId, updatedAt) VALUES ('profile-one', 'teacher-one', ?)").bind(new Date().toISOString()),
@@ -51,10 +52,10 @@ async function request(path, { method = 'GET', body, token, ip = '127.0.0.1', bi
     method,
     headers: {
       'CF-Connecting-IP': ip,
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(body !== undefined && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: 'Bearer ' + token } : {}),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined || body instanceof FormData ? body : JSON.stringify(body),
   }, { DB: db, SCHOOL_STORAGE: storage, JWT_ACCESS_SECRET: secret, ...bindings });
   const type = response.headers.get('content-type') ?? '';
   return { status: response.status, data: type.includes('application/json') ? await response.json() : await response.text(), headers: response.headers };
@@ -437,4 +438,272 @@ test('course create, patch and delete validate dates and preserve admin-only del
   assert.equal((await remove(supervisor)).status, 403);
   assert.equal((await remove(admin)).status, 200);
   assert.equal((await request('/courses/' + id, { token: admin })).status, 404);
+});
+
+test('course enrollments, bulk exit and one teacher attendance submission preserve history', async () => {
+  const admin = await access('admin-one');
+  const teacher = await access('teacher-one');
+  const now = new Date().toISOString();
+  const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  const course = crypto.randomUUID();
+  await db.batch([
+    db.prepare("INSERT INTO courses (id,name,code,type,capacity,instructorId,updatedAt) VALUES (?,?,?,'SHARIA',2,'teacher-one',?)")
+      .bind(course, 'Course', 'CODE', now),
+    ...ids.map((id, index) => db.prepare('INSERT INTO students (id,code,fullName,userId,updatedAt) VALUES (?,?,?,?,?)')
+      .bind(id, id, 'Student', ['student-one', 'student-other', null][index], now)),
+  ]);
+  const base = '/courses/' + course;
+  const enroll = studentIds => request(base + '/students', { method: 'POST', token: admin, body: { studentIds } });
+  const created = await enroll(ids.slice(0, 2));
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  assert.equal(created.data.enrolled, 2);
+  assert.equal((await enroll([ids[2]])).status, 400);
+  assert.equal(await db.prepare("SELECT count(*) AS n FROM notifications WHERE type = 'COURSE'").first('n'), 2);
+  const attend = (token, status) => request(base + '/attendance', { method: 'POST', token,
+    body: { date: '2026-01-01', entries: ids.slice(0, 2).map(studentId => ({ studentId, status })) } });
+  const submissions = await Promise.all([attend(teacher, 'PRESENT'), attend(teacher, 'LATE')]);
+  assert.deepEqual(submissions.map(result => result.status).sort(), [201, 400], JSON.stringify(submissions));
+  assert.equal((await attend(admin, 'EXCUSED')).status, 201);
+  assert.equal((await request(base + '/attendance/2026-01-01', { token: teacher })).data.records[0].status, 'EXCUSED');
+  assert.equal((await request(base + '/students/' + ids[0], { method: 'DELETE', token: admin })).status, 200);
+  assert.equal((await enroll([ids[0]])).data.reactivated, 1);
+  const bulk = await request(base + '/students/bulk-unenroll', { method: 'POST', token: admin, body: { studentIds: ids.slice(0, 2) } });
+  assert.equal(bulk.data.ended, 2);
+  assert.equal((await request(base, { token: admin })).data.students.every(row => !row.isCurrent), true);
+});
+
+test('R2 uploads keep private avatar and group access separate from public files', async () => {
+  const admin = await access('admin-one');
+  const student = await access('student-one');
+  const supervisor = await access('supervisor-one');
+  function image() {
+    const form = new FormData();
+    form.set('file', new Blob([Uint8Array.of(137,80,78,71,13,10,26,10)], { type: 'image/png' }), 'picture.png');
+    return form;
+  }
+  const publicUpload = await request('/uploads/image', { method: 'POST', token: admin, body: image() });
+  assert.equal(publicUpload.status, 201, JSON.stringify(publicUpload.data));
+  const path = url => new URL(url).pathname.slice(4);
+  assert.equal((await request(path(publicUpload.data.url))).headers.get('Content-Type'), 'image/png');
+  const personal = await request('/uploads/avatar', { method: 'POST', token: student, body: image() });
+  assert.equal(personal.status, 201, JSON.stringify(personal.data));
+  const personalPath = path(personal.data.url);
+  assert.equal((await request(personalPath)).status, 401);
+  assert.equal((await request(personalPath, { token: supervisor })).status, 404);
+  assert.equal((await request(personalPath, { token: student })).status, 200);
+  const id = crypto.randomUUID();
+  await db.batch([
+    db.prepare("INSERT INTO conversations (id,type,updatedAt) VALUES (?,'GROUP',?)").bind(id, new Date().toISOString()),
+    db.prepare("INSERT INTO conversation_members (id,conversationId,userId,isAdmin) VALUES ('m1',?,'admin-one',1),('m2',?,'student-one',0)").bind(id,id),
+  ]);
+  const group = '/uploads/group-r2/' + id;
+  assert.equal((await request(group, { method: 'POST', token: student, body: image() })).status, 404);
+  const uploaded = await request(group, { method: 'POST', token: admin, body: image() });
+  assert.equal(uploaded.status, 201, JSON.stringify(uploaded.data));
+  const groupPath = path(uploaded.data.url);
+  assert.equal((await request(groupPath, { token: student })).status, 200);
+  assert.equal((await request(groupPath, { token: supervisor })).status, 404);
+});
+
+test('school media checks publication, signed-link path and live session, and legacy Cloudinary origin', async () => {
+  const admin = await access('admin-one');
+  const student = await access('student-one');
+  const settings = { MEDIA_LINK_SECRET: crypto.randomUUID(), CLOUDINARY_CLOUD_NAME: 'schoolfixture' };
+  const form = new FormData();
+  form.set('file', new Blob(['%PDF-1.7 fixture'], { type: 'application/pdf' }), 'document.pdf');
+  const create = await request('/school-media/manage', { method: 'POST', token: admin, body: form });
+  assert.equal(create.status, 201, JSON.stringify(create.data));
+  const id = create.data.id;
+  const publicPath = '/school-media/files/' + id;
+  assert.equal((await request(publicPath)).status, 404);
+  assert.equal((await request('/school-media/manage', { token: admin })).data[0].id, id);
+  const managed = '/school-media/manage/' + id;
+  assert.equal((await request(managed + '/file', { token: student })).status, 403);
+  assert.equal((await request(managed + '/file', { token: admin })).data, '%PDF-1.7 fixture');
+  const signed = await request(managed + '/signed-link', { method: 'POST', token: admin, bindings: settings });
+  assert.equal(signed.status, 201, JSON.stringify(signed.data));
+  const url = new URL(signed.data.url);
+  const temporary = url.pathname.slice(4) + url.search;
+  assert.equal((await request(temporary, { bindings: settings })).status, 200);
+  assert.equal((await request(temporary.replace(id, crypto.randomUUID()), { bindings: settings })).status, 404);
+  assert.equal((await request(managed, { method: 'PATCH', token: admin, body: { name: 'PDF', alt: '', published: true } })).status, 200);
+  assert.equal((await request(publicPath)).status, 200);
+  const legacy = crypto.randomUUID();
+  const original = 'https://res.cloudinary.com/schoolfixture/image/upload/legacy.png';
+  await db.prepare("INSERT INTO school_media (id,objectKey,storage,name,mime,size,published,updatedAt) VALUES (?,?,'cloudinary','legacy','image/png',1,1,?)")
+    .bind(legacy, original, new Date().toISOString()).run();
+  const legacyPath = '/school-media/files/' + legacy;
+  const redirect = await request(legacyPath, { bindings: settings });
+  assert.equal(redirect.status, 302);
+  assert.equal(redirect.headers.get('location'), original);
+  assert.equal((await request(legacyPath, { bindings: { CLOUDINARY_CLOUD_NAME: 'different' } })).status, 404);
+  await request('/auth/logout', { method: 'POST', token: admin });
+  assert.equal((await request(temporary, { bindings: settings })).status, 404);
+});
+
+test('circle attendance preserves PRESENT across replay, supports correction and protects alerts', async () => {
+  const teacher = await access('teacher-one');
+  const student = await access('student-one');
+  const supervisor = await access('supervisor-one');
+  const circleId = crypto.randomUUID();
+  const studentId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await db.batch([
+    db.prepare("INSERT INTO circles (id,code,name,updatedAt) VALUES (?,'AT','Attendance',?)").bind(circleId, now),
+    db.prepare("INSERT INTO circle_teachers (id,circleId,teacherId,role) VALUES ('teacher-link',?,'profile-one','PRIMARY')").bind(circleId),
+    db.prepare("INSERT INTO students (id,code,fullName,circleId,userId,updatedAt) VALUES (?,'AT-1','Student',?,'student-one',?)").bind(studentId, circleId, now),
+  ]);
+  const record = (token, status) => request('/attendance', { method: 'POST', token, body: {
+    circleId, date: '2026-01-03', entries: [{ studentId, status }],
+  } });
+  assert.equal((await record(supervisor, 'PRESENT')).status, 403);
+  const original = await record(teacher, 'ABSENT');
+  assert.equal(original.status, 201, JSON.stringify(original.data));
+  assert.equal(original.data.presentWinsConflicts, true);
+  assert.equal((await record(teacher, 'ABSENT')).data.idempotentReplay, true);
+  assert.equal((await request('/notifications/unread-count', { token: student })).data.count, 1);
+  assert.equal((await request('/notifications/unread-count', { token: teacher })).data.count, 0);
+  const [notice] = (await request('/notifications?type=ATTENDANCE&unreadOnly=true', { token: student })).data.data;
+  assert.equal(notice.data.requiresDecision, false);
+  assert.equal((await request('/notifications/' + notice.id + '/read', { token: teacher, method: 'PATCH' })).data.count, 0);
+  assert.equal((await request('/notifications/unread-count', { token: student })).data.count, 1);
+  assert.equal((await request('/notifications/' + notice.id + '/read', { token: student, method: 'PATCH' })).data.count, 0);
+  assert.equal((await request('/notifications/read-all', { token: student, method: 'PATCH' })).data.count, 0);
+  assert.equal((await record(teacher, 'PRESENT')).status, 201);
+  assert.equal((await record(teacher, 'ABSENT')).data.idempotentReplay, true);
+  const [entry] = (await request('/attendance', { token: teacher })).data.data;
+  assert.equal(entry.status, 'PRESENT');
+  const corrected = await request('/attendance/' + entry.id, { token: teacher, method: 'PATCH', body: { status: 'EXCUSED', note: 'Medical' } });
+  assert.equal(corrected.status, 200, JSON.stringify(corrected.data));
+  assert.equal(corrected.data.record.note, 'Medical');
+  const privacy = await request('/activity/privacy', { token: student, method: 'PATCH', body: { hidden: true } });
+  assert.deepEqual(privacy.data, { hidden: true });
+  assert.deepEqual((await request('/activity/privacy', { token: student })).data, { hidden: true });
+});
+
+test('Firebase delivery leases prevent duplicate claims and invalid devices are disabled', async () => {
+  const token = await access('student-one');
+  const settings = { DB: db, PUSH_ENABLED: 'true', FCM_PROJECT_ID: 'fixture-project',
+    FCM_CLIENT_EMAIL: 'fixture@example.invalid', FCM_PRIVATE_KEY: 'fixture-not-a-key' };
+  const installationId = crypto.randomUUID();
+  const registration = { installationId, platform: 'android', token: crypto.randomUUID(), hidePreview: true };
+  assert.deepEqual((await request('/push/config', { token })).data, { android: false, ios: false });
+  assert.deepEqual((await request('/push/config', { token, bindings: settings })).data, { android: true, ios: false });
+  assert.equal((await request('/push/devices', { method: 'POST', token, body: registration })).status, 400);
+  assert.equal((await request('/push/devices', { method: 'POST', token, body: registration, bindings: settings })).status, 201);
+  const noticeId = crypto.randomUUID();
+  await db.prepare("INSERT INTO notifications (id,userId,type,title) VALUES (?,'student-one','SYSTEM','test')").bind(noticeId).run();
+  const jobs = [];
+  const send = async job => { jobs.push(job); throw new DeliveryError('UNREGISTERED', true); };
+  await Promise.all([drainFcm(settings, send), drainFcm(settings, send)]);
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].notificationId, noticeId);
+  assert.equal(jobs[0].hidePreview, 1);
+  assert.equal(await db.prepare('SELECT status FROM push_deliveries WHERE notificationId=?').bind(noticeId).first('status'), 'FAILED');
+  assert.equal(await db.prepare('SELECT enabled FROM push_devices WHERE installationId=?').bind(installationId).first('enabled'), 0);
+  assert.equal((await request('/push/devices', { method: 'DELETE', token, body: { installationId }, bindings: settings })).status, 200);
+});
+
+test('circle management preserves teaching history, rejects duplicate links and limits supervisor writes', async () => {
+  const admin = await access('admin-one');
+  const supervisor = await access('supervisor-one');
+  const u1 = crypto.randomUUID(), u2 = crypto.randomUUID();
+  const t1 = crypto.randomUUID(), t2 = crypto.randomUUID(), supervisorId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await db.batch([
+    ...[[u1,'TEACHER'],[u2,'TEACHER'],[supervisorId,'SUPERVISOR']].map(([id,role]) =>
+      db.prepare('INSERT INTO users (id,username,fullName,role,passwordHash,updatedAt) VALUES (?,?,?,?,?,?)')
+        .bind(id,id.slice(0, 30),id,role,hash,now)),
+    ...[[t1,u1],[t2,u2]].map(([id,user]) =>
+      db.prepare('INSERT INTO teacher_profiles (id,userId,updatedAt) VALUES (?,?,?)').bind(id,user,now)),
+  ]);
+  const created = await request('/circles', { method: 'POST', token: admin, body: { name: 'Managed', primaryTeacherId: t1 } });
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  assert.equal(created.data.primaryTeacher.id, t1);
+  const path = '/circles/' + created.data.id;
+  assert.equal((await request(path, { method: 'PATCH', token: supervisor, body: { name: 'Forbidden' } })).status, 403);
+  assert.equal((await request(path + '/supervisor', { method: 'PATCH', token: admin, body: { supervisorId } })).data.supervisor.id, supervisorId);
+  const assigned = await access(supervisorId.slice(0, 30));
+  assert.equal((await request(path, { method: 'PATCH', token: assigned, body: { location: 'Room 2' } })).status, 403);
+  assert.equal((await request(path, { method: 'PATCH', token: admin, body: { location: 'Room 2' } })).data.location, 'Room 2');
+  const add = () => request(path + '/assistants', { method: 'POST', token: admin, body: { teacherId: t2 } });
+  assert.equal((await add()).data.assistantTeachers[0].id, t2);
+  assert.equal((await add()).status, 409);
+  const primary = await request(path + '/primary-teacher', { method: 'PATCH', token: admin, body: { teacherId: t2 } });
+  assert.equal(primary.data.primaryTeacher.id, t2);
+  assert.equal((await request(path + '/teachers/' + t2, { method: 'DELETE', token: admin })).data.primaryTeacher, null);
+  assert.equal((await request(path + '/history', { token: admin })).data.teachers.filter(link => link.endedAt).length, 3);
+});
+
+test('student detail and edits preserve role scope, student history, notes and evaluation', async () => {
+  const admin = await access('admin-one');
+  const teacher = await access('teacher-one');
+  const student = await access('student-one');
+  const id = crypto.randomUUID(), c1 = crypto.randomUUID(), c2 = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await db.batch([
+    ...[c1,c2].map(id => db.prepare('INSERT INTO circles (id,code,name,updatedAt) VALUES (?,?,?,?)').bind(id,id,id,now)),
+    db.prepare("INSERT INTO circle_teachers (id,circleId,teacherId,role) VALUES ('link',?,'profile-one','PRIMARY')").bind(c1),
+    db.prepare("INSERT INTO students (id,code,fullName,userId,circleId,updatedAt) VALUES (?,'1','Student','student-one',?,?)").bind(id,c1,now),
+    db.prepare("INSERT INTO circle_memberships (id,studentId,circleId) VALUES ('membership',?,?)").bind(id,c1),
+  ]);
+  const path = '/students/' + id;
+  const detail = await request(path, { token: teacher });
+  assert.equal(detail.status, 200, JSON.stringify(detail.data));
+  assert.equal(detail.data.attendanceSummary.total, 0);
+  assert.equal((await request(path, { method: 'PATCH', token: teacher, body: { fullName: 'Unauthorized' } })).status, 403);
+  const edited = await request(path, { method: 'PATCH', token: teacher, body: { currentPage: 5 } });
+  assert.equal(edited.data.currentPage, 5, JSON.stringify(edited.data));
+  assert.equal((await request(path + '/approval', { method: 'PATCH', token: teacher, body: { isApproved: true } })).data.isApproved, true);
+  assert.equal((await request(path + '/evaluation', { method: 'PATCH', token: teacher, body: { evaluation: 'EXCELLENT' } })).data.evaluation, 'EXCELLENT');
+  assert.equal((await request(path + '/evaluations', { token: teacher })).data[0].author.id, 'teacher-one');
+  const note = await request(path + '/notes', { method: 'POST', token: teacher, body: { body: 'Private', isPrivate: true } });
+  assert.equal(note.status, 201, JSON.stringify(note.data));
+  assert.equal((await request(path + '/notes', { token: teacher })).data.length, 1);
+  const own = await request('/students/me', { token: student });
+  assert.equal(own.status, 200, JSON.stringify(own.data));
+  assert.equal(own.data.selfAccountId, 'student-one');
+  assert.equal(own.data.noteEntries.length, 0);
+  assert.equal((await request(path + '/notes/' + note.data.id, { method: 'DELETE', token: admin })).status, 200);
+  const moved = await request(path, { method: 'PATCH', token: admin, body: { circleId: c2 } });
+  assert.equal(moved.data.circleId, c2, JSON.stringify(moved.data));
+  assert.equal((await request(path, { token: teacher })).status, 403);
+  assert.ok(await db.prepare("SELECT endedAt FROM circle_memberships WHERE id='membership'").first('endedAt'));
+  assert.equal(await db.prepare('SELECT circleId FROM circle_memberships WHERE studentId=? AND endedAt IS NULL').bind(id).first('circleId'), c2);
+});
+
+test('dashboard overview returns the legacy role-specific shape for active account roles', async () => {
+  for (const [account, expected, fields] of [
+    ['admin-one','ADMIN',['pending','weeklyAttendance','nextExams']],
+    ['owner','ADMIN',['topCircles','counts']],
+    ['teacher-one','TEACHER',['circles','attendanceToday','upcomingExams']],
+    ['supervisor-one','SUPERVISOR',['suspendedList','pending']],
+    ['support-one','SUPPORT',['recentTickets','counts']],
+    ['student-one','STUDENT',[]],
+  ]) {
+    const token = await access(account);
+    const result = await request('/dashboard/overview', { token });
+    assert.equal(result.status, 200, account + ': ' + JSON.stringify(result.data));
+    assert.equal(result.data.role, expected);
+    assert.deepEqual(result.data.schoolStats, { students: 0, circles: 0 });
+    for (const field of fields) assert.ok(field in result.data, account + ': ' + field);
+  }
+});
+
+test('offline scope is account-derived and its watermark preserves 64-bit sequence values', async () => {
+  const token = await access('teacher-one');
+  assert.equal((await request('/sync/scope')).status, 401);
+  const before = await request('/sync/scope', { token });
+  assert.equal(before.data.accountId, 'teacher-one');
+  const id = crypto.randomUUID();
+  await db.batch([
+    db.prepare("INSERT INTO circles (id,code,name,updatedAt) VALUES (?,'SYNC','Sync',?)").bind(id, new Date().toISOString()),
+    db.prepare("INSERT INTO circle_teachers (id,circleId,teacherId) VALUES ('sync-link',?,'profile-one')").bind(id),
+    db.prepare("INSERT INTO sync_changes (seq,entity,entityId,operation) VALUES (CAST(? AS INTEGER),'circles',?,'UPSERT')")
+      .bind('9007199254740993',id),
+  ]);
+  const after = await request('/sync/scope?accountId=owner', { token });
+  assert.equal(after.data.accountId, 'teacher-one');
+  assert.notEqual(after.data.scopeVersion, before.data.scopeVersion);
+  assert.deepEqual((await request('/sync-all/watermark', { token })).data, { cursor: '9007199254740993' });
 });

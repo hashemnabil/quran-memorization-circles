@@ -3,6 +3,7 @@ import { forbidden, requireAccount } from '../middleware/access.ts';
 import { pageOptions, pageResult, type Scalar } from '../repositories/query.ts';
 import { accessibleCircleIds } from '../repositories/school-scope.ts';
 import type { ApiEnv } from '../types/env.ts';
+import { dashboardOverview } from '../services/dashboard-overview.ts';
 import { badRequest } from '../validators/accounts.ts';
 
 export const dashboard = new Hono<ApiEnv>();
@@ -110,3 +111,5 @@ dashboard.get('/activity', requireAccount(['ADMIN']), async c => {
   return c.json(pageResult(rows.results.map(row => ({ ...row, user: JSON.parse(row.user ?? 'null'), metadata: JSON.parse(row.metadata ?? 'null') })),
     count.results[0].total, page, limit));
 });
+
+dashboard.get('/overview', signedIn, async c => c.json(await dashboardOverview(c.env.DB, c.get('account'))));

@@ -26,7 +26,7 @@ export async function sessionClaims(env: Bindings, token: string) {
   try {
     const claims = await verify(token, key, 'HS256');
     if (typeof claims.exp === 'number' && typeof claims.sub === 'string' && typeof claims.sid === 'string') {
-      return { userId: claims.sub, sessionId: claims.sid };
+      return { userId: claims.sub, sessionId: claims.sid, expiresAt: claims.exp * 1000 };
     }
   } catch {
     return null;

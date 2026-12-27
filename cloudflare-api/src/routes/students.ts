@@ -1,9 +1,13 @@
 import { Hono } from 'hono';
 import { requireAccount } from '../middleware/access.ts';
 import { pageOptions, pageResult } from '../repositories/query.ts';
-import { assertCircle, isoDate, studentScope } from '../repositories/school-scope.ts';
+import { assertCircle, assertStudent, isoDate, notFound, studentScope } from '../repositories/school-scope.ts';
 import type { ApiEnv } from '../types/env.ts';
-import { badRequest } from '../validators/accounts.ts';
+import { badRequest, jsonBody, requiredText } from '../validators/accounts.ts';
+import { evaluations, noteShape, studentNotes, studentProfile } from '../repositories/student-profile.ts';
+import { setStudentStatus, updateStudent } from '../services/student-management.ts';
+import { forbidden } from '../middleware/access.ts';
+import { bodyLimit } from 'hono/body-limit';
 
 export const students = new Hono<ApiEnv>();
 students.get('/', requireAccount(['ADMIN', 'SUPERVISOR', 'TEACHER']), async c => {
@@ -60,4 +64,68 @@ students.get('/', requireAccount(['ADMIN', 'SUPERVISOR', 'TEACHER']), async c =>
       circle, teacherName: primary?.user.fullName ?? null, teacherId: primary?.id ?? null, supervisorName: circle?.supervisor?.fullName ?? null };
   });
   return c.json(pageResult(data, count.results[0].total, page, limit));
+});
+
+const staff = requireAccount(['ADMIN', 'SUPERVISOR', 'TEACHER']);
+const editLimit = bodyLimit({ maxSize: 16384 });
+
+students.get('/me', requireAccount(['STUDENT']), async c => {
+  const actor = c.get('account');
+  if (actor.role !== 'STUDENT') throw forbidden();
+  const db = c.env.DB;
+  const id = await db.prepare('SELECT id FROM students WHERE userId=? AND deletedAt IS NULL').bind(actor.id).first<string>('id');
+  if (!id) throw notFound();
+  const [profile, history, summons] = await Promise.all([
+    studentProfile(db, actor, id), evaluations(db, id),
+    db.prepare('SELECT * FROM guardian_summons WHERE studentId=? ORDER BY createdAt DESC').bind(id).all(),
+  ]);
+  return c.json({ ...profile, evaluations: history, summons: summons.results, selfAccountId: actor.id });
+});
+students.get('/:id', staff, async c => c.json(await studentProfile(c.env.DB, c.get('account'), c.req.param('id'))));
+students.patch('/:id', staff, editLimit, async c => {
+  const actor = c.get('account');
+  const id = c.req.param('id');
+  await updateStudent(c.env.DB, actor, id, await jsonBody(c.req.raw));
+  return c.json(await studentProfile(c.env.DB, actor, id));
+});
+students.patch('/:id/approval', requireAccount(['ADMIN', 'TEACHER']), editLimit, async c => {
+  const actor = c.get('account'), id = c.req.param('id');
+  await setStudentStatus(c.env.DB, actor, id, await jsonBody(c.req.raw), true);
+  return c.json(await studentProfile(c.env.DB, actor, id));
+});
+students.patch('/:id/evaluation', staff, editLimit, async c => {
+  const actor = c.get('account'), id = c.req.param('id');
+  await setStudentStatus(c.env.DB, actor, id, await jsonBody(c.req.raw), false);
+  return c.json(await studentProfile(c.env.DB, actor, id));
+});
+students.get('/:id/evaluations', staff, async c => {
+  const id = c.req.param('id');
+  await assertStudent(c.env.DB, c.get('account'), id);
+  return c.json(await evaluations(c.env.DB, id));
+});
+students.get('/:id/notes', staff, async c => {
+  const id = c.req.param('id');
+  await assertStudent(c.env.DB, c.get('account'), id);
+  return c.json(await studentNotes(c.env.DB, id, false));
+});
+students.post('/:id/notes', staff, editLimit, async c => {
+  const id = c.req.param('id'), actor = c.get('account'), db = c.env.DB;
+  await assertStudent(db, actor, id);
+  const body = await jsonBody(c.req.raw);
+  if (body.isPrivate != null && typeof body.isPrivate !== 'boolean') throw badRequest();
+  const note = await db.prepare('INSERT INTO student_notes (id,studentId,authorId,body,isPrivate) VALUES (?,?,?,?,?) RETURNING *')
+    .bind(crypto.randomUUID(), id, actor.id, requiredText(body.body, 2000), Number(body.isPrivate ?? false)).first<Record<string, unknown>>();
+  if (!note) throw notFound();
+  return c.json(noteShape({ ...note, author: JSON.stringify({ id: actor.id, fullName: actor.fullName, role: actor.role }) }), 201);
+});
+students.delete('/:id/notes/:noteId', staff, async c => {
+  const student = c.req.param('id'), note = c.req.param('noteId'), actor = c.get('account'), db = c.env.DB;
+  await assertStudent(db, actor, student);
+  const result = await db.prepare('UPDATE student_notes SET deletedAt=? WHERE id=? AND studentId=? AND deletedAt IS NULL AND (authorId=? OR ?=1)')
+    .bind(new Date().toISOString(), note, student, actor.id, Number(actor.role === 'ADMIN')).run();
+  if (!result.meta.changes) {
+    if (await db.prepare('SELECT id FROM student_notes WHERE id=? AND studentId=? AND deletedAt IS NULL').bind(note, student).first()) throw forbidden();
+    throw notFound();
+  }
+  return c.json({ message: 'تم حذف الملاحظة' });
 });

@@ -2,6 +2,10 @@ import { Hono } from 'hono';
 import { requireAccount } from '../middleware/access.ts';
 import { pageOptions, pageResult, type Scalar } from '../repositories/query.ts';
 import { accessibleCircleIds, assertCircle } from '../repositories/school-scope.ts';
+import { jsonBody } from '../validators/accounts.ts';
+import { assignSupervisor, changeAssignment, saveCircle } from '../services/circle-management.ts';
+import { deliverNotices } from '../services/realtime-delivery.ts';
+import { bodyLimit } from 'hono/body-limit';
 import type { ApiEnv } from '../types/env.ts';
 
 export const circles = new Hono<ApiEnv>();
@@ -69,10 +73,8 @@ circles.get('/', schoolRoles, async c => {
   return c.json(pageResult(rows.results.map(row => shape(row, true)), total.results[0].total, page, limit));
 });
 
-circles.get('/:id', schoolRoles, async c => {
-  const id = c.req.param('id');
-  const db = c.env.DB;
-  await assertCircle(db, c.get('account'), id);
+async function circleDetail(db: D1Database, actor: ApiEnv['Variables']['account'], id: string) {
+  await assertCircle(db, actor, id);
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Gaza', calendar: 'gregory',
     numberingSystem: 'latn', year: 'numeric', month: '2-digit', day: '2-digit' })
     .formatToParts(new Date()).map(part => [part.type, part.value]));
@@ -83,10 +85,11 @@ circles.get('/:id', schoolRoles, async c => {
     db.prepare('SELECT status,count(*) AS count FROM attendance WHERE circleId = ? AND date(date) = ? GROUP BY status').bind(id, date),
     db.prepare("SELECT count(*) AS total FROM recitations WHERE circleId = ? AND date(date) >= date(?, '-7 days') AND deletedAt IS NULL").bind(id, date),
   ]);
-  return c.json({ ...shape(circle.results[0], false), students: students.results, stats: { attendanceToday: attendance.results,
+  return { ...shape(circle.results[0], false), students: students.results, stats: { attendanceToday: attendance.results,
     recitationsThisWeek: recitations.results[0].total, activeStudents: students.results.filter(row => row.status === 'ACTIVE').length,
-    suspendedStudents: students.results.filter(row => row.status === 'SUSPENDED').length } });
-});
+    suspendedStudents: students.results.filter(row => row.status === 'SUSPENDED').length } };
+}
+circles.get('/:id', schoolRoles, async c => c.json(await circleDetail(c.env.DB, c.get('account'), c.req.param('id'))));
 
 circles.get('/:id/history', schoolRoles, async c => {
   const db = c.env.DB;
@@ -100,4 +103,42 @@ circles.get('/:id/history', schoolRoles, async c => {
   ]);
   return c.json({ teachers: teachers.results.map(row => ({ ...row, teacher: JSON.parse(row.teacher!) })),
     students: students.results.map(row => ({ ...row, student: JSON.parse(row.student!) })) });
+});
+
+const admin = requireAccount(['ADMIN']);
+const manage = requireAccount(['ADMIN', 'SUPERVISOR']);
+const limitBody = bodyLimit({ maxSize: 16384 });
+circles.post('/', admin, limitBody, async c => {
+  const actor = c.get('account');
+  const { id, notices } = await saveCircle(c.env.DB, actor, await jsonBody(c.req.raw));
+  deliverNotices(c, notices);
+  return c.json(await circleDetail(c.env.DB, actor, id), 201);
+});
+circles.patch('/:id', manage, limitBody, async c => {
+  const actor = c.get('account');
+  const { id, notices } = await saveCircle(c.env.DB, actor, await jsonBody(c.req.raw), c.req.param('id'));
+  deliverNotices(c, notices);
+  return c.json(await circleDetail(c.env.DB, actor, id));
+});
+circles.patch('/:id/supervisor', admin, limitBody, async c => {
+  const actor = c.get('account'), id = c.req.param('id');
+  deliverNotices(c, await assignSupervisor(c.env.DB, actor, id, (await jsonBody(c.req.raw)).supervisorId));
+  return c.json(await circleDetail(c.env.DB, actor, id));
+});
+circles.patch('/:id/primary-teacher', admin, limitBody, async c => {
+  const actor = c.get('account'), id = c.req.param('id');
+  const body = await jsonBody(c.req.raw);
+  deliverNotices(c, await changeAssignment(c.env.DB, actor, id, body.teacherId, 'PRIMARY', body.note));
+  return c.json(await circleDetail(c.env.DB, actor, id));
+});
+circles.post('/:id/assistants', manage, limitBody, async c => {
+  const actor = c.get('account'), id = c.req.param('id');
+  const body = await jsonBody(c.req.raw);
+  deliverNotices(c, await changeAssignment(c.env.DB, actor, id, body.teacherId, 'ASSISTANT', body.note));
+  return c.json(await circleDetail(c.env.DB, actor, id), 201);
+});
+circles.delete('/:id/teachers/:teacherId', manage, async c => {
+  const actor = c.get('account'), id = c.req.param('id');
+  deliverNotices(c, await changeAssignment(c.env.DB, actor, id, c.req.param('teacherId'), 'END'));
+  return c.json(await circleDetail(c.env.DB, actor, id));
 });

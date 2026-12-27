@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '@/lib/api';
-import { schoolPath } from './routes';
+import { schoolPath, isSchoolPageVisible } from './routes';
 import { schoolMediaUrl } from './SchoolMedia';
 import { DonationReceipt, DonationReviews } from './SchoolDonations';
 
@@ -98,7 +98,7 @@ function SchoolGame({ questions }) {
   </section>;
 }
 
-function ContentDetail({ id, collection }) {
+function ContentDetail({ id, collection, configuration }) {
   const [activePhoto, setActivePhoto] = useState(null);
   const result = useQuery({
     queryKey: ['school-content', 'detail', id],
@@ -117,7 +117,7 @@ function ContentDetail({ id, collection }) {
         <p>{item.summary}</p>
         {item.startsAt && <time dateTime={item.startsAt}>{new Date(item.startsAt).toLocaleDateString('ar')}</time>}
         {collection.kind !== 'STAFF' && <p style={{ whiteSpace: 'pre-wrap' }}>{item.body}</p>}
-        {collection.kind === 'PROGRAM' && <Link className="btn" to={
+        {collection.kind === 'PROGRAM' && isSchoolPageVisible('apply', configuration) && <Link className="btn" to={
           item.resourceUrl?.startsWith('/website/apply-form?') ? item.resourceUrl : schoolPath('apply')
         }>طلب الالتحاق</Link>}
         {item.resourceMime === 'video/mp4' && <video className="cms-video" controls preload="metadata" src={schoolMediaUrl(item.resourceUrl)} />}
@@ -189,7 +189,7 @@ function CollectionPreview({ collection }) {
   </>;
 }
 
-function PublicList({ collection }) {
+function PublicList({ collection, configuration }) {
   const list = useContentList(collection, false);
   return <>
     <div className="section-title"><h2>{collection.title}</h2></div>
@@ -197,8 +197,8 @@ function PublicList({ collection }) {
     <Status query={list} />
     <ContentGrid items={list.data?.items ?? []} collection={collection} />
     {collection.kind === 'NEWS' && <div className="actions" style={{ marginTop: 22 }}>
-      <Link className="btn outline" to={schoolPath('events')}>تقويم الفعاليات</Link>
-      <Link className="btn outline" to={schoolPath('gallery')}>معرض الوسائط</Link>
+      {isSchoolPageVisible('events', configuration) && <Link className="btn outline" to={schoolPath('events')}>تقويم الفعاليات</Link>}
+      {isSchoolPageVisible('gallery', configuration) && <Link className="btn outline" to={schoolPath('gallery')}>معرض الوسائط</Link>}
     </div>}
     {collection.kind === 'CAMPAIGN' && <SupplementalContent kind="PAYMENT" title="طرق المساهمة" />}
     {collection.kind === 'PROFILE' && <SupplementalContent kind="STAT" title="إحصائيات المدرسة" />}
@@ -256,7 +256,7 @@ function SupplementalContent({ kind, title, hideEmptySection }) {
   </section>;
 }
 
-function AboutPage({ collection }) {
+function AboutPage({ collection, configuration }) {
   const list = useContentList(collection, false);
   if (!list.data?.items?.length) return <Status query={list} />;
   const items = list.data.items;
@@ -284,17 +284,17 @@ function AboutPage({ collection }) {
       {item.body && item.body !== item.summary && <p className="school-about-body">{item.body}</p>}
     </article>)}</div>}
     <SupplementalContent kind="STAT" title="المدرسة في أرقام" />
-    <div className="actions"><Link className="btn outline" to={schoolPath('staff')}>الكادر التعليمي والإداري</Link><Link className="btn outline" to={schoolPath('programs')}>البرامج والحلقات</Link></div>
+    <div className="actions">{isSchoolPageVisible('staff', configuration) && <Link className="btn outline" to={schoolPath('staff')}>الكادر التعليمي والإداري</Link>}{isSchoolPageVisible('programs', configuration) && <Link className="btn outline" to={schoolPath('programs')}>البرامج والحلقات</Link>}</div>
   </div>;
 }
 
-export function PublicManagedContent({ route, collection }) {
+export function PublicManagedContent({ route, collection, configuration }) {
   const [params] = useSearchParams();
   const id = params.get('id');
   return <section className="section"><div className="wrap">
     {route === 'privacy' ? <PrivacyPolicy collection={collection} />
-      : collection.kind === 'PROFILE' ? <AboutPage collection={collection} /> : id ? <ContentDetail key={id} collection={collection} id={id} />
-      : route === collection.detail && collections[route] !== collection ? <p>اختر مادة من القائمة.</p> : <PublicList collection={collection} />}
+      : collection.kind === 'PROFILE' ? <AboutPage collection={collection} configuration={configuration} /> : id ? <ContentDetail key={id} collection={collection} id={id} configuration={configuration} />
+      : route === collection.detail && collections[route] !== collection ? <p>اختر مادة من القائمة.</p> : <PublicList collection={collection} configuration={configuration} />}
   </div></section>;
 }
 

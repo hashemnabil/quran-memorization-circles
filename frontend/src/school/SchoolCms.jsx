@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Link, useSearchParams } from 'react-router-dom';
+import { publicPageLabels, isSchoolPageVisible } from './routes';
 import { ContentManagement } from './ManagedContent';
 import { schoolMediaUrl } from './SchoolMedia';
 import { normalizeSocialUrl, parseSocialUrl, socialPlatforms } from './SocialLinks';
@@ -24,7 +25,7 @@ const defaults = {
   title: '', description: '', logoMediaId: null, heroMediaId: null, navigation, blocks, sections: [],
 };
 
-export const isCmsAdmin = route => ['admin', 'admin-builder', 'admin-settings', 'admin-preview'].includes(route);
+export const isCmsAdmin = route => ['admin', 'admin-builder', 'admin-settings', 'admin-preview', 'admin-publishing'].includes(route);
 export function usePublishedSchoolConfiguration() {
   return useQuery({
     queryKey: [...cmsKey, 'published'], retry: false, staleTime: 0,
@@ -67,7 +68,9 @@ function ConfigEditor({ route, item }) {
   });
   const [draft, setDraft] = useState(() => {
     const saved = item.draft.blocks ?? [];
-    return { ...defaults, ...item.draft, sections: item.draft.sections ?? [], blocks: [
+    const savedNavigation = item.draft.navigation ?? [];
+    const fullNavigation = [...savedNavigation, ...navigation.filter(link => !savedNavigation.some(entry => entry.route === link.route))];
+    return { ...defaults, ...item.draft, navigation: fullNavigation, pageVisibility: Object.keys(publicPageLabels).map(route => ({ route, visible: isSchoolPageVisible(route, item.draft) })), sections: item.draft.sections ?? [], blocks: [
       ...saved, ...blocks.filter(block => !saved.some(entry => entry.id === block.id)),
     ] };
   });
@@ -107,7 +110,7 @@ function ConfigEditor({ route, item }) {
   </>;
   return <form className="cms-editor" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
     {route === 'admin-settings' && <div className="box">
-      <h1>إعدادات الموقع</h1>
+      <h1>إدارة الموقع</h1>
       <div className="formgrid">
         <label>اسم المدرسة<input required maxLength={120} value={draft.name} onChange={event => field('name', event.target.value)} /></label>
         <label>الوصف المرافق للشعار<input maxLength={140} value={draft.tagline} onChange={event => field('tagline', event.target.value)} /></label>
@@ -159,7 +162,36 @@ function ConfigEditor({ route, item }) {
       <button type="button" className="btn outline" disabled={(draft.socialLinks?.length ?? 0) >= 20} onClick={() => field('socialLinks', [...(draft.socialLinks ?? []), { platform: 'whatsapp', label: '', url: '' }])}>إضافة رابط</button>
     </fieldset>}
     {route === 'admin-builder' && <>
-      <div className="section-title"><h1>أقسام المحتوى</h1><button type="button" className="btn" disabled={draft.sections.length >= 40} onClick={() => field('sections', [...draft.sections, { id: crypto.randomUUID(), title: '', description: '', visible: true }])}>إضافة قسم</button></div>
+      <div className="section-title"><h1>ترتيب وظهور الأقسام</h1><button type="button" className="btn" disabled={draft.sections.length >= 40} onClick={() => field('sections', [...draft.sections, { id: crypto.randomUUID(), title: '', description: '', visible: true }])}>إضافة قسم</button></div>
+      <div className="box">
+        <h2>ظهور صفحات الموقع</h2>
+        <p>إخفاء الصفحة لا يحذف محتواها. يُطبق التغيير بعد حفظ المسودة ونشرها.</p>
+        <div className="cms-visibility-grid">
+          {draft.pageVisibility.map((page, index) => <label className="cms-visibility-row" key={page.route}>
+            <strong>{publicPageLabels[page.route]}</strong>
+            <span className={page.visible ? 'cms-visible' : 'cms-hidden'}>{page.visible ? 'ظاهرة' : 'مخفية'}</span>
+            <input type="checkbox" checked={page.visible} onChange={event => field('pageVisibility', draft.pageVisibility.map((entry, i) => i === index ? { ...entry, visible: event.target.checked } : entry))} aria-label={'إظهار ' + publicPageLabels[page.route]} />
+          </label>)}
+        </div>
+      </div>
+      <div className="box">
+        <h2>ترتيب القائمة الرئيسية</h2>
+        {draft.navigation.map((link, index) => {
+          const move = amount => {
+            const next = [...draft.navigation];
+            [next[index], next[index + amount]] = [next[index + amount], next[index]];
+            field('navigation', next);
+          };
+          return <div className="cms-section-row" key={link.route}>
+            <strong>{link.label}</strong>
+            <div className="actions">
+              <label className="check"><input type="checkbox" checked={link.visible} onChange={event => field('navigation', draft.navigation.map((entry, i) => i === index ? { ...entry, visible: event.target.checked } : entry))} /> إظهار في القائمة</label>
+              <button type="button" className="btn small outline" disabled={index === 0} onClick={() => move(-1)}>لأعلى</button>
+              <button type="button" className="btn small outline" disabled={index === draft.navigation.length - 1} onClick={() => move(1)}>لأسفل</button>
+            </div>
+          </div>;
+        })}
+      </div>
       <Arrangement items={draft.sections} saved={item.draft.sections} name="الأقسام المضافة" custom onChange={items => field('sections', items)} />
       <Arrangement items={draft.blocks} name="الأقسام الأساسية" onChange={items => field('blocks', items)} />
     </>}
@@ -172,6 +204,37 @@ function ConfigEditor({ route, item }) {
   </form>;
 }
 
+function ordered(value) {
+  if (Array.isArray(value)) return value.map(ordered);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, ordered(value[key])]));
+  return value;
+}
+function Publishing({ item }) {
+  const queryClient = useQueryClient();
+  const changed = JSON.stringify(ordered(item.draft)) !== JSON.stringify(ordered(item.published));
+  const publish = useMutation({
+    mutationFn: () => api.post(base + 'publish', { revision: item.revision }),
+    onSuccess: async () => {
+      await Promise.all([queryClient.invalidateQueries({ queryKey: cmsKey }), queryClient.invalidateQueries({ queryKey: ['school-content', 'published'] })]);
+    },
+  });
+  return <div className="cms-editor">
+    <div className="box">
+      <h1>النشر</h1>
+      <div className="cms-publish-status">
+        <strong>{changed ? 'توجد تغييرات غير منشورة' : 'لا توجد تغييرات معلقة'}</strong>
+        <p>{changed ? 'انشر المسودة لتطبيق إعدادات الموقع وترتيب الصفحات على الواجهة العامة.' : 'الإعدادات المحفوظة مطابقة للنسخة المنشورة.'}</p>
+        <div className="actions">
+          <button className="btn" disabled={!changed || !item.revision || publish.isPending} onClick={() => publish.mutate()}>{publish.isPending ? 'جارٍ النشر…' : 'نشر الإعدادات'}</button>
+          <a className="btn outline" href="/" target="_blank" rel="noopener noreferrer">معاينة الموقع العام</a>
+        </div>
+        {publish.isSuccess && <p className="success" role="status">تم النشر بنجاح.</p>}
+        {publish.isError && <p role="alert">تعذّر النشر. حدّث الصفحة ثم أعد المحاولة.</p>}
+      </div>
+    </div>
+    <div className="box"><h2>نشر المحتوى</h2><p>يمكن نشر أو إخفاء كل خبر أو برنامج أو مادة من صفحة إدارة المحتوى الخاصة به.</p><Link className="btn outline" to="/admin/website/content">إدارة المحتوى</Link></div>
+  </div>;
+}
 export function SchoolCmsAdmin({ route }) {
   const config = useQuery({
     queryKey: [...cmsKey, 'manage'], retry: false, meta: { persistOffline: false },
@@ -179,5 +242,6 @@ export function SchoolCmsAdmin({ route }) {
   });
   if (config.isPending) return <p role="status">جارٍ تحميل إعدادات الموقع…</p>;
   if (config.isError) return <p role="alert">تعذّر تحميل إعدادات الموقع.</p>;
+  if (route === 'admin-publishing') return <Publishing item={config.data} />;
   return <ConfigEditor key={route + config.data.revision} route={route === 'admin-preview' ? 'admin-settings' : route} item={config.data} />;
 }

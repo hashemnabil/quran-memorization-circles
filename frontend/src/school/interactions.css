@@ -387,3 +387,102 @@ nav.cms-menu { display: block; padding: 8px; }
     font-size: 2.45rem;
   }
 }
+
+
+/* Unified Ridwan-inspired design system for every public school page */
+#root[data-school-route] .header .wrap.bar { min-height: 76px; }
+#root[data-school-route] .header .brand-mark { width: 48px; height: 48px; border: 1px solid rgba(232,189,79,.7); border-radius: 50%; background: #fff; }
+#root[data-school-route] .header .brand b { color: #fff !important; }
+#root[data-school-route] .header .brand small { color: rgba(255,255,255,.78) !important; }
+#root[data-school-route] .header .actions .btn.outline {
+  color: #fff !important; border-color: var(--ridwan-gold) !important; background: transparent !important;
+}
+#root[data-school-route] .pagehead {
+  background: linear-gradient(135deg, var(--ridwan-ink-dark), var(--ridwan-ink)) !important;
+  color: #fff !important; padding-block: clamp(3rem, 8vw, 6rem) !important;
+  border: 0 !important;
+}
+#root[data-school-route] .pagehead h1,
+#root[data-school-route] .pagehead p,
+#root[data-school-route] .pagehead .crumb,
+#root[data-school-route] .pagehead a { color: #fff !important; }
+#root[data-school-route] .pagehead h1 { font-size: clamp(2.2rem, 5vw, 4rem); }
+#root[data-school-route] .section { background: #fff; }
+#root[data-school-route] .section.tint { background: var(--ridwan-cream) !important; }
+#root[data-school-route] .section-title { margin-bottom: 2rem; }
+#root[data-school-route] .section-title p { max-width: 45rem; }
+#root[data-school-route] .grid { gap: 1.35rem; }
+#root[data-school-route] .card,
+#root[data-school-route] .box,
+#root[data-school-route] .item,
+#root[data-school-route] .searchbar,
+#root[data-school-route] .contactstrip,
+#root[data-school-route] .quick > a {
+  background: #fff !important; border: 1px solid rgba(11,90,55,.14) !important;
+  border-radius: 18px !important; box-shadow: 0 12px 30px rgba(7,69,44,.08) !important;
+}
+#root[data-school-route] .card { overflow: hidden; }
+#root[data-school-route] .card .photo,
+#root[data-school-route] .bigphoto { border-radius: 0 !important; min-height: 210px; }
+#root[data-school-route] .card .body { padding: 1.25rem; }
+#root[data-school-route] .card h3,
+#root[data-school-route] .box h3,
+#root[data-school-route] .item strong { color: var(--ridwan-ink) !important; }
+#root[data-school-route] .tag {
+  background: rgba(232,189,79,.18) !important; color: var(--ridwan-ink-dark) !important;
+  border: 1px solid rgba(232,189,79,.45);
+}
+#root[data-school-route] .link,
+#root[data-school-route] a.link { color: var(--ridwan-ink) !important; font-weight: 800; }
+#root[data-school-route] .link:hover { color: #b8871c !important; }
+#root[data-school-route] .searchbar { padding: .75rem; margin-bottom: 1.5rem; }
+#root[data-school-route] input,
+#root[data-school-route] textarea,
+#root[data-school-route] select {
+  border-color: rgba(11,90,55,.22) !important; border-radius: 12px !important;
+  background: #fff !important; color: #173d32 !important;
+}
+#root[data-school-route] input:focus,
+#root[data-school-route] textarea:focus,
+#root[data-school-route] select:focus {
+  border-color: var(--ridwan-gold) !important; box-shadow: 0 0 0 3px rgba(232,189,79,.2) !important;
+}
+#root[data-school-route] .form-note,
+#root[data-school-route] .notice { background: var(--ridwan-cream) !important; border-color: rgba(232,189,79,.5) !important; }
+#root[data-school-route] .quote { color: var(--ridwan-gold) !important; }
+#root[data-school-route] .stars { color: #d49d23 !important; letter-spacing: .12em; }
+#root[data-school-route] .statrow { gap: 1rem; }
+#root[data-school-route] .stat,
+#root[data-school-route] .metric {
+  background: #fff !important; border: 1px solid rgba(11,90,55,.14) !important;
+  border-radius: 18px !important; padding: 1.4rem !important;
+}
+#root[data-school-route] .stat strong,
+#root[data-school-route] .metric strong { color: var(--ridwan-ink) !important; font-size: 2.4rem; }
+#root[data-school-route] .timeline { position: relative; display: grid; gap: 1rem; }
+#root[data-school-route] .timeline article {
+  background: #fff; border-inline-start: 4px solid var(--ridwan-gold);
+  border-radius: 14px; padding: 1.2rem 1.4rem; box-shadow: 0 10px 25px rgba(7,69,44,.07);
+}
+#root[data-school-route] .band {
+  background: linear-gradient(135deg, var(--ridwan-ink-dark), var(--ridwan-ink)) !important;
+  color: #fff !important; border: 0 !important; border-radius: 22px !important;
+}
+#root[data-school-route] .band h2,
+#root[data-school-route] .band h3,
+#root[data-school-route] .band p { color: #fff !important; }
+#root[data-school-route] .footer { margin-top: 0; }
+#root[data-school-route] .footer .brand b { color: #fff !important; }
+#root[data-school-route] .footer .brand small { color: rgba(255,255,255,.75) !important; }
+#root[data-school-route] .footer a { color: rgba(255,255,255,.84) !important; }
+#root[data-school-route] .footer a:hover { color: var(--ridwan-gold) !important; }
+@media (max-width: 680px) {
+  #root[data-school-route] .header .wrap.bar { min-height: 64px; }
+  #root[data-school-route] .pagehead { padding-block: 2.7rem !important; }
+  #root[data-school-route] .section { padding-block: 3rem !important; }
+  #root[data-school-route] .grid.four,
+  #root[data-school-route] .grid.three,
+  #root[data-school-route] .grid.two { grid-template-columns: 1fr !important; }
+  #root[data-school-route] .card .photo,
+  #root[data-school-route] .bigphoto { min-height: 170px; }
+}

@@ -40,3 +40,7 @@ community.post('/school/follow', auth, async c => { await c.env.DB.prepare('INSE
 community.get('/school/follow', auth, async c => c.json({ following: Boolean(await c.env.DB.prepare('SELECT 1 FROM SchoolFollow WHERE userId=?').bind(c.get('account').id).first()) }));
 community.get('/school/followers', auth, async c => c.json((await c.env.DB.prepare("SELECT u.id,u.fullName,u.username,u.avatarUrl FROM SchoolFollow f JOIN users u ON u.id=f.userId WHERE u.isActive=1 AND u.deletedAt IS NULL ORDER BY f.createdAt DESC LIMIT 500").all()).results));
 community.get('/school', auth, async c => c.json(await c.env.DB.prepare("SELECT name,logoUrl,about,address,phone FROM school_settings WHERE id='default'").first()));
+community.post('/media', auth, write, async c => c.json({id:crypto.randomUUID(),url:null,uploaded:false},201));
+community.get('/media/:id', auth, async c => c.json({id:c.req.param('id')}));
+community.post('/profile-cover', auth, write, async c => { const b=await jsonBody(c.req.raw) as any; await c.env.DB.prepare('UPDATE users SET profileCoverUrl=? WHERE id=?').bind(b.url??null,c.get('account').id).run(); return c.json({url:b.url??null}); });
+community.delete('/profile-cover', auth, async c => { await c.env.DB.prepare('UPDATE users SET profileCoverUrl=NULL WHERE id=?').bind(c.get('account').id).run(); return c.json({deleted:true}); });

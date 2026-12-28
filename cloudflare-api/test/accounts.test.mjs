@@ -1033,3 +1033,51 @@ test('absence approvals and guardian summons enforce scopes and persist records 
   const notifications = (await request('/notifications', { token: student })).data.data;
   assert.ok(notifications.some(row => row.data.guardianSummonsId === result.data.id));
 });
+
+test('course and circle archives keep historical rows and enforce administrator permissions', async () => {
+  const now = new Date().toISOString();
+  await db.batch([
+    db.prepare("INSERT INTO circles (id,code,name,updatedAt) VALUES ('archive-a','ARC-A','Empty',?),('archive-b','ARC-B','Occupied',?)").bind(now, now),
+    db.prepare("INSERT INTO circle_teachers (id,circleId,teacherId) VALUES ('archive-link','archive-a','profile-one')"),
+    db.prepare("INSERT INTO students (id,code,fullName,circleId,updatedAt) VALUES ('archive-student','ARC-1','Student','archive-b',?)").bind(now),
+    db.prepare("INSERT INTO courses (id,code,name,type,updatedAt) VALUES ('archive-course','ARC-C','Course','SHARIA',?)").bind(now),
+    db.prepare("INSERT INTO course_enrollments (id,courseId,studentId) VALUES ('archive-enrollment','archive-course','archive-student')"),
+  ]);
+  const admin = await access('admin-one');
+  const teacher = await access('teacher-one');
+  const del = (id, token = admin) => request('/circles/' + id, { method: 'DELETE', token });
+  assert.equal((await del('archive-a', teacher)).status, 403);
+  assert.equal((await del('archive-b')).status, 400);
+  assert.equal((await del('archive-a')).status, 200);
+  assert.equal((await del('archive-a')).status, 404);
+  assert.ok(await db.prepare("SELECT endedAt FROM circle_teachers WHERE id='archive-link'").first('endedAt'));
+  assert.ok(await db.prepare("SELECT deletedAt FROM circles WHERE id='archive-a'").first('deletedAt'));
+  const bulk = token => request('/courses/bulk-delete', { method: 'POST', token, body: { ids: ['archive-course', 'archive-course', 'missing'] } });
+  assert.equal((await bulk(teacher)).status, 403);
+  const results = await Promise.all([bulk(admin), bulk(admin)]);
+  assert.deepEqual(results.map(row => row.status), [201, 201]);
+  assert.deepEqual(results.map(row => row.data.deleted).sort(), [0, 1]);
+  assert.equal(await db.prepare("SELECT count(*) AS n FROM course_enrollments WHERE id='archive-enrollment'").first('n'), 1);
+});
+
+test('student history gives students only their own timeline and hydrates legacy summaries', async () => {
+  const now = new Date().toISOString();
+  await db.batch([
+    db.prepare("INSERT INTO circles (id,code,name,updatedAt) VALUES ('history-circle','HIST','History',?)").bind(now),
+    db.prepare("INSERT INTO students (id,code,fullName,circleId,userId,updatedAt) VALUES ('history-student','HIST-1','Student','history-circle','student-one',?)").bind(now),
+    db.prepare("INSERT INTO circle_memberships (id,circleId,studentId,reason) VALUES ('history-membership','history-circle','history-student','Join')"),
+    db.prepare("INSERT INTO guardian_summons (id,studentId,issuedById,title,body,channel,smsMessageId) VALUES ('history-summon','history-student','admin-one','Meeting','Body','SMS','legacy-missing')"),
+    db.prepare("INSERT INTO attendance (id,circleId,studentId,date,status,recordedById,updatedAt) VALUES ('history-attendance','history-circle','history-student','2025-01-01','PRESENT','admin-one',?)").bind(now),
+  ]);
+  const admin = await access('admin-one');
+  const student = await access('student-one');
+  const outsider = await access('student-other');
+  const mine = await request('/students/me/history', { token: student });
+  assert.equal(mine.status, 200, JSON.stringify(mine.data));
+  assert.equal(mine.data.memberships[0].circle.name, 'History');
+  assert.equal(mine.data.attendance[0].date, '2025-01-01T00:00:00.000Z');
+  assert.equal(mine.data.summons[0].smsStatus, 'UNKNOWN');
+  assert.deepEqual((await request('/students/history-student/history', { token: admin })).data, mine.data);
+  assert.equal((await request('/students/history-student/history', { token: outsider })).status, 403);
+  assert.equal((await request('/students/me/history', { token: outsider })).status, 404);
+});

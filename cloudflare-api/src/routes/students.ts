@@ -1,3 +1,4 @@
+import { studentHistory } from '../repositories/student-history.ts';
 import { Hono } from 'hono';
 import { requireAccount } from '../middleware/access.ts';
 import { pageOptions, pageResult } from '../repositories/query.ts';
@@ -81,6 +82,14 @@ students.get('/me', requireAccount(['STUDENT']), async c => {
   ]);
   return c.json({ ...profile, evaluations: history, summons: summons.results, selfAccountId: actor.id });
 });
+students.get('/me/history', requireAccount(['STUDENT']), async c => {
+  const actor = c.get('account');
+  if (actor.role !== 'STUDENT') throw forbidden();
+  const profile = await c.env.DB.prepare('SELECT id FROM students WHERE userId=? AND deletedAt IS NULL').bind(actor.id).first<{ id: string }>();
+  if (!profile) throw notFound();
+  return c.json(await studentHistory(c.env.DB, actor, profile.id));
+});
+students.get('/:id/history', staff, async c => c.json(await studentHistory(c.env.DB, c.get('account'), c.req.param('id'))));
 students.get('/:id', staff, async c => c.json(await studentProfile(c.env.DB, c.get('account'), c.req.param('id'))));
 students.patch('/:id', staff, editLimit, async c => {
   const actor = c.get('account');

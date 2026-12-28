@@ -129,3 +129,19 @@ export async function removeCourse(db: D1Database, actor: Account, id: string) {
   if (!result.meta.changes) throw notFound();
   return { message: 'تم حذف الدورة' };
 }
+
+export async function removeCourses(db: D1Database, actor: Account, input: unknown) {
+  if (!Array.isArray(input) || !input.length || input.length > 200 || input.some(id => typeof id !== 'string')) throw badRequest();
+  const now = new Date().toISOString();
+  const event = crypto.randomUUID();
+  const [, archived] = await db.batch([
+    db.prepare("INSERT INTO activity_logs (id,userId,action,entityType,summary,metadata)" +
+      " SELECT ?,?,'COURSE_BULK_DELETE','Course',?||count(*)||?,json_object('ids',json_group_array(id))" +
+      ' FROM courses WHERE deletedAt IS NULL AND id IN (SELECT value FROM json_each(?)) HAVING count(*)>0')
+      .bind(event, actor.id, 'حذف ', ' دورة', JSON.stringify(input)),
+    db.prepare('UPDATE courses SET deletedAt=?,updatedAt=?,isActive=0 WHERE id IN (' +
+      "SELECT j.value FROM activity_logs l,json_each(l.metadata,'$.ids') j WHERE l.id=?)").bind(now, now, event),
+  ]);
+  const deleted = archived.meta.changes;
+  return { deleted, message: deleted ? 'تم حذف ' + deleted + ' دورة' : 'لا توجد سجلات للحذف' };
+}

@@ -6,7 +6,7 @@ import type { ApiEnv } from '../types/env.ts';
 import { badRequest, jsonBody } from '../validators/accounts.ts';
 import { endEnrollments, enrollCourse, recordCourseAttendance, studentIds } from '../services/course-register.ts';
 import { deliverNotices } from '../services/realtime-delivery.ts';
-import { courseDate, removeCourse, saveCourse } from '../services/course-management.ts';
+import { courseDate, removeCourse, removeCourses, saveCourse } from '../services/course-management.ts';
 
 export const courses = new Hono<ApiEnv>();
 const instructional = requireAccount(['ADMIN', 'SUPERVISOR', 'TEACHER']);
@@ -89,6 +89,8 @@ async function detailsAfterWrite(db: D1Database, id: string) {
   if (!row) throw notFound();
   return shape(row);
 }
+courses.post('/bulk-delete', requireAccount(['ADMIN']), async c => c.json(await removeCourses(c.env.DB,
+  c.get('account'), (await jsonBody(c.req.raw)).ids), 201));
 courses.post('/', management, async c => c.json(await detailsAfterWrite(c.env.DB,
   await saveCourse(c.env.DB, c.get('account'), await jsonBody(c.req.raw))), 201));
 courses.patch('/:id', management, async c => c.json(await detailsAfterWrite(c.env.DB,

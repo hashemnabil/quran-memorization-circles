@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import { requireAccount } from '../middleware/access.ts';
 import { pageOptions, pageResult, type Scalar } from '../repositories/query.ts';
-import { accessibleCircleIds, assertCircle } from '../repositories/school-scope.ts';
-import { jsonBody } from '../validators/accounts.ts';
+import { accessibleCircleIds, assertCircle, notFound } from '../repositories/school-scope.ts';
+import { badRequest, jsonBody } from '../validators/accounts.ts';
 import { assignSupervisor, changeAssignment, saveCircle } from '../services/circle-management.ts';
 import { deliverNotices } from '../services/realtime-delivery.ts';
 import { bodyLimit } from 'hono/body-limit';
@@ -141,4 +141,27 @@ circles.delete('/:id/teachers/:teacherId', manage, async c => {
   const actor = c.get('account'), id = c.req.param('id');
   deliverNotices(c, await changeAssignment(c.env.DB, actor, id, c.req.param('teacherId'), 'END'));
   return c.json(await circleDetail(c.env.DB, actor, id));
+});
+
+circles.delete('/:id', admin, async c => {
+  const db = c.env.DB;
+  const id = c.req.param('id');
+  const event = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const guard = 'EXISTS (SELECT 1 FROM activity_logs WHERE id=?)';
+  const [claimed, , , current] = await db.batch([
+    db.prepare("INSERT INTO activity_logs (id,userId,action,entityType,entityId,summary)" +
+      " SELECT ?,?,'CIRCLE_DELETE','Circle',id,?||name FROM circles c WHERE c.id=? AND c.deletedAt IS NULL" +
+      ' AND NOT EXISTS (SELECT 1 FROM students s WHERE s.circleId=c.id AND s.deletedAt IS NULL)')
+      .bind(event, c.get('account').id, 'حذف الحلقة: ', id),
+    db.prepare('UPDATE circle_teachers SET endedAt=?,note=? WHERE circleId=? AND endedAt IS NULL AND ' + guard)
+      .bind(now, 'حذف الحلقة', id, event),
+    db.prepare('UPDATE circles SET deletedAt=?,updatedAt=?,isActive=0 WHERE id=? AND ' + guard).bind(now, now, id, event),
+    db.prepare('SELECT id FROM circles WHERE id=? AND deletedAt IS NULL').bind(id),
+  ]);
+  if (!claimed.meta.changes) {
+    if (!current.results.length) throw notFound();
+    throw badRequest('لا يمكن حذف الحلقة لوجود طلاب مسجلين بها، يرجى نقلهم أولاً');
+  }
+  return c.json({ message: 'تم حذف الحلقة' });
 });

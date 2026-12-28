@@ -64,6 +64,7 @@ for (const source of sources.values()) {
         const sourceHandler = file + '#' + member.name.getText();
         const readiness = route === '/api/health' && name(handler) === 'Get';
         const academicTables = [
+          [/^\/api\/students\/:studentId\/plans(?:\/:id(?:\/progress)?)?$/, ['Get', 'Post', 'Patch'], 'memorization_plans, memorization_progress, students, circles, circle_teachers, users, teacher_profiles, refresh_tokens'],
           [/^\/api\/circles\/:id$/, ['Delete'], 'circles, circle_teachers, students, activity_logs, users, teacher_profiles, refresh_tokens'],
           [/^\/api\/courses\/bulk-delete$/, ['Post'], 'courses, activity_logs, users, teacher_profiles, refresh_tokens'],
           [/^\/api\/students\/(?:me|:id)\/history$/, ['Get'], 'students, circles, circle_teachers, circle_memberships, suspension_requests, student_evaluations, exams, exam_sections, exam_sections_on_exams, attendance, recitations, guardian_summons, sms_messages, users, teacher_profiles, refresh_tokens'],

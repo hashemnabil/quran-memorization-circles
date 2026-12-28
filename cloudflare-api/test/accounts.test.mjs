@@ -1081,3 +1081,38 @@ test('student history gives students only their own timeline and hydrates legacy
   assert.equal((await request('/students/history-student/history', { token: outsider })).status, 403);
   assert.equal((await request('/students/me/history', { token: outsider })).status, 404);
 });
+
+test('memorization plans restrict writers and replay progress without double counting scoped items', async () => {
+  const now = new Date().toISOString();
+  await db.batch([
+    db.prepare("INSERT INTO circles (id,code,name,updatedAt) VALUES ('plan-circle','PLAN','Plans',?)").bind(now),
+    db.prepare("INSERT INTO circle_teachers (id,circleId,teacherId) VALUES ('plan-link','plan-circle','profile-one')"),
+    db.prepare("INSERT INTO students (id,code,fullName,circleId,userId,updatedAt) VALUES ('plan-student','PLAN-1','Student','plan-circle','student-one',?)").bind(now),
+  ]);
+  const teacher = await access('teacher-one');
+  const owner = await access('student-one');
+  const outsider = await access('student-other');
+  const path = '/students/plan-student/plans';
+  const body = { title: 'Pages', unit: 'PAGES', period: 'WEEKLY', scope: { items: [3, 1] } };
+  assert.equal((await request(path, { method: 'POST', token: owner, body })).status, 403);
+  const created = await request(path, { method: 'POST', token: teacher, body });
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  assert.deepEqual(created.data.scope.items, [1, 3]);
+  const uri = path + '/' + created.data.id;
+  const record = (itemIds, requestId = crypto.randomUUID()) => request(uri + '/progress', { method: 'POST', token: teacher, body: { requestId, itemIds } });
+  const same = crypto.randomUUID();
+  const attempts = await Promise.all([record([1], same), record([1], same)]);
+  assert.deepEqual(attempts.map(result => result.status), [201, 201]);
+  assert.deepEqual(attempts.map(result => result.data.completed), [1, 1]);
+  assert.equal((await record([1])).status, 400);
+  assert.equal((await record([2])).status, 400);
+  assert.equal((await request(uri, { method: 'PATCH', token: teacher, body: { ...body, scope: { items: [1, 2] } } })).status, 400);
+  const done = await record([3]);
+  assert.equal(done.data.completed, 2);
+  const archived = await request(uri, { method: 'PATCH', token: teacher, body: { ...body, archived: true } });
+  assert.equal(archived.data.archived, true);
+  const list = await request(path, { token: owner });
+  assert.equal(list.data[0].logs.length, 2);
+  assert.equal(list.data[0].logs[0].recorderName, 'teacher-one');
+  assert.equal((await request(path, { token: outsider })).status, 403);
+});

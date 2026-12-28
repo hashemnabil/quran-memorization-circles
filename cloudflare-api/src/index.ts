@@ -7,6 +7,7 @@ import { examCommittees, meetings } from './routes/school-operations.ts';
 import { mediaActivities } from './routes/media-activities.ts';
 import { community } from './routes/community.ts';
 import { Hono } from 'hono';
+import { schoolCms, schoolDonations } from './routes/school-public.ts';
 import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
@@ -50,6 +51,8 @@ app.onError((error, context) => {
   return context.json({ statusCode: status, message, path: context.req.path, timestamp: new Date().toISOString() }, status);
 });
 app.route('/api/health', health);
+app.route('/api/school-cms', schoolCms);
+app.route('/api/school-donations', schoolDonations);
 app.route('/api/community', community);
 app.route('/api/meetings', meetings);
 app.route('/api/examCommittees', examCommittees);

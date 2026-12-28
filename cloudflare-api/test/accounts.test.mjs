@@ -1248,3 +1248,17 @@ test('community profile, posts, comments and likes preserve ownership and visibi
   assert.equal((await request(path, { method: 'DELETE', token: other })).status, 403);
   assert.equal((await request(path, { method: 'DELETE', token: owner })).data.deleted, true);
 });
+
+test('school CMS configuration keeps public drafts, revision conflicts and administrator dashboard scope', async () => {
+  const admin = await access('admin-one');
+  const teacher = await access('teacher-one');
+  assert.equal((await request('/school-cms/published')).status, 200);
+  assert.equal((await request('/school-cms/manage', { token: teacher })).status, 403);
+  const draft = { revision: 0, name: 'Fixture School', tagline: 'Tag', title: 'Title', description: 'Desc', navigation: [], blocks: [] };
+  const saved = await request('/school-cms/manage', { method: 'PATCH', token: admin, body: draft });
+  assert.equal(saved.status, 200, JSON.stringify(saved.data));
+  assert.equal(saved.data.revision, 1);
+  assert.equal((await request('/school-cms/manage', { method: 'PATCH', token: admin, body: draft })).status, 400);
+  assert.equal((await request('/school-cms/publish', { method: 'POST', token: admin, body: { revision: 1 } })).status, 200);
+  assert.equal((await request('/school-cms/dashboard', { token: admin })).status, 200);
+});

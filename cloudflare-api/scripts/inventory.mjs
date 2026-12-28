@@ -64,6 +64,7 @@ for (const source of sources.values()) {
         const sourceHandler = file + '#' + member.name.getText();
         const readiness = route === '/api/health' && name(handler) === 'Get';
         const academicTables = [
+          [/^\/api\/(?:school-cms\/(?:published|manage|dashboard|publish)|school-donations\/(?:totals\/:campaign|admin(?:\/:id(?:\/file)?)?))$/, ['Get', 'Post', 'Patch'], 'school_site_configuration, school_content, school_media, school_admission_forms, support_tickets, public_school_reviews, school_donation_receipts, users, refresh_tokens'],
           [/^\/api\/community\/(?:stories(?:\/:id(?:\/(?:replies|direct-reply|view|like))?)?|school\/follow(?:ers)?|users\/:id)$/, ['Get', 'Post', 'Delete'], 'CommunityStory, CommunityStoryView, CommunityStoryReply, SchoolFollow, users, refresh_tokens'],
           [/^\/api\/community\/(?:capabilities|preferences|directory|school|feed|posts(?:\/:id)?|comments\/:id(?:\/like|\/replies)?|posts\/:id\/(?:like|comments))$/, ['Get', 'Post', 'Patch', 'Delete'], 'CommunityPost, CommunityLike, CommunityComment, CommunityCommentLike, users, school_settings, conversation_members, conversations, refresh_tokens'],
           [/^\/api\/meetings(?:\/:id)?$/, ['Get', 'Post', 'Patch', 'Delete'], 'meetings, users, teacher_profiles, refresh_tokens'],

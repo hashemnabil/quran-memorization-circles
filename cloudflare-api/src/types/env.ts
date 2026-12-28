@@ -2,6 +2,9 @@ import type { Account } from '../repositories/accounts.ts';
 
 export interface Bindings {
   DB: D1Database;
+  /** Neon PostgreSQL connection supplied by Cloudflare Hyperdrive.
+   *  D1 remains required for local tests until repositories are migrated. */
+  HYPERDRIVE?: Hyperdrive;
   REALTIME?: DurableObjectNamespace;
   REALTIME_ENABLED?: string;
   SCHOOL_STORAGE: R2Bucket;

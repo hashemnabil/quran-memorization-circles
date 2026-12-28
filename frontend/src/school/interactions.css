@@ -242,3 +242,148 @@ nav.cms-menu { display: block; padding: 8px; }
     gap: .75rem;
   }
 }
+
+
+/* Strong Ridwan-style layout overrides: applied inside SchoolSite Shadow DOM */
+#root[data-school-route] {
+  --ridwan-ink: #0b5a37;
+  --ridwan-ink-dark: #07452c;
+  --ridwan-gold: #e8bd4f;
+  --ridwan-cream: #fbfaf3;
+  --ridwan-line: rgba(10, 87, 54, .16);
+  color: #173d32;
+  background: #fff;
+}
+#root[data-school-route] .header {
+  background: var(--ridwan-ink) !important;
+  color: #fff !important;
+  border-bottom: 1px solid rgba(232,189,79,.35) !important;
+  box-shadow: 0 4px 18px rgba(0,0,0,.12);
+}
+#root[data-school-route] .header .brand,
+#root[data-school-route] .header nav a,
+#root[data-school-route] .header .nav a {
+  color: #fff !important;
+}
+#root[data-school-route] .header nav a:hover,
+#root[data-school-route] .header nav a[aria-current="page"],
+#root[data-school-route] .header .nav a:hover {
+  color: var(--ridwan-gold) !important;
+}
+#root[data-school-route] .header .btn,
+#root[data-school-route] .header a.btn {
+  border-color: var(--ridwan-gold) !important;
+}
+#root[data-school-route] .header .btn.primary,
+#root[data-school-route] .header a.btn.primary {
+  background: var(--ridwan-gold) !important;
+  color: var(--ridwan-ink-dark) !important;
+}
+#root[data-school-route="home"] .hero {
+  min-height: min(720px, calc(100vh - 70px));
+  display: grid;
+  align-items: center;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(72,143,74,.38), transparent 34%),
+    linear-gradient(135deg, #06452d 0%, #0b6b3e 58%, #08472f 100%) !important;
+  color: #fff !important;
+  border: 0 !important;
+  position: relative;
+}
+#root[data-school-route="home"] .hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 12% 20%, rgba(232,189,79,.8) 0 2px, transparent 3px),
+              radial-gradient(circle at 82% 28%, rgba(232,189,79,.65) 0 2px, transparent 3px),
+              radial-gradient(circle at 68% 78%, rgba(232,189,79,.5) 0 2px, transparent 3px);
+  opacity: .7;
+  pointer-events: none;
+}
+#root[data-school-route="home"] .hero-inner {
+  position: relative;
+  z-index: 1;
+  gap: clamp(28px, 6vw, 90px);
+}
+#root[data-school-route="home"] .hero-copy h1,
+#root[data-school-route="home"] .hero-copy h2,
+#root[data-school-route="home"] .hero-copy p,
+#root[data-school-route="home"] .hero-copy .eyebrow {
+  color: #fff !important;
+}
+#root[data-school-route="home"] .hero-copy h1 {
+  font-size: clamp(2.4rem, 6vw, 5.2rem);
+  line-height: 1.1;
+  text-shadow: 0 4px 20px rgba(0,0,0,.18);
+}
+#root[data-school-route="home"] .hero-copy .btn.primary,
+#root[data-school-route="home"] .hero-copy .btn.gold {
+  background: var(--ridwan-gold) !important;
+  color: var(--ridwan-ink-dark) !important;
+  border-color: var(--ridwan-gold) !important;
+}
+#root[data-school-route="home"] .hero-copy .btn.outline,
+#root[data-school-route="home"] .hero-copy .btn.secondary {
+  color: #fff !important;
+  border-color: rgba(255,255,255,.75) !important;
+  background: transparent !important;
+}
+#root[data-school-route="home"] .hero-photo {
+  border: 2px solid rgba(232,189,79,.7) !important;
+  border-radius: 24px !important;
+  box-shadow: 0 25px 60px rgba(0,0,0,.28) !important;
+}
+#root[data-school-route="home"] main > .section:nth-of-type(even) {
+  background: var(--ridwan-cream);
+}
+#root[data-school-route] main > .section {
+  padding-block: clamp(3rem, 7vw, 6.5rem);
+}
+#root[data-school-route] .section-title h2,
+#root[data-school-route] .section h2 {
+  color: var(--ridwan-ink) !important;
+  font-size: clamp(1.8rem, 3vw, 3rem);
+}
+#root[data-school-route] .section-title::after {
+  background: var(--ridwan-gold) !important;
+  height: 3px;
+  width: 5rem;
+}
+#root[data-school-route] .card,
+#root[data-school-route] .box,
+#root[data-school-route] .quick > *,
+#root[data-school-route] .band {
+  background: #fff !important;
+  border: 1px solid var(--ridwan-line) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 12px 32px rgba(7,69,44,.09) !important;
+}
+#root[data-school-route] .card:hover,
+#root[data-school-route] .box:hover,
+#root[data-school-route] .quick > *:hover {
+  border-color: var(--ridwan-gold) !important;
+  box-shadow: 0 18px 42px rgba(7,69,44,.17) !important;
+  transform: translateY(-6px);
+}
+#root[data-school-route] .btn.primary,
+#root[data-school-route] .btn.gold {
+  background: var(--ridwan-gold) !important;
+  border-color: var(--ridwan-gold) !important;
+  color: var(--ridwan-ink-dark) !important;
+}
+#root[data-school-route] .footer {
+  background: var(--ridwan-ink-dark) !important;
+  color: #fff !important;
+}
+@media (max-width: 680px) {
+  #root[data-school-route="home"] .hero {
+    min-height: auto;
+    padding-block: 3.5rem;
+  }
+  #root[data-school-route="home"] .hero-inner {
+    grid-template-columns: 1fr !important;
+  }
+  #root[data-school-route="home"] .hero-copy h1 {
+    font-size: 2.45rem;
+  }
+}

@@ -1,3 +1,5 @@
+import { chat } from './routes/chat.ts';
+import { settings } from './routes/settings.ts';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
@@ -16,7 +18,7 @@ import { auth } from './routes/auth.ts';
 import { activityPrivacy, notifications } from './routes/notifications.ts';
 import { health } from './routes/health.ts';
 import { push } from './routes/push.ts';
-import { syncScope, syncWatermark } from './routes/sync-scope.ts';
+import { legacySync, syncScope, syncWatermark } from './routes/sync-scope.ts';
 import { users } from './routes/users.ts';
 import type { ApiEnv } from './types/env.ts';
 
@@ -42,6 +44,7 @@ app.onError((error, context) => {
   return context.json({ statusCode: status, message, path: context.req.path, timestamp: new Date().toISOString() }, status);
 });
 app.route('/api/health', health);
+app.route('/api/settings', settings);
 app.route('/api/auth', auth);
 app.route('/api/students', students);
 app.route('/api/dashboard', dashboard);
@@ -51,8 +54,10 @@ app.route('/api/attendance', attendance);
 app.route('/api/announcements', announcements);
 app.route('/api/school-admissions', admissions);
 app.route('/api/school-content', schoolContent);
+app.route('/api/chat', chat);
 app.route('/api/users', users);
 app.route('/api/sync', syncScope);
+app.route('/api/offline-sync', legacySync);
 app.route('/api/sync-all', syncWatermark);
 app.route('/api/notifications', notifications);
 app.route('/api/activity', activityPrivacy);

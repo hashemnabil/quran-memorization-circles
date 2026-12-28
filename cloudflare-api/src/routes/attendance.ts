@@ -1,3 +1,4 @@
+import { attendanceBundle, attendanceSheet, attendanceHistory, attendanceHistoryDetail, attendanceCircleSummary } from '../repositories/attendance-history.ts';
 import { Hono } from 'hono';
 import { requireAccount } from '../middleware/access.ts';
 import { pageOptions, pageResult, type Scalar } from '../repositories/query.ts';
@@ -74,6 +75,18 @@ attendance.get('/stats', access, async c => {
 });
 
 const writeAccess = requireAccount(['ADMIN', 'SUPERVISOR', 'TEACHER']);
+attendance.get('/offline-bundle', writeAccess, async c => c.json(await attendanceBundle(c.env.DB, c.get('account'),
+  c.req.query('cursor'), Number(c.req.query('limit') ?? 500))));
+attendance.get('/sheet', writeAccess, async c => {
+  const { circleId, date } = c.req.query();
+  if (!circleId || !date) throw badRequest();
+  return c.json(await attendanceSheet(c.env.DB, c.get('account'), circleId, date));
+});
+attendance.get('/history', writeAccess, async c => c.json(await attendanceHistory(c.env.DB, c.get('account'), c.req.query())));
+attendance.get('/history/:date/:circleId', writeAccess, async c => c.json(await attendanceHistoryDetail(c.env.DB,
+  c.get('account'), c.req.param('date'), c.req.param('circleId'))));
+attendance.get('/circle/:circleId/summary', writeAccess, async c => c.json(await attendanceCircleSummary(c.env.DB,
+  c.get('account'), c.req.param('circleId'), c.req.query('from'), c.req.query('to'))));
 attendance.post('/', writeAccess, bodyLimit({ maxSize: 262144 }), async c => {
   const { notices, ...result } = await recordCircleAttendance(c.env.DB, c.get('account'), await jsonBody(c.req.raw));
   deliverNotices(c, notices);

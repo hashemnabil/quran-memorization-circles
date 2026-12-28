@@ -27,7 +27,7 @@ function attendanceAudit(db: D1Database, actor: string, action: string, entity: 
     .bind(crypto.randomUUID(), actor, action, entity, id, summary);
 }
 
-function absenceAlerts(db: D1Database, day: string, candidates: string, args: string[]) {
+export function absenceAlerts(db: D1Database, day: string, candidates: string, args: string[]) {
   const date = new Date(day);
   const week = new Date(date);
   week.setUTCDate(week.getUTCDate() - (week.getUTCDay() + 1) % 7);

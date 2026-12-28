@@ -91,8 +91,17 @@ try {
   });
   assert.equal(enrollment.status, 201);
   await receiver.next('42/realtime,["notification:new"');
+  const sent = await test.dispatchFetch('http://localhost/api/chat/conversations/room/messages', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sender.token },
+    body: JSON.stringify({ body: 'Local chat delivery' }),
+  });
+  assert.equal(sent.status, 201);
+  const message = await sent.json();
+  assert.equal(JSON.parse((await receiver.next('42/realtime,["chat:message"')).slice('42/realtime,'.length))[1].id, message.id);
+  assert.equal(JSON.parse((await receiver.next('42/realtime,["chat:inbox"')).slice('42/realtime,'.length))[1].conversationId, 'room');
+  await assert.rejects(outsider.next('42/realtime,["chat:'), /Timed out/);
   for (const client of [sender, receiver, outsider]) client.socket.close();
-  console.log('Durable Object: origin restriction, handshake, room scope, typing, persisted course notification passed');
+  console.log('Durable Object: origin restriction, handshake, room scope, typing, persisted course notification and protected chat fanout passed');
 } finally {
   await test.dispose();
 }

@@ -64,6 +64,16 @@ for (const source of sources.values()) {
         const sourceHandler = file + '#' + member.name.getText();
         const readiness = route === '/api/health' && name(handler) === 'Get';
         const academicTables = [
+          [/^\/api\/attendance\/(?:offline-bundle|sheet|history(?:\/:date\/:circleId)?|circle\/:circleId\/summary)$/, ['Get'], 'attendance, students, circles, circle_teachers, users, teacher_profiles, refresh_tokens'],
+          [/^\/api\/settings(?:\/(?:public|donations))?$/, ['Get', 'Patch'], 'school_settings, activity_logs, users, teacher_profiles, refresh_tokens'],
+          [/^\/api\/settings\/logo$/, ['Post', 'Delete'], 'school_settings, activity_logs, users, teacher_profiles, refresh_tokens; R2'],
+          [/^\/api\/offline-sync\/(?:bootstrap|changes)$/, ['Get'], 'students, circles, circle_teachers, users, teacher_profiles, refresh_tokens'],
+          [/^\/api\/notifications\/recipients$/, ['Get'], 'users, students, circles, teacher_profiles, refresh_tokens'],
+          [/^\/api\/notifications\/broadcast$/, ['Post'], 'notifications, users, students, circles, sync_changes, teacher_profiles, refresh_tokens'],
+          [/^\/api\/notifications\/:id$/, ['Delete'], 'notifications, users, teacher_profiles, refresh_tokens'],
+          [/^\/api\/chat(?:\/|$)/, ['Get', 'Post', 'Patch', 'Delete'], 'conversations, conversation_members, messages, notifications, users, user_activity, CommunityMedia, CommunityPost, refresh_tokens'],
+          [/^\/api\/sync\/(?:snapshot|changes)$/, ['Get'], 'sync_changes, students, circles, circle_teachers, users, teacher_profiles, refresh_tokens'],
+          [/^\/api\/sync\/push$/, ['Post'], 'processed_operations, attendance, students, circles, circle_teachers, notifications, users, teacher_profiles, refresh_tokens'],
           [/^\/api\/attendance$/, ['Post'], 'attendance, students, circles, circle_teachers, activity_logs, notifications, users, teacher_profiles, refresh_tokens'],
           [/^\/api\/attendance\/:id$/, ['Patch'], 'attendance, students, circles, circle_teachers, activity_logs, notifications, users, teacher_profiles, refresh_tokens'],
           [/^\/api\/courses\/:id\/(?:students|attendance)$/, ['Post'], 'courses, course_enrollments, course_attendance, students, activity_logs, notifications, users, teacher_profiles, refresh_tokens'],

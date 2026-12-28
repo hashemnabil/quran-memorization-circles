@@ -87,7 +87,8 @@ def main():
         ["psql", "-X", "-qAt", "-v", "ON_ERROR_STOP=1"],
         input="\n".join(commands), capture_output=True, encoding="utf-8", env=options, check=True,
     )
-    inserts = ["PRAGMA defer_foreign_keys = ON;"]
+    inserts = ["PRAGMA defer_foreign_keys = ON;",
+               "UPDATE sync_journal_control SET enabled = 0 WHERE id = 1;"]
     counts = dict.fromkeys(tables, 0)
     database.execute("BEGIN")
     database.execute(inserts[0])
@@ -110,6 +111,7 @@ def main():
         actual = database.execute(f"SELECT COUNT(*) FROM {identifier(table)}").fetchone()[0]
         if actual != expected:
             raise ValueError(f"Row count mismatch in {table}")
+    inserts.append("UPDATE sync_journal_control SET enabled = 1 WHERE id = 1;")
     with output.open("x", encoding="utf-8", newline="\n") as stream:
         stream.write("\n".join(inserts) + "\n")
     print(f"Validated {sum(counts.values())} rows across {len(tables)} tables")

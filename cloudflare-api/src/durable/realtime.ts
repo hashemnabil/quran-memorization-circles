@@ -11,6 +11,7 @@ type Attachment = {
 
 const pingInterval = 25000;
 const pingTimeout = 20000;
+const chatEvents = new Set(['chat:message', 'chat:inbox', 'chat:read', 'chat:conversation-updated', 'chat:message-edited', 'chat:message-deleted']);
 const allowedOrigin = new Set(['https://quranschoolps.com', 'https://www.quranschoolps.com']);
 
 export class SchoolRealtime {
@@ -19,13 +20,25 @@ export class SchoolRealtime {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     // The Worker only forwards the public Socket.IO path. Internal delivery uses the binding.
+    if (url.pathname === '/online' && request.method === 'GET') {
+      const online = new Set<string>();
+      for (const socket of this.state.getWebSockets()) {
+        const attachment = socket.deserializeAttachment() as Attachment;
+        if (attachment.session && socket.readyState === WebSocket.OPEN && await this.user(socket, attachment)) online.add(attachment.session.userId);
+      }
+      return Response.json([...online]);
+    }
     if (url.pathname === '/deliver' && request.method === 'POST') {
-      const signal = await request.json<{ userId?: string; notification?: unknown; revision?: string }>();
+      const signal = await request.json<{ userId?: string; notification?: unknown; revision?: string; chat?: { event: string; room: string; payload: unknown; recipients?: string[] } }>();
       if (typeof signal.userId === 'string' && signal.notification) {
         await this.deliver('notification:new', { notification: signal.notification }, signal.userId);
       }
       if (typeof signal.revision === 'string' && /^\d+$/.test(signal.revision)) {
         await this.deliver('data:changed', { revision: signal.revision });
+      }
+      if (signal.chat && chatEvents.has(signal.chat.event) && typeof signal.chat.room === 'string') {
+        const { event, room, payload, recipients } = signal.chat;
+        await this.deliver(event, payload, undefined, room, undefined, recipients && new Set(recipients));
       }
       return new Response(null, { status: 204 });
     }
@@ -153,13 +166,14 @@ export class SchoolRealtime {
     }
   }
 
-  private async deliver(event: string, payload: unknown, recipient?: string, room?: string, except?: WebSocket) {
+  private async deliver(event: string, payload: unknown, recipient?: string, room?: string, except?: WebSocket, recipients?: Set<string>) {
     const frame = eventFrame(event, payload);
     for (const socket of this.state.getWebSockets()) {
       if (socket === except || socket.readyState !== WebSocket.OPEN) continue;
       const attachment = socket.deserializeAttachment() as Attachment;
       if (!attachment.session || (recipient && attachment.session.userId !== recipient) ||
-          (room && attachment.excludedRooms?.includes(room))) continue;
+          (room && !recipients && attachment.excludedRooms?.includes(room)) ||
+          (recipients && !recipients.has(attachment.session.userId))) continue;
       const user = await this.user(socket, attachment);
       if (!user || (room && !await this.joined(user.id, room))) continue;
       socket.send(frame);

@@ -1,3 +1,6 @@
+import { bodyLimit } from 'hono/body-limit';
+import { broadcast, recipientDirectory } from '../repositories/notification-broadcast.ts';
+import { deliverNotices } from '../services/realtime-delivery.ts';
 import { Hono } from 'hono';
 import { requireAccount } from '../middleware/access.ts';
 import { pageOptions, pageResult } from '../repositories/query.ts';
@@ -13,6 +16,16 @@ type Notice = { userId: string; id: string; isRead: number; data: string | null;
 export const noticeResponse = (row: Notice) => ({ ...row, isRead: !!row.isRead, data: JSON.parse(row.data ?? 'null') });
 
 notifications.use('*', requireAccount());
+notifications.get('/recipients', requireAccount(['ADMIN']), async c => c.json(await recipientDirectory(c.env.DB)));
+notifications.post('/broadcast', requireAccount(['ADMIN']), bodyLimit({ maxSize: 262144 }), async c => {
+  const notices = await broadcast(c.env.DB, c.get('account').id, await jsonBody(c.req.raw));
+  deliverNotices(c, notices);
+  return c.json({ recipientCount: notices.length }, 201);
+});
+notifications.delete('/:id', async c => {
+  await c.env.DB.prepare('DELETE FROM notifications WHERE id=? AND userId=?').bind(c.req.param('id'), c.get('account').id).run();
+  return c.json({ message: 'تم حذف الإشعار' });
+});
 notifications.get('/', async c => {
   const query = c.req.query();
   if (query.type && !types.includes(query.type)) throw badRequest();

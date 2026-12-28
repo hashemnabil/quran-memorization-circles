@@ -38,7 +38,7 @@ before(async () => {
 
 beforeEach(async () => {
   await db.batch([
-    ...['conversations', 'notifications', 'school_admission_applications', 'school_admission_forms', 'admission_request_limits', 'school_content', 'school_site_configuration', 'school_media', 'announcements', 'courses', 'students', 'circles', 'users', 'login_limits', 'activity_logs'].map(table => db.prepare('DELETE FROM ' + table)),
+    ...['sync_changes', 'conversations', 'notifications', 'school_admission_applications', 'school_admission_forms', 'admission_request_limits', 'school_content', 'school_site_configuration', 'school_media', 'announcements', 'courses', 'students', 'circles', 'users', 'login_limits', 'activity_logs'].map(table => db.prepare('DELETE FROM ' + table)),
     ...fixtures.map(([id, role]) => db.prepare('INSERT INTO users (id, username, fullName, role, passwordHash, updatedAt) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(id, id, id, role, hash, new Date().toISOString())),
     db.prepare("INSERT INTO teacher_profiles (id, userId, updatedAt) VALUES ('profile-one', 'teacher-one', ?)").bind(new Date().toISOString()),
@@ -706,4 +706,286 @@ test('offline scope is account-derived and its watermark preserves 64-bit sequen
   assert.equal(after.data.accountId, 'teacher-one');
   assert.notEqual(after.data.scopeVersion, before.data.scopeVersion);
   assert.deepEqual((await request('/sync-all/watermark', { token })).data, { cursor: '9007199254740993' });
+});
+
+test('offline snapshots fence scoped pages and reject foreign cursors; the journal hides private fields', async () => {
+  const instructor = await access('teacher-one');
+  const learner = await access('student-one');
+  const scoped = crypto.randomUUID(), outside = crypto.randomUUID();
+  const now = new Date().toISOString();
+  // Deliberately choose K-sortable identifiers so the second student has a stable next page.
+  const first = 'a-sync-student', next = 'b-sync-student', foreign = 'z-sync-student';
+  await db.batch([
+    ...[scoped, outside].map(id => db.prepare('INSERT INTO circles (id,code,name,updatedAt) VALUES (?,?,?,?)').bind(id,id,id,now)),
+    db.prepare("INSERT INTO circle_teachers (id,circleId,teacherId) VALUES ('sync-teach',?,'profile-one')").bind(scoped),
+    ...[[first,scoped,'student-one'],[next,scoped,null],[foreign,outside,'student-other']].map(([id,circle,user]) =>
+      db.prepare('INSERT INTO students (id,code,fullName,circleId,userId,nationalId,updatedAt) VALUES (?,?,?,?,?,?,?)')
+        .bind(id,id,id,circle,user,'private-fixture-' + id,now)),
+  ]);
+  const start = await request('/sync/snapshot?limit=1', { token: instructor });
+  assert.equal(start.status, 200, JSON.stringify(start.data));
+  assert.deepEqual(start.data.circles.map(row => row.id), [scoped]);
+  assert.deepEqual(start.data.students.map(row => row.id), [first]);
+  assert.equal(start.data.complete, false);
+  assert.equal(start.data.nextCursor, first);
+  const page = await request('/sync/snapshot?limit=1&cursor=' + first, { token: instructor });
+  assert.deepEqual(page.data.students.map(row => row.id), [next]);
+  assert.equal(page.data.complete, true);
+  assert.equal((await request('/sync/snapshot?cursor=' + foreign, { token: instructor })).status, 400);
+  const self = await request('/sync/snapshot', { token: learner });
+  assert.deepEqual(self.data.circles, []);
+  assert.deepEqual(self.data.students.map(row => row.id), [first]);
+  const fence = start.data.asOfSeq;
+  await db.batch([
+    db.prepare('UPDATE students SET currentPage=17,updatedAt=? WHERE id=?').bind(new Date().toISOString(), first),
+    db.prepare('UPDATE students SET currentPage=21,updatedAt=? WHERE id=?').bind(new Date().toISOString(), foreign),
+    db.prepare('UPDATE students SET deletedAt=? WHERE id=?').bind(new Date().toISOString(), next),
+  ]);
+  const changes = await request('/sync/changes?since=' + fence, { token: instructor });
+  assert.equal(changes.status, 200, JSON.stringify(changes.data));
+  assert.deepEqual(changes.data.changes.map(row => row.id), [first, next]);
+  assert.equal(changes.data.changes[0].data.currentPage, 17);
+  assert.equal('nationalId' in changes.data.changes[0].data, false);
+  assert.equal('userId' in changes.data.changes[0].data, false);
+  assert.equal(changes.data.changes[1].operation, 'DELETE');
+  assert.equal(changes.data.changes[1].data, null);
+  assert.equal((await request('/sync/changes?since=9223372036854775808', { token: instructor })).status, 400);
+});
+
+test('offline feed advances the global cursor even when the first page is outside the account scope', async () => {
+  const learner = await access('student-one');
+  const before = (await request('/sync-all/watermark', { token: learner })).data.cursor;
+  await db.prepare("INSERT INTO sync_changes (entity,entityId,operation,payload) VALUES ('students','hidden','UPSERT','{}'),('notifications','private','UPSERT','{}')").run();
+  const first = await request('/sync/changes?limit=1&since=' + before, { token: learner });
+  assert.deepEqual(first.data.changes, []);
+  assert.equal(first.data.hasMore, true);
+  assert.ok(BigInt(first.data.nextSeq) > BigInt(before));
+  const second = await request('/sync/changes?limit=1&since=' + first.data.nextSeq, { token: learner });
+  assert.equal(second.data.hasMore, false);
+  assert.deepEqual(second.data.changes, []);
+});
+
+test('offline attendance replay commits with its ledger, preserves PRESENT, and detects stale corrections', async () => {
+  const teacher = await access('teacher-one');
+  const learner = await access('student-one');
+  const circleId = crypto.randomUUID(), studentId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await db.batch([
+    db.prepare("INSERT INTO circles (id,code,name,updatedAt) VALUES (?,'REPLAY','Replay',?)").bind(circleId, now),
+    db.prepare("INSERT INTO circle_teachers (id,circleId,teacherId) VALUES ('replay-link',?,'profile-one')").bind(circleId),
+    db.prepare("INSERT INTO students (id,code,fullName,circleId,userId,updatedAt) VALUES (?,'REPLAY','Pupil',?,'student-one',?)")
+      .bind(studentId, circleId, now),
+  ]);
+  const post = (token, operations) => request('/sync/push', { token, method: 'POST', body: { operations } });
+  const op = { opId: crypto.randomUUID(), entity: 'attendance', kind: 'record',
+    data: { circleId, date: '2026-01-05', entries: [{ studentId, status: 'PRESENT' }] } };
+  const duplicates = await Promise.all([post(teacher,[op]),post(teacher,[op])]);
+  for (const result of duplicates) assert.equal(result.status, 201, JSON.stringify(result.data));
+  assert.equal(duplicates.filter(result => result.data.results[0].replayed).length, 1);
+  assert.equal(duplicates[0].data.results[0].data.changedCount, 1);
+  assert.equal((await post(learner,[op])).data.results[0].code, 'FORBIDDEN');
+  const changedOp = { ...op, data: { ...op.data, entries: [{ studentId, status: 'ABSENT' }] } };
+  assert.equal((await post(teacher, [changedOp])).data.results[0].code, 'OP_ID_REUSED');
+  const conflicts = (await post(teacher,[{ ...changedOp, opId: crypto.randomUUID() }])).data.results[0];
+  assert.deepEqual(conflicts.data.conflicts, [{ studentId, requested: 'ABSENT', saved: 'PRESENT' }]);
+  assert.equal(conflicts.data.changedCount, 0);
+  const [row] = (await request('/attendance', { token: teacher })).data.data;
+  const correction = { opId: crypto.randomUUID(), entity: 'attendance', kind: 'correct',
+    baseUpdatedAt: row.updatedAt, data: { id: row.id, status: 'ABSENT' } };
+  const result = await post(teacher, [correction]);
+  assert.equal(result.data.results[0].status, 'applied', JSON.stringify(result.data));
+  assert.equal((await post(teacher,[{ ...correction, opId: crypto.randomUUID() }])).data.results[0].code, 'STALE_VERSION');
+  assert.equal((await post(teacher,[correction])).data.results[0].replayed, true);
+  assert.equal((await request('/notifications/unread-count', { token: learner })).data.count, 1);
+});
+
+test('chat direct conversations preserve membership, unread state and message lifecycle', async () => {
+  const peer = crypto.randomUUID();
+  await db.prepare("INSERT INTO users (id, username, fullName, role, passwordHash, updatedAt) VALUES (?, 'chat-peer', 'Chat Peer', 'ADMIN', ?, ?)")
+    .bind(peer, hash, new Date().toISOString()).run();
+  const owner = await access('owner');
+  const participant = await access('chat-peer');
+  const outsider = await access('teacher-one');
+  const call = (path, token, method, body) => request('/chat' + path, { token, method, body });
+  const pair = await Promise.all(Array.from({ length: 2 }, () => call('/conversations/direct', owner, 'POST', { userId: peer })));
+  assert.equal(pair[0].status, 201, JSON.stringify(pair[0].data));
+  assert.equal(pair[1].data.id, pair[0].data.id);
+  const thread = '/conversations/' + pair[0].data.id;
+  assert.equal((await call(thread, outsider)).status, 403);
+  assert.equal((await call(thread + '/messages', outsider)).status, 403);
+  assert.equal((await call(thread, participant)).data.type, 'DIRECT');
+  assert.equal((await call('/conversations', participant)).data.length, 1);
+  const sent = await call(thread + '/messages', owner, 'POST', { body: 'hello' });
+  assert.equal(sent.status, 201, JSON.stringify(sent.data));
+  const message = thread + '/messages/' + sent.data.id;
+  assert.equal((await call('/unread-count', participant)).data.count, 1);
+  assert.equal((await call(thread + '/messages', participant)).data.data[0].body, 'hello');
+  assert.equal((await call(message, participant, 'PATCH', { body: 'not mine' })).status, 403);
+  assert.equal((await call(message, owner, 'PATCH', { body: 'updated' })).data.body, 'updated');
+  assert.equal((await call(thread + '/read', participant, 'PATCH')).status, 200);
+  assert.equal((await call('/unread-count', participant)).data.count, 0);
+  assert.equal((await call(message, owner, 'DELETE')).status, 200);
+  assert.equal((await call(thread + '/messages', participant)).data.data.length, 0);
+  assert.ok(await db.prepare('SELECT deletedAt FROM messages WHERE id=?').bind(sent.data.id).first('deletedAt'));
+});
+
+test('chat groups enforce invites, moderation, membership removal and last admin', async () => {
+  const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  for (const [index, id] of ids.entries()) {
+    const username = 'group-peer-' + index;
+    await db.prepare("INSERT INTO users (id, username, fullName, role, passwordHash, updatedAt) VALUES (?, ?, ?, 'ADMIN', ?, ?)")
+      .bind(id, username, username, hash, new Date().toISOString()).run();
+  }
+  const owner = await access('owner');
+  const first = await access('group-peer-0');
+  const second = await access('group-peer-1');
+  const third = await access('group-peer-2');
+  const call = (path, token, method, body) => request('/chat' + path, { token, method, body });
+  const created = await call('/conversations/group', owner, 'POST', { title: 'Group', memberIds: [ids[0]] });
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  const thread = '/conversations/' + created.data.id;
+  assert.equal((await call(thread + '/members/owner', owner, 'PATCH', { isAdmin: false })).status, 400);
+  const invite = await call(thread + '/invite', owner, 'POST', { enabled: true });
+  assert.equal(invite.status, 201);
+  assert.equal((await call('/join/' + invite.data.inviteCode, second, 'POST')).data.id, created.data.id);
+  assert.equal((await call(thread + '/members', owner, 'POST', { memberIds: [ids[2]] })).status, 201);
+  assert.equal((await call(thread + '/members/' + ids[0] + '/mute', owner, 'PATCH', { isMuted: true })).status, 200);
+  assert.equal((await call(thread + '/messages', first, 'POST', { body: 'muted' })).status, 403);
+  assert.equal((await call(thread + '/members/' + ids[1], owner, 'PATCH', { isAdmin: true })).status, 200);
+  assert.equal((await call(thread, owner, 'PATCH', { isClosed: true })).data.isClosed, true);
+  assert.equal((await call(thread + '/messages', second, 'POST', { body: 'closed' })).status, 400);
+  assert.equal((await call(thread + '/members/' + ids[0], owner, 'DELETE')).status, 200);
+  assert.equal((await call(thread, first)).status, 403);
+  assert.equal((await call(thread + '/members/me', third, 'DELETE')).status, 200);
+  assert.equal((await call(thread, third)).status, 403);
+});
+
+test('legacy offline sync pages independently, resumes timestamp ties, and preserves tombstones', async () => {
+  const timestamp = '2025-01-01T10:00:00.000Z';
+  await db.batch([
+    db.prepare("INSERT INTO circles (id,name,code,updatedAt) VALUES ('offline-a','A','OFF-A',?),('offline-b','B','OFF-B',?)").bind(timestamp, timestamp),
+    db.prepare("INSERT INTO students (id,code,fullName,updatedAt,nationalId,deletedAt) VALUES ('offline-student','OFF-S','S',?,'fixture-private',?)")
+      .bind(timestamp, timestamp),
+  ]);
+  const token = await access('admin-one');
+  const bootstrap = await request('/offline-sync/bootstrap?limit=1', { token });
+  assert.equal(bootstrap.status, 200, JSON.stringify(bootstrap.data));
+  assert.equal(bootstrap.data.circles.length, 2);
+  assert.deepEqual(bootstrap.data.students, []);
+  assert.equal('asOfSeq' in bootstrap.data, false);
+  const first = await request('/offline-sync/changes?limit=1', { token });
+  assert.equal(first.status, 200, JSON.stringify(first.data));
+  assert.equal(first.data.circles[0].id, 'offline-a');
+  assert.equal(first.data.hasMoreCircles, true);
+  assert.equal(first.data.students[0].deletedAt, timestamp);
+  assert.equal('nationalId' in first.data.students[0], false);
+  const params = new URLSearchParams({ limit: '1', circleCursor: first.data.nextCircleCursor, studentCursor: first.data.nextStudentCursor });
+  const second = await request('/offline-sync/changes?' + params, { token });
+  assert.deepEqual(second.data.circles.map(row => row.id), ['offline-b']);
+  assert.deepEqual(second.data.students, []);
+  assert.equal(second.data.nextStudentCursor, first.data.nextStudentCursor);
+  assert.equal((await request('/offline-sync/changes?studentCursor=invalid', { token })).status, 400);
+  assert.deepEqual((await request('/offline-sync/changes', { token: await access('teacher-one') })).data.circles, []);
+});
+
+test('notification broadcast validates every selected recipient and deletes only the caller’s notice', async () => {
+  const id = crypto.randomUUID();
+  await db.prepare("INSERT INTO users (id,username,fullName,role,passwordHash,updatedAt) VALUES (?,'broadcast-peer','Peer','ADMIN',?,?)")
+    .bind(id, hash, new Date().toISOString()).run();
+  const admin = await access('admin-one');
+  const teacher = await access('teacher-one');
+  const peer = await access('broadcast-peer');
+  const uri = '/notifications/broadcast';
+  const body = { title: 'Notice', body: 'Test', audience: 'ADMIN', selection: 'SELECTED', userIds: [id] };
+  assert.equal((await request('/notifications/recipients', { token: teacher })).status, 403);
+  const directory = await request('/notifications/recipients', { token: admin });
+  assert.ok(directory.data.users.some(user => user.id === id));
+  assert.equal(directory.data.users.some(user => user.role === 'PARENT'), false);
+  assert.equal((await request(uri, { method: 'POST', token: teacher, body })).status, 403);
+  const rejected = await request(uri, { method: 'POST', token: admin, body: { ...body, userIds: [id, crypto.randomUUID()] } });
+  assert.equal(rejected.status, 400, JSON.stringify(rejected.data));
+  assert.equal((await request('/notifications/unread-count', { token: peer })).data.count, 0);
+  const accepted = await request(uri, { method: 'POST', token: admin, body });
+  assert.equal(accepted.status, 201, JSON.stringify(accepted.data));
+  assert.deepEqual(accepted.data, { recipientCount: 1 });
+  const notice = (await request('/notifications', { token: peer })).data.data[0];
+  assert.equal(notice.data.source, 'ADMIN_BROADCAST');
+  const path = '/notifications/' + notice.id;
+  assert.equal((await request(path, { method: 'DELETE', token: admin })).status, 200);
+  assert.equal((await request('/notifications/unread-count', { token: peer })).data.count, 1);
+  assert.equal((await request(path, { method: 'DELETE', token: peer })).status, 200);
+  assert.equal((await request('/notifications/unread-count', { token: peer })).data.count, 0);
+});
+
+test('school settings expose public branding and allow only administrators to update branding and R2 logos', async () => {
+  const admin = await access('admin-one');
+  const teacher = await access('teacher-one');
+  const original = await request('/settings/public');
+  assert.equal(original.status, 200);
+  assert.equal('examMistakePenalty' in original.data, false);
+  assert.equal((await request('/settings')).status, 401);
+  assert.equal((await request('/settings/donations')).status, 401);
+  assert.equal((await request('/settings', { method: 'PATCH', token: teacher, body: { name: 'Denied' } })).status, 403);
+  const patched = await request('/settings', { method: 'PATCH', token: admin, body: { name: 'Fixture', donationsEnabled: true, donationGoalAmount: '100', logoUrl: 'https://res.cloudinary.com/school/image/upload/logo.png' } });
+  assert.equal(patched.status, 200, JSON.stringify(patched.data));
+  assert.equal((await request('/settings/donations', { token: teacher })).data.donationGoalAmount, 100);
+  assert.equal((await request('/settings/public')).data.logoUrl, patched.data.logoUrl);
+  assert.equal((await request('/settings', { token: teacher })).data.name, 'Fixture');
+  const form = new FormData();
+  form.set('file', new Blob([Uint8Array.of(137,80,78,71,13,10,26,10)], { type: 'image/png' }), 'picture.png');
+  const uploaded = await request('/settings/logo', { method: 'POST', token: admin, body: form });
+  assert.equal(uploaded.status, 201, JSON.stringify(uploaded.data));
+  assert.equal(uploaded.data.provider, 'r2');
+  const path = new URL(uploaded.data.logoUrl).pathname.slice(4);
+  assert.equal((await request(path)).headers.get('Content-Type'), 'image/png');
+  assert.deepEqual((await request('/settings/logo', { method: 'DELETE', token: admin })).data, { logoUrl: null });
+  assert.equal((await request('/settings/public')).data.logoUrl, null);
+  assert.equal((await request(path)).status, 200);
+});
+
+test('attendance bundle, sheet, history, detail and summary preserve register scopes and counts', async () => {
+  const admin = await access('admin-one');
+  const teacher = await access('teacher-one');
+  const student = await access('student-one');
+  const date = '2025-02-03';
+  const now = new Date().toISOString();
+  await db.batch([
+    db.prepare("INSERT INTO circles (id,name,code,updatedAt) VALUES ('read-a','Circle A','READ-A',?),('read-b','Circle B','READ-B',?)").bind(now, now),
+    db.prepare("INSERT INTO circle_teachers (id,circleId,teacherId) VALUES ('read-link','read-a','profile-one')"),
+    db.prepare("INSERT INTO students (id,circleId,code,fullName,status,updatedAt) VALUES " +
+      "('read-first','read-a','READ-1','First','ACTIVE',?),('read-second','read-a','READ-2','Second','ACTIVE',?)," +
+      "('read-third','read-b','READ-3','Third','ACTIVE',?)").bind(now, now, now),
+  ]);
+  const call = (path, token = teacher) => request('/attendance' + path, { token });
+  const bundle = await call('/offline-bundle?limit=1');
+  assert.equal(bundle.status, 200, JSON.stringify(bundle.data));
+  assert.deepEqual(bundle.data.circles.map(circle => circle.id), ['read-a']);
+  assert.equal(bundle.data.complete, false);
+  assert.equal((await call('/offline-bundle?cursor=' + bundle.data.nextCursor)).data.students[0].id, 'read-second');
+  const sheet = '/sheet?circleId=read-a&date=' + date;
+  assert.equal((await call(sheet)).data.canSubmit, true);
+  assert.equal((await call(sheet, student)).status, 403);
+  assert.equal((await call('/sheet?circleId=read-b&date=' + date)).status, 403);
+  assert.equal((await call('/sheet?circleId=read-a&date=2025-02-31')).status, 400);
+  const record = (circleId, studentId, status) => db.prepare('INSERT INTO attendance (id,circleId,studentId,date,status,recordedById,updatedAt)' +
+    " VALUES (?,?,?,?,?,'admin-one',?)").bind(crypto.randomUUID(), circleId, studentId, date, status, now).run();
+  await record('read-a', 'read-first', 'EXCUSED');
+  assert.equal((await call(sheet)).data.canSubmit, true);
+  await record('read-a', 'read-second', 'PRESENT');
+  await record('read-b', 'read-third', 'ABSENT');
+  assert.equal((await call(sheet)).data.alreadyRecorded, true);
+  const history = await call('/history?limit=1');
+  assert.equal(history.status, 200, JSON.stringify(history.data));
+  assert.equal(history.data.data[0].circlesCount, 1);
+  assert.equal(history.data.data[0].attendanceRate, 50);
+  assert.equal((await call('/history', admin)).data.data[0].circlesCount, 2);
+  assert.equal((await call('/history/' + date + '/read-b')).status, 403);
+  const detail = await call('/history/' + date + '/read-a');
+  assert.equal(detail.status, 200, JSON.stringify(detail.data));
+  assert.equal(detail.data.records[0].student.fullName, 'First');
+  assert.equal(detail.data.totals.excused, 1);
+  const summary = await call('/circle/read-a/summary?from=' + date);
+  assert.equal(summary.status, 200, JSON.stringify(summary.data));
+  assert.equal(summary.data.find(row => row.id === 'read-second').attendanceRate, 100);
+  assert.equal((await call('/circle/read-b/summary')).status, 403);
 });

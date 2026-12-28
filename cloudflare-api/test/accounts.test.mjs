@@ -38,7 +38,7 @@ before(async () => {
 
 beforeEach(async () => {
   await db.batch([
-    ...['hadiths', 'sync_changes', 'conversations', 'notifications', 'school_admission_applications', 'school_admission_forms', 'admission_request_limits', 'school_content', 'school_site_configuration', 'school_media', 'announcements', 'courses', 'students', 'circles', 'users', 'login_limits', 'activity_logs'].map(table => db.prepare('DELETE FROM ' + table)),
+    ...['media_activities', 'exam_committees', 'meetings', 'hadiths', 'sync_changes', 'conversations', 'notifications', 'school_admission_applications', 'school_admission_forms', 'admission_request_limits', 'school_content', 'school_site_configuration', 'school_media', 'announcements', 'courses', 'students', 'circles', 'users', 'login_limits', 'activity_logs'].map(table => db.prepare('DELETE FROM ' + table)),
     ...fixtures.map(([id, role]) => db.prepare('INSERT INTO users (id, username, fullName, role, passwordHash, updatedAt) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(id, id, id, role, hash, new Date().toISOString())),
     db.prepare("INSERT INTO teacher_profiles (id, userId, updatedAt) VALUES ('profile-one', 'teacher-one', ?)").bind(new Date().toISOString()),
@@ -1165,4 +1165,67 @@ test('hadith catalogue requires an authenticated reader and validates administra
   assert.equal(result.status, 201, JSON.stringify(result.data));
   assert.equal(result.data.title, 'Fixture');
   assert.equal((await request('/hadiths', { token: student })).data[0].id, result.data.id);
+});
+
+test('meeting and exam committee operations preserve role scope, JSON fields and linked exams', async () => {
+  const administrator = await access('admin-one');
+  const teacher = await access('teacher-one');
+  const supervisor = await access('supervisor-one');
+  const call = (path, method = 'GET', body, token = administrator) => request(path, { method, body, token });
+  const body = { title: 'Weekly meeting', heldAt: '2025-01-02', attendees: [' Teacher '],
+    sections: [{ title: 'Agenda', speaker: 'Teacher' }] };
+  assert.equal((await call('/meetings', 'GET', undefined, teacher)).status, 403);
+  const meeting = await call('/meetings', 'POST', body);
+  assert.equal(meeting.status, 201, JSON.stringify(meeting.data));
+  assert.deepEqual(meeting.data.attendees, ['Teacher']);
+  assert.equal((await call('/meetings')).data[0].sections[0].description, '');
+  const meetingPath = '/meetings/' + meeting.data.id;
+  assert.equal((await call(meetingPath, 'PATCH', { ...body, title: 'Revised' })).data.title, 'Revised');
+  assert.deepEqual((await call(meetingPath, 'DELETE')).data, { id: meeting.data.id });
+  assert.deepEqual((await call('/meetings')).data, []);
+  assert.ok(await db.prepare('SELECT deletedAt FROM meetings WHERE id=?').bind(meeting.data.id).first('deletedAt'));
+
+  const committee = { number: 'COM-1', heldAt: '2025-01-03', location: 'School', members: [{ name: 'Teacher', userId: 'teacher-one' }] };
+  assert.equal((await call('/examCommittees', 'POST', { ...committee,
+    members: [{ name: 'Supervisor', userId: 'supervisor-one' }] })).status, 400);
+  const created = await call('/examCommittees', 'POST', committee);
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  const id = created.data.id;
+  const path = '/examCommittees/' + id;
+  assert.equal((await call('/examCommittees', 'GET', undefined, teacher)).data[0].id, id);
+  assert.deepEqual((await call('/examCommittees', 'GET', undefined, supervisor)).data, []);
+  assert.equal((await call(path, 'PATCH', { ...committee, location: 'Library' })).data.location, 'Library');
+  await db.batch([
+    db.prepare("INSERT INTO exam_sections (id,name,code,\"order\") VALUES ('ops-section','Section','OPS',1) ON CONFLICT(id) DO NOTHING"),
+    db.prepare("INSERT INTO students (id,code,fullName,updatedAt) VALUES ('ops-student','OPS-1','Student',datetime('now'))"),
+    db.prepare("INSERT INTO exams (id,studentId,sectionId,scheduledAt,committeeId,updatedAt) VALUES ('ops-exam','ops-student','ops-section',?,?,datetime('now'))")
+      .bind(committee.heldAt, id),
+  ]);
+  assert.equal((await call(path, 'DELETE')).status, 400);
+  const unused = await call('/examCommittees', 'POST', { ...committee, number: 'COM-2' });
+  assert.equal((await call('/examCommittees/' + unused.data.id, 'DELETE')).status, 200);
+  assert.deepEqual((await call('/examCommittees')).data.map(row => row.id), [id]);
+});
+
+test('media activities validate links and dates, reject stale revisions and retain archived rows', async () => {
+  const administrator = await access('admin-one');
+  const supervisor = await access('supervisor-one');
+  const path = '/media-activities';
+  const body = { type: 'PUBLISHING', title: 'School bulletin', description: 'Publication', activityDate: '2025-03-01',
+    workUrl: 'https://example.invalid/bulletin' };
+  const create = (value, token = administrator) => request(path, { method: 'POST', token, body: value });
+  assert.equal((await create(body, supervisor)).status, 403);
+  assert.equal((await create({ ...body, workUrl: 'javascript:invalid' })).status, 400);
+  const saved = await create(body);
+  assert.equal(saved.status, 201, JSON.stringify(saved.data));
+  assert.equal(saved.data.createdBy.fullName, 'admin-one');
+  assert.deepEqual((await request(path + '?from=2025-03-02', { token: supervisor })).data, []);
+  assert.equal((await request(path + '?from=2025-02-31', { token: supervisor })).status, 400);
+  const uri = path + '/' + saved.data.id;
+  const patch = requestBody => request(uri, { method: 'PATCH', token: administrator, body: requestBody });
+  assert.equal((await patch({ ...body, title: 'Revised', previous: saved.data })).data.title, 'Revised');
+  assert.equal((await patch({ ...body, title: 'Stale', previous: saved.data })).status, 409);
+  assert.equal((await request(uri, { method: 'DELETE', token: administrator })).status, 200);
+  assert.deepEqual((await request(path, { token: supervisor })).data, []);
+  assert.ok(await db.prepare('SELECT deletedAt FROM media_activities WHERE id=?').bind(saved.data.id).first('deletedAt'));
 });

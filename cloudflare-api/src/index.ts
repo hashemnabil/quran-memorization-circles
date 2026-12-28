@@ -3,6 +3,8 @@ import { settings } from './routes/settings.ts';
 import { plans } from './routes/memorization-plans.ts';
 import { staffAttendance } from './routes/staff-attendance.ts';
 import { hadiths } from './routes/hadiths.ts';
+import { examCommittees, meetings } from './routes/school-operations.ts';
+import { mediaActivities } from './routes/media-activities.ts';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
@@ -47,6 +49,9 @@ app.onError((error, context) => {
   return context.json({ statusCode: status, message, path: context.req.path, timestamp: new Date().toISOString() }, status);
 });
 app.route('/api/health', health);
+app.route('/api/meetings', meetings);
+app.route('/api/examCommittees', examCommittees);
+app.route('/api/media-activities', mediaActivities);
 app.route('/api/settings', settings);
 app.route('/api/auth', auth);
 app.route('/api/students', students);

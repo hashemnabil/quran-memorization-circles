@@ -127,10 +127,10 @@ Access lists decorator metadata. Per-record policies and inline checks require s
 | GET | /api/dashboard/honor-roll/circles | JWT | activity_logs, circles, circle_teachers, students, attendance, recitations, surah_completions, users, teacher_profiles, refresh_tokens | Local | Hono + D1 | dashboard/dashboard.controller.ts#honorCircles |
 | GET | /api/dashboard/overview | JWT | students, circles, circle_teachers, attendance, recitations, exams, suspension_requests, transfer_requests, support_tickets, activity_logs, guardian_summons, users, teacher_profiles, refresh_tokens | Local | Hono + D1 | dashboard/dashboard.controller.ts#overview |
 | GET | /api/dashboard/student-ranking | JWT | activity_logs, circles, circle_teachers, students, attendance, recitations, surah_completions, users, teacher_profiles, refresh_tokens | Local | Hono + D1 | dashboard/dashboard.controller.ts#studentRanking |
-| GET | /api/examCommittees | Roles(Role.ADMIN, Role.SUPERVISOR, Role.TEACHER) | exam_committees, exams, meetings, users | Pending | Worker route + service | school-operations/school-operations.module.ts#list |
-| POST | /api/examCommittees | Roles(Role.ADMIN) | exam_committees, exams, meetings, users | Pending | Worker route + service | school-operations/school-operations.module.ts#create |
-| DELETE | /api/examCommittees/:id | Roles(Role.ADMIN) | exam_committees, exams, meetings, users | Pending | Worker route + service | school-operations/school-operations.module.ts#remove |
-| PATCH | /api/examCommittees/:id | Roles(Role.ADMIN) | exam_committees, exams, meetings, users | Pending | Worker route + service | school-operations/school-operations.module.ts#update |
+| GET | /api/examCommittees | Roles(Role.ADMIN, Role.SUPERVISOR, Role.TEACHER) | exam_committees, exams, users, teacher_profiles, refresh_tokens | Local | Hono + D1 | school-operations/school-operations.module.ts#list |
+| POST | /api/examCommittees | Roles(Role.ADMIN) | exam_committees, exams, users, teacher_profiles, refresh_tokens | Local | Hono + D1 | school-operations/school-operations.module.ts#create |
+| DELETE | /api/examCommittees/:id | Roles(Role.ADMIN) | exam_committees, exams, users, teacher_profiles, refresh_tokens | Local | Hono + D1 | school-operations/school-operations.module.ts#remove |
+| PATCH | /api/examCommittees/:id | Roles(Role.ADMIN) | exam_committees, exams, users, teacher_profiles, refresh_tokens | Local | Hono + D1 | school-operations/school-operations.module.ts#update |
 | GET | /api/exams | JWT | activity_logs, circle_teachers, exam_committees, exam_milestone_records, exam_path_overrides, exam_requests, exam_sections, exams, school_settings, students, users | Pending | Worker route + service | exams/exams.controller.ts#findExams |
 | DELETE | /api/exams/:id | Roles(Role.ADMIN, Role.SUPERVISOR, Role.TEACHER) | activity_logs, circle_teachers, exam_committees, exam_milestone_records, exam_path_overrides, exam_requests, exam_sections, exams, school_settings, students, users | Pending | Worker route + service | exams/exams.controller.ts#remove |
 | GET | /api/exams/:id | JWT | activity_logs, circle_teachers, exam_committees, exam_milestone_records, exam_path_overrides, exam_requests, exam_sections, exams, school_settings, students, users | Pending | Worker route + service | exams/exams.controller.ts#findExam |
@@ -175,14 +175,14 @@ Access lists decorator metadata. Per-record policies and inline checks require s
 | GET | /api/hadiths | JWT | hadiths, users, teacher_profiles, refresh_tokens | Local | Hono + D1 | hadith/hadith.controller.ts#list |
 | POST | /api/hadiths | Roles(Role.ADMIN, Role.FOUNDER) | hadiths, users, teacher_profiles, refresh_tokens | Local | Hono + D1 | hadith/hadith.controller.ts#create |
 | GET | /api/health | Public() | SELECT 1 | Local | Hono + D1 readiness | health.controller.ts#readiness |
-| GET | /api/media-activities | Roles(Role.ADMIN, Role.SUPERVISOR) | media_activities | Pending | Worker route + service | media-activities/media-activities.controller.ts#list |
-| POST | /api/media-activities | Roles(Role.ADMIN, Role.SUPERVISOR) | media_activities | Pending | Worker route + service | media-activities/media-activities.controller.ts#create |
-| DELETE | /api/media-activities/:id | Roles(Role.ADMIN, Role.SUPERVISOR) | media_activities | Pending | Worker route + service | media-activities/media-activities.controller.ts#remove |
-| PATCH | /api/media-activities/:id | Roles(Role.ADMIN, Role.SUPERVISOR) | media_activities | Pending | Worker route + service | media-activities/media-activities.controller.ts#update |
-| GET | /api/meetings | Roles(Role.ADMIN) | exam_committees, exams, meetings, users | Pending | Worker route + service | school-operations/school-operations.module.ts#list |
-| POST | /api/meetings | Roles(Role.ADMIN) | exam_committees, exams, meetings, users | Pending | Worker route + service | school-operations/school-operations.module.ts#create |
-| DELETE | /api/meetings/:id | Roles(Role.ADMIN) | exam_committees, exams, meetings, users | Pending | Worker route + service | school-operations/school-operations.module.ts#remove |
-| PATCH | /api/meetings/:id | Roles(Role.ADMIN) | exam_committees, exams, meetings, users | Pending | Worker route + service | school-operations/school-operations.module.ts#update |
+| GET | /api/media-activities | Roles(Role.ADMIN, Role.SUPERVISOR) | media_activities, users, teacher_profiles, refresh_tokens | Local | Hono + D1 | media-activities/media-activities.controller.ts#list |
+| POST | /api/media-activities | Roles(Role.ADMIN, Role.SUPERVISOR) | media_activities, users, teacher_profiles, refresh_tokens | Local | Hono + D1 | media-activities/media-activities.controller.ts#create |
+| DELETE | /api/media-activities/:id | Roles(Role.ADMIN, Role.SUPERVISOR) | media_activities, users, teacher_profiles, refresh_tokens | Local | Hono + D1 | media-activities/media-activities.controller.ts#remove |
+| PATCH | /api/media-activities/:id | Roles(Role.ADMIN, Role.SUPERVISOR) | media_activities, users, teacher_profiles, refresh_tokens | Local | Hono + D1 | media-activities/media-activities.controller.ts#update |
+| GET | /api/meetings | Roles(Role.ADMIN) | meetings, users, teacher_profiles, refresh_tokens | Local | Hono + D1 | school-operations/school-operations.module.ts#list |
+| POST | /api/meetings | Roles(Role.ADMIN) | meetings, users, teacher_profiles, refresh_tokens | Local | Hono + D1 | school-operations/school-operations.module.ts#create |
+| DELETE | /api/meetings/:id | Roles(Role.ADMIN) | meetings, users, teacher_profiles, refresh_tokens | Local | Hono + D1 | school-operations/school-operations.module.ts#remove |
+| PATCH | /api/meetings/:id | Roles(Role.ADMIN) | meetings, users, teacher_profiles, refresh_tokens | Local | Hono + D1 | school-operations/school-operations.module.ts#update |
 | GET | /api/moderation/reports | JWT | CommunityComment, CommunityPost, CommunityStory, messages, moderation_actions, moderation_reports | Pending | Worker route + service | moderation/moderation.controller.ts#reports |
 | POST | /api/moderation/reports | JWT | CommunityComment, CommunityPost, CommunityStory, messages, moderation_actions, moderation_reports | Pending | Worker route + service | moderation/moderation.controller.ts#report |
 | PATCH | /api/moderation/reports/:id/decision | JWT | CommunityComment, CommunityPost, CommunityStory, messages, moderation_actions, moderation_reports | Pending | Worker route + service | moderation/moderation.controller.ts#decide |

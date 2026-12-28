@@ -1,4 +1,4 @@
-﻿import { Hono } from 'hono';
+import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { requireAccount } from '../middleware/access.ts';
 import { assignments, type Scalar } from '../repositories/query.ts';
@@ -34,7 +34,7 @@ function meetingFields(body: Record<string, unknown>) {
 
 function committeeFields(body: Record<string, unknown>) {
   if (!Array.isArray(body.members) || !body.members.length || body.members.length > 50) throw badRequest();
-  const members = body.members.map(row => ({ name: text(row?.name, 150), userId: text(row?.userId, 36) }));
+  const members = body.members.map(row => ({ name: text(row?.name, 150), userId: row?.userId ? text(row.userId, 36) : null }));
   if (new Set(members.map(row => row.userId)).size !== members.length) throw badRequest();
   return {
     number: text(body.number, 80), heldAt: date(body.heldAt), location: text(body.location, 200), notes: text(body.notes, 10000, true),

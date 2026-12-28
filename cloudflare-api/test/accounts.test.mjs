@@ -1229,3 +1229,22 @@ test('media activities validate links and dates, reject stale revisions and reta
   assert.deepEqual((await request(path, { token: supervisor })).data, []);
   assert.ok(await db.prepare('SELECT deletedAt FROM media_activities WHERE id=?').bind(saved.data.id).first('deletedAt'));
 });
+
+test('community profile, posts, comments and likes preserve ownership and visibility', async () => {
+  const owner = await access('teacher-one');
+  const other = await access('student-one');
+  assert.equal((await request('/community/capabilities', { token: owner })).data.privateAudienceVersion, 1);
+  assert.equal((await request('/community/bio', { method: 'PATCH', token: owner, body: { bio: ' Teacher bio ' } })).data.bio, 'Teacher bio');
+  const created = await request('/community/posts', { method: 'POST', token: owner, body: { body: 'Visible post' } });
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  const path = '/community/posts/' + created.data.id;
+  assert.equal((await request(path, { token: other })).status, 200);
+  assert.deepEqual((await request(path + '/like', { method: 'POST', token: other })).data, { liked: true });
+  const comment = await request(path + '/comments', { method: 'POST', token: other, body: { body: 'Comment' } });
+  assert.equal(comment.status, 201, JSON.stringify(comment.data));
+  assert.deepEqual((await request('/community/comments/' + comment.data.id + '/like', { method: 'POST', token: owner })).data, { liked: true });
+  assert.equal((await request(path, { method: 'PATCH', token: other, body: { body: 'Hijack' } })).status, 403);
+  assert.equal((await request(path, { method: 'PATCH', token: owner, body: { body: 'Edited' } })).data.body, 'Edited');
+  assert.equal((await request(path, { method: 'DELETE', token: other })).status, 403);
+  assert.equal((await request(path, { method: 'DELETE', token: owner })).data.deleted, true);
+});

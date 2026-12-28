@@ -64,6 +64,10 @@ for (const source of sources.values()) {
         const sourceHandler = file + '#' + member.name.getText();
         const readiness = route === '/api/health' && name(handler) === 'Get';
         const academicTables = [
+          [/^\/api\/community\/(?:capabilities|preferences|directory|school|feed|posts(?:\/:id)?|comments\/:id(?:\/like|\/replies)?|posts\/:id\/(?:like|comments))$/, ['Get', 'Post', 'Patch', 'Delete'], 'CommunityPost, CommunityLike, CommunityComment, CommunityCommentLike, users, school_settings, conversation_members, conversations, refresh_tokens'],
+          [/^\/api\/meetings(?:\/:id)?$/, ['Get', 'Post', 'Patch', 'Delete'], 'meetings, users, teacher_profiles, refresh_tokens'],
+          [/^\/api\/examCommittees(?:\/:id)?$/, ['Get', 'Post', 'Patch', 'Delete'], 'exam_committees, exams, users, teacher_profiles, refresh_tokens'],
+          [/^\/api\/media-activities(?:\/:id)?$/, ['Get', 'Post', 'Patch', 'Delete'], 'media_activities, users, teacher_profiles, refresh_tokens'],
           [/^\/api\/meetings(?:\/:id)?$/, ['Get', 'Post', 'Patch', 'Delete'], 'meetings, users, teacher_profiles, refresh_tokens'],
           [/^\/api\/examCommittees(?:\/:id)?$/, ['Get', 'Post', 'Patch', 'Delete'], 'exam_committees, exams, users, teacher_profiles, refresh_tokens'],
           [/^\/api\/media-activities(?:\/:id)?$/, ['Get', 'Post', 'Patch', 'Delete'], 'media_activities, users, teacher_profiles, refresh_tokens'],

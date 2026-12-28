@@ -1,6 +1,8 @@
 import { sign, verify } from 'hono/jwt';
 import type { Bindings } from '../types/env.ts';
 import { eligible, type Account } from '../repositories/accounts.ts';
+import type { Database } from '../db/compat.ts';
+import { asDatabase } from '../db/compat.ts';
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 
@@ -35,7 +37,7 @@ export async function sessionClaims(env: Bindings, token: string) {
 }
 
 export async function issueSession(env: Bindings, user: Account, userAgent?: string, previousHash?: string) {
-  const db = env.DB;
+  const db = asDatabase(env.DB);
   const sid = crypto.randomUUID();
   const refreshToken = hex(crypto.getRandomValues(new Uint8Array(48)));
   const hash = await tokenHash(refreshToken);
@@ -76,7 +78,7 @@ export async function issueSession(env: Bindings, user: Account, userAgent?: str
   return created.meta.changes === 1 ? { accessToken, refreshToken, expiresAt } : null;
 }
 
-export async function revokeSessions(db: D1Database, userId: string, refreshToken?: string) {
+export async function revokeSessions(db: Database, userId: string, refreshToken?: string) {
   const now = new Date().toISOString();
   const sql = 'UPDATE refresh_tokens SET revokedAt = ? WHERE userId = ? AND revokedAt IS NULL';
   await (refreshToken ? db.prepare(sql + ' AND tokenHash = ?').bind(now, userId, await tokenHash(refreshToken))

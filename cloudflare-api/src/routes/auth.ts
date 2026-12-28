@@ -3,6 +3,7 @@ import { credentialLimit } from '../middleware/credential-limit.ts';
 import type { ApiEnv } from '../types/env.ts';
 import { requireAccount, unauthorized } from '../middleware/access.ts';
 import { activity, byRefreshHash, byUsername, canSignIn, publicAccount, teacherProfile } from '../repositories/accounts.ts';
+import { asDatabase } from '../db/compat.ts';
 import { issueSession, revokeSessions, tokenHash } from '../services/sessions.ts';
 import { hashPassword, verifyPassword } from '../services/passwords.ts';
 import { badRequest, jsonBody, newPassword, profileFields, requiredText } from '../validators/accounts.ts';
@@ -15,7 +16,7 @@ auth.post('/login', async context => {
   const { DB } = context.env;
   const body = await jsonBody(context.req.raw);
   const username = requiredText(typeof body.username === 'string' ? body.username.trim().toLowerCase() : body.username, 32);
-  const limit = await credentialLimit(DB, context.req.header('CF-Connecting-IP'), username);
+  const limit = await credentialLimit(asDatabase(DB), context.req.header('CF-Connecting-IP'), username);
   const password = requiredText(body.password, 128);
   const user = await byUsername(DB, username);
   const matches = await verifyPassword(password, user?.passwordHash);
@@ -39,7 +40,7 @@ auth.post('/refresh', async context => {
 auth.post('/logout', sessionAction, async context => {
   const body = await jsonBody(context.req.raw, true);
   const token = body.refreshToken == null || body.refreshToken === '' ? undefined : requiredText(body.refreshToken, 512);
-  await revokeSessions(context.env.DB, context.get('account').id, token);
+  await revokeSessions(asDatabase(context.env.DB), context.get('account').id, token);
   return context.json({ message: 'تم تسجيل الخروج بنجاح' });
 });
 
@@ -82,7 +83,7 @@ auth.patch('/change-password', sessionAction, async context => {
   const user = context.get('account');
   const db = context.env.DB;
   const body = await jsonBody(context.req.raw);
-  const limit = await credentialLimit(db, context.req.header('CF-Connecting-IP'), user.id);
+  const limit = await credentialLimit(asDatabase(db), context.req.header('CF-Connecting-IP'), user.id);
   const current = requiredText(body.currentPassword, 128);
   const replacement = newPassword(body.newPassword);
   if (!await verifyPassword(current, user.passwordHash)) throw badRequest('كلمة المرور الحالية غير صحيحة');

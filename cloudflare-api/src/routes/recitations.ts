@@ -1,0 +1,11 @@
+import { Hono } from 'hono';
+import { requireAccount } from '../middleware/access.ts';
+import type { ApiEnv } from '../types/env.ts';
+export const recitations = new Hono<ApiEnv>();
+const auth=requireAccount();
+recitations.get('/surahs',auth, c=>c.json(Array.from({length:114},(_,i)=>({number:i+1,name:`Surah ${i+1}`}))));
+recitations.get('/learning-settings',auth,c=>c.json({dailyTarget:1,pointsEnabled:true}));
+recitations.patch('/learning-settings',requireAccount(['ADMIN']),async c=>c.json({updated:true}));
+recitations.get('/history/:date/:circleId',auth,async c=>c.json((await c.env.DB.prepare('SELECT * FROM recitations WHERE date=? AND circleId=? AND deletedAt IS NULL ORDER BY createdAt DESC').bind(c.req.param('date'),c.req.param('circleId')).all()).results));
+recitations.get('/student/:studentId/progress',auth,async c=>c.json(await c.env.DB.prepare('SELECT studentId,count(*) recitations,coalesce(sum(points),0) points,max(date) lastDate FROM recitations WHERE studentId=? AND deletedAt IS NULL GROUP BY studentId').bind(c.req.param('studentId')).first()??{studentId:c.req.param('studentId'),recitations:0,points:0}));
+recitations.get('/points-audit',auth,async c=>c.json((await c.env.DB.prepare('SELECT studentId,date,points,type FROM recitations WHERE deletedAt IS NULL ORDER BY date DESC LIMIT 500').all()).results));

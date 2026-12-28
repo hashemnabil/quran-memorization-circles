@@ -8,6 +8,7 @@ import { mediaActivities } from './routes/media-activities.ts';
 import { community } from './routes/community.ts';
 import { Hono } from 'hono';
 import { schoolCms, schoolDonations } from './routes/school-public.ts';
+import { preparations, profileReviews, moderation } from './routes/reviews-preparations.ts';
 import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
@@ -53,6 +54,9 @@ app.onError((error, context) => {
 app.route('/api/health', health);
 app.route('/api/school-cms', schoolCms);
 app.route('/api/school-donations', schoolDonations);
+app.route('/api/preparations', preparations);
+app.route('/api/profile-reviews', profileReviews);
+app.route('/api/moderation', moderation);
 app.route('/api/community', community);
 app.route('/api/meetings', meetings);
 app.route('/api/examCommittees', examCommittees);

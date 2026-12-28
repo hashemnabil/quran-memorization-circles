@@ -38,7 +38,7 @@ before(async () => {
 
 beforeEach(async () => {
   await db.batch([
-    ...['sync_changes', 'conversations', 'notifications', 'school_admission_applications', 'school_admission_forms', 'admission_request_limits', 'school_content', 'school_site_configuration', 'school_media', 'announcements', 'courses', 'students', 'circles', 'users', 'login_limits', 'activity_logs'].map(table => db.prepare('DELETE FROM ' + table)),
+    ...['hadiths', 'sync_changes', 'conversations', 'notifications', 'school_admission_applications', 'school_admission_forms', 'admission_request_limits', 'school_content', 'school_site_configuration', 'school_media', 'announcements', 'courses', 'students', 'circles', 'users', 'login_limits', 'activity_logs'].map(table => db.prepare('DELETE FROM ' + table)),
     ...fixtures.map(([id, role]) => db.prepare('INSERT INTO users (id, username, fullName, role, passwordHash, updatedAt) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(id, id, id, role, hash, new Date().toISOString())),
     db.prepare("INSERT INTO teacher_profiles (id, userId, updatedAt) VALUES ('profile-one', 'teacher-one', ?)").bind(new Date().toISOString()),
@@ -1115,4 +1115,54 @@ test('memorization plans restrict writers and replay progress without double cou
   assert.equal(list.data[0].logs.length, 2);
   assert.equal(list.data[0].logs[0].recorderName, 'teacher-one');
   assert.equal((await request(path, { token: outsider })).status, 403);
+});
+
+test('staff attendance preserves roster scope, atomic validation, dates, summaries and register updates', async () => {
+  const peer = crypto.randomUUID();
+  const pupil = crypto.randomUUID();
+  const date = '2025-02-03';
+  await db.batch([
+    db.prepare("INSERT INTO users (id,username,fullName,role,passwordHash,updatedAt) VALUES (?, 'staff-register','Staff Fixture','TEACHER',?,datetime('now'))").bind(peer, hash),
+    db.prepare("INSERT INTO users (id,username,fullName,role,passwordHash,updatedAt) VALUES (?, 'pupil-register','Pupil Fixture','STUDENT',?,datetime('now'))").bind(pupil, hash),
+  ]);
+  const admin = await access('admin-one');
+  const supervisor = await access('supervisor-one');
+  const teacher = await access('teacher-one');
+  const uri = '/staff-attendance';
+  const sheet = uri + '/sheet?date=' + date + '&role=TEACHER';
+  assert.equal((await request(sheet, { token: teacher })).status, 403);
+  const initial = await request(sheet, { token: supervisor });
+  assert.equal(initial.status, 200, JSON.stringify(initial.data));
+  assert.ok(initial.data.staff.some(row => row.id === peer));
+  assert.equal(initial.data.staff.some(row => row.id === pupil), false);
+  assert.equal(initial.data.canSubmit, true);
+  const record = (entries, token = admin) => request(uri, { token, method: 'POST', body: { date, entries } });
+  assert.equal((await record([{ userId: peer, status: 'PRESENT' }], supervisor)).status, 403);
+  assert.equal((await record([{ userId: peer, status: 'PRESENT' }, { userId: pupil, status: 'ABSENT' }])).status, 400);
+  assert.equal((await request(sheet, { token: admin })).data.canSubmit, true);
+  const accepted = await record([{ userId: peer, status: 'EXCUSED', note: 'Appointment' }]);
+  assert.equal(accepted.status, 201, JSON.stringify(accepted.data));
+  assert.equal((await request(sheet, { token: admin })).data.staff.find(row => row.id === peer).attendance.note, 'Appointment');
+  assert.equal((await record([{ userId: peer, status: 'PRESENT', note: 'Ignored' }])).status, 201);
+  const listed = await request(uri + '?role=TEACHER&status=PRESENT&userId=' + peer, { token: supervisor });
+  assert.equal(listed.data.data[0].date, '2025-02-03T00:00:00.000Z');
+  assert.equal(listed.data.data[0].note, null);
+  assert.equal((await request(uri + '/history?role=TEACHER', { token: supervisor })).data.data[0].attendanceRate, 100);
+  assert.equal((await request(uri + '/history/' + date, { token: supervisor })).data.records[0].recordedBy.id, 'admin-one');
+  const summary = await request(uri + '/summary?from=' + date + '&role=TEACHER', { token: supervisor });
+  assert.equal(summary.data.find(row => row.id === peer).present, 1);
+  assert.equal((await request(uri + '/sheet?date=2025-02-31', { token: admin })).status, 400);
+});
+
+test('hadith catalogue requires an authenticated reader and validates administrator submissions', async () => {
+  const admin = await access('admin-one');
+  const student = await access('student-one');
+  const body = { group: 'manners', title: ' Fixture ', quote: 'Fixture text', narrator: 'Fixture narrator', source: 'Fixture source', meaning: 'Fixture meaning' };
+  assert.equal((await request('/hadiths')).status, 401);
+  assert.equal((await request('/hadiths', { token: student, method: 'POST', body })).status, 403);
+  assert.equal((await request('/hadiths', { token: admin, method: 'POST', body: { ...body, group: 'invalid' } })).status, 400);
+  const result = await request('/hadiths', { token: admin, method: 'POST', body });
+  assert.equal(result.status, 201, JSON.stringify(result.data));
+  assert.equal(result.data.title, 'Fixture');
+  assert.equal((await request('/hadiths', { token: student })).data[0].id, result.data.id);
 });

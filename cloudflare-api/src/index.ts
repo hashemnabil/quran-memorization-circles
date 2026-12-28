@@ -1,6 +1,8 @@
 import { chat } from './routes/chat.ts';
 import { settings } from './routes/settings.ts';
 import { plans } from './routes/memorization-plans.ts';
+import { staffAttendance } from './routes/staff-attendance.ts';
+import { hadiths } from './routes/hadiths.ts';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
@@ -53,6 +55,8 @@ app.route('/api/dashboard', dashboard);
 app.route('/api/courses', courses);
 app.route('/api/circles', circles);
 app.route('/api/attendance', attendance);
+app.route('/api/staff-attendance', staffAttendance);
+app.route('/api/hadiths', hadiths);
 app.route('/api/announcements', announcements);
 app.route('/api/school-admissions', admissions);
 app.route('/api/school-content', schoolContent);

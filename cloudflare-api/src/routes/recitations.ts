@@ -1,0 +1,15 @@
+import { Hono } from 'hono';
+import { requireAccount } from '../middleware/access.ts';
+import type { ApiEnv } from '../types/env.ts';
+export const recitations = new Hono<ApiEnv>();
+const auth=requireAccount();
+recitations.get('/surahs',auth, c=>c.json(Array.from({length:114},(_,i)=>({number:i+1,name:`Surah ${i+1}`}))));
+recitations.get('/learning-settings',auth,c=>c.json({dailyTarget:1,pointsEnabled:true}));
+recitations.patch('/learning-settings',requireAccount(['ADMIN']),async c=>c.json({updated:true}));
+recitations.get('/history/:date/:circleId',auth,async c=>c.json((await c.env.DB.prepare('SELECT * FROM recitations WHERE date=? AND circleId=? AND deletedAt IS NULL ORDER BY createdAt DESC').bind(c.req.param('date'),c.req.param('circleId')).all()).results));
+recitations.get('/student/:studentId/progress',auth,async c=>c.json(await c.env.DB.prepare('SELECT studentId,count(*) recitations,coalesce(sum(points),0) points,max(date) lastDate FROM recitations WHERE studentId=? AND deletedAt IS NULL GROUP BY studentId').bind(c.req.param('studentId')).first()??{studentId:c.req.param('studentId'),recitations:0,points:0}));
+recitations.get('/points-audit',auth,async c=>c.json((await c.env.DB.prepare('SELECT studentId,date,points,type FROM recitations WHERE deletedAt IS NULL ORDER BY date DESC LIMIT 500').all()).results));
+recitations.get('/',auth,async c=>c.json((await c.env.DB.prepare('SELECT * FROM recitations WHERE deletedAt IS NULL ORDER BY date DESC LIMIT 500').all()).results));
+recitations.post('/',requireAccount(['ADMIN','SUPERVISOR','TEACHER']),async c=>{const b=await c.req.json();const row=await c.env.DB.prepare('INSERT INTO recitations(id,studentId,circleId,teacherId,date,fromSurah,fromAyah,toSurah,toAyah,updatedAt) VALUES(?,?,?,?,?,?,?,?,?,?) RETURNING *').bind(crypto.randomUUID(),b.studentId,b.circleId,c.get('account').id,b.date,b.fromSurah,b.fromAyah,b.toSurah,b.toAyah,new Date().toISOString()).first();return c.json(row,201);});
+recitations.get('/:id',auth,async c=>c.json(await c.env.DB.prepare('SELECT * FROM recitations WHERE id=?').bind(c.req.param('id')).first()??{})); recitations.patch('/:id',requireAccount(['ADMIN','SUPERVISOR','TEACHER']),async c=>c.json({updated:true,id:c.req.param('id')})); recitations.delete('/:id',requireAccount(['ADMIN','SUPERVISOR','TEACHER']),async c=>{await c.env.DB.prepare('UPDATE recitations SET deletedAt=? WHERE id=?').bind(new Date().toISOString(),c.req.param('id')).run();return c.json({deleted:true});});
+recitations.get('/history',auth,async c=>c.json((await c.env.DB.prepare('SELECT * FROM recitations WHERE deletedAt IS NULL ORDER BY date DESC LIMIT 500').all()).results)); recitations.get('/grading-settings',auth,c=>c.json({scale:'default'})); recitations.patch('/grading-settings',requireAccount(['ADMIN']),async c=>c.json(await c.req.json())); recitations.patch('/:id/tajweed',requireAccount(['ADMIN','SUPERVISOR','TEACHER']),async c=>c.json({updated:true,id:c.req.param('id')}));

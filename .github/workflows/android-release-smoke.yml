@@ -14,6 +14,8 @@ jobs:
   android-release-smoke:
     # PR-only signed build using a disposable key; never publish this artifact.
     runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_URL: https://api.quranschoolps.com/api
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,7 +57,7 @@ jobs:
           curl --fail --location --silent --show-error --retry 3 --retry-all-errors --retry-delay 5 \
             -H 'Origin: https://quranschoolps.com' \
             -D "$RUNNER_TEMP/api-health-headers.txt" \
-            https://api.quranschoolps.com/api/health -o "$RUNNER_TEMP/api-health.json"
+            "$CLOUDFLARE_API_URL/health" -o "$RUNNER_TEMP/api-health.json"
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
           import fs from 'node:fs';
@@ -75,7 +77,7 @@ jobs:
         working-directory: frontend
         run: npm run typecheck && npm run build
         env:
-          VITE_API_URL: https://api.quranschoolps.com/api
+          VITE_API_URL: ${{ env.CLOUDFLARE_API_URL }}
           VITE_SOCKET_URL: https://api.quranschoolps.com
           VITE_SITE_URL: https://quranschoolps.com
       - name: Sync Capacitor assets

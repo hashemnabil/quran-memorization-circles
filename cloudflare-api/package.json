@@ -18,6 +18,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4",
+    "@types/pg": "^8.23.1",
     "miniflare": "^5.20261217.1",
     "typescript": "^5.9",
     "wrangler": "^4"
@@ -25,6 +26,7 @@
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
-    "hono": "^4"
+    "hono": "^4",
+    "pg": "^8.16.3"
   }
 }

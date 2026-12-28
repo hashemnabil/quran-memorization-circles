@@ -8,6 +8,10 @@ binding = "DB"
 database_name = "quran-api-staging"
 database_id = "14b6099c-4402-4c38-bd97-1c0ce299b6bb"
 
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "8b87e79cc85f412d8cfa0c3d5a3249bf"
+
 [vars]
 REALTIME_ENABLED = "false"
 PUSH_ENABLED = "false"

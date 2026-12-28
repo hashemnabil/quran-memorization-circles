@@ -40,6 +40,7 @@ import { health } from './routes/health.ts';
 import { push } from './routes/push.ts';
 import { legacySync, syncScope, syncWatermark } from './routes/sync-scope.ts';
 import { users } from './routes/users.ts';
+import { healthDb } from './routes/health-db.ts';
 import type { ApiEnv } from './types/env.ts';
 
 const app = new Hono<ApiEnv>({ strict: false });
@@ -64,6 +65,7 @@ app.onError((error, context) => {
   return context.json({ statusCode: status, message, path: context.req.path, timestamp: new Date().toISOString() }, status);
 });
 app.route('/api/health', health);
+app.route('/api/health/db', healthDb);
 app.route('/api/school-cms', schoolCms);
 app.route('/api/school-donations', schoolDonations);
 app.route('/api/preparations', preparations);

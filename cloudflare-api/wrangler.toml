@@ -1,6 +1,7 @@
 name = "quran-api-staging"
 main = "src/worker.ts"
 compatibility_date = "2026-12-27"
+compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
 [[d1_databases]]

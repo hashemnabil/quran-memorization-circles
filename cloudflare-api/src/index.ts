@@ -12,6 +12,7 @@ import { preparations, profileReviews, moderation } from './routes/reviews-prepa
 import { recitations } from './routes/recitations.ts';
 import { exams } from './routes/exams.ts';
 import { reports } from './routes/reports.ts';
+import { schedules } from './routes/schedules.ts';
 import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
@@ -63,6 +64,7 @@ app.route('/api/moderation', moderation);
 app.route('/api/recitations', recitations);
 app.route('/api/exams', exams);
 app.route('/api/reports', reports);
+app.route('/api/schedules', schedules);
 app.route('/api/community', community);
 app.route('/api/meetings', meetings);
 app.route('/api/examCommittees', examCommittees);

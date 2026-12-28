@@ -1,0 +1,17 @@
+name = "quran-api-staging-preview"
+main = "src/worker.ts"
+compatibility_date = "2026-12-27"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "quran-api-staging"
+database_id = "14b6099c-4402-4c38-bd97-1c0ce299b6bb"
+
+[vars]
+REALTIME_ENABLED = "false"
+PUSH_ENABLED = "false"
+
+[[routes]]
+pattern = "api.quranschoolps.com/*"
+zone_name = "quranschoolps.com"

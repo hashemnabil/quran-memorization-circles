@@ -26,6 +26,8 @@ export default function LoginPage() {
   const location = useLocation();
   const [passwordRequestOpen, setPasswordRequestOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(() => new URLSearchParams(window.location.search).get('support') === '1');
+  const activeUser = useAuthStore((state) => state.user);
+  const authStatus = useAuthStore((state) => state.status);
 
   const { data: settings } = useQuery({
     queryKey: ['settings', 'public'],
@@ -67,7 +69,9 @@ export default function LoginPage() {
         </header>
         <section className="school-login-content" aria-label="تسجيل الدخول">
           <h2 className="school-login-title"><IconUser size={20} aria-hidden="true" /> تسجيل الدخول</h2>
-          <CredentialsStep onAuthenticated={onAuthenticated} />
+          {authStatus === 'authenticated' && activeUser
+            ? <AuthenticatedSessionStep user={activeUser} onContinue={() => navigate('/app', { replace: true })} />
+            : <CredentialsStep onAuthenticated={onAuthenticated} />}
           <button type="button" className="school-login-reset" onClick={() => setPasswordRequestOpen(true)}>طلب تغيير كلمة المرور</button>
         </section>
         <div className="school-login-ornament" aria-hidden="true"><span /></div>
@@ -83,11 +87,31 @@ export default function LoginPage() {
   );
 }
 
+function AuthenticatedSessionStep({ user, onContinue }: { user: AuthUser; onContinue: () => void }) {
+  const logout = useAuthStore((state) => state.logout);
+  const [switching, setSwitching] = useState(false);
+  return (
+    <div className="school-login-session" role="status">
+      <p className="school-login-session-label">أنت مسجل الدخول باسم</p>
+      <strong className="school-login-session-username" dir="ltr">{user.username}</strong>
+      <p className="school-login-session-hint">يمكنك متابعة العمل من لوحة التحكم.</p>
+      <Button type="button" onClick={onContinue} className="school-login-action school-login-submit">
+        الدخول إلى لوحة التحكم
+      </Button>
+      <button type="button" className="school-login-edit" disabled={switching}
+        onClick={async () => { setSwitching(true); try { await logout(); } finally { setSwitching(false); } }}>
+        تسجيل الدخول بحساب آخر
+      </button>
+    </div>
+  );
+}
+
 function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser) => void }) {
   const login = useAuthStore((s) => s.login);
   const [rememberUsername, setRememberUsername] = useState(() => {
     try { return localStorage.getItem('qc.rememberUsername') !== '0'; } catch { return true; }
   });
+  const savedUsername = (() => { try { return localStorage.getItem('qc.savedUsername') || ''; } catch { return ''; } })();
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const loginInFlight = useRef(false);
@@ -189,7 +213,7 @@ function CredentialsStep({ onAuthenticated }: { onAuthenticated: (user: AuthUser
         <div className="school-login-entry">
           <input id="video-login-username" ref={usernameRef} className="input" type="text"
             hidden={step !== 'username'} autoComplete="username" autoCapitalize="none" spellCheck={false} enterKeyHint="next" dir="ltr"
-            defaultValue="" onChange={() => setError(undefined)} onKeyDown={keyAction}
+            defaultValue={savedUsername} onChange={() => setError(undefined)} onKeyDown={keyAction}
             aria-invalid={error?.field === 'username'} aria-describedby={error?.field === 'username' ? 'login-error' : undefined} />
           <input id="video-login-password" ref={passwordRef} className="input" type={showPassword ? 'text' : 'password'}
             hidden={step !== 'password'} autoComplete="current-password" enterKeyHint="done" dir="ltr"

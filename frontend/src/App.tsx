@@ -21,7 +21,7 @@ import { startHeartbeat } from '@/lib/session';
 import { queryClient } from '@/lib/queryClient';
 import { persistQueryCache, restoreQueryCache } from '@/lib/offline/queryCache';
 import AppLayout from '@/components/layout/AppLayout';
-import { RedirectIfAuthenticated, RequireAuth, RequireRole } from '@/components/RouteGuards';
+import { RequireAuth, RequireRole } from '@/components/RouteGuards';
 
 import LoginPage from '@/pages/LoginPage';
 const FounderPage = lazy(() => import('@/pages/FounderPage'));
@@ -141,7 +141,7 @@ function SchoolApplication() {
       <Route path="/account-deletion" element={<AccountDeletionPage />} />
       <Route path="/register" element={<RegistryLoginPage />} />
       <Route path="/register/data" element={<RegistryDataPage />} />
-      <Route path="/login" element={<RedirectIfAuthenticated><LoginPage /></RedirectIfAuthenticated>} />
+      <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route path="founder" element={<RequireRole roles={['FOUNDER']}><FounderPage /></RequireRole>} />
         <Route path="founder/users" element={<RequireRole roles={['FOUNDER']}><UsersPage /></RequireRole>} />

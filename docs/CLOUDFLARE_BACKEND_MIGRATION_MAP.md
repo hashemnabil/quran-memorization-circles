@@ -235,19 +235,19 @@ Access lists decorator metadata. Per-record policies and inline checks require s
 | GET | /api/recitations/points-audit | Roles(Role.ADMIN, Role.SUPERVISOR, Role.TEACHER, Role.STUDENT) / Roles(Role.ADMIN) | recitations, surah_completions, students, circles, circle_teachers, school_settings, users, refresh_tokens | Local | Hono + D1 | recitations/recitations.controller.ts#pointsAudit |
 | GET | /api/recitations/student/:studentId/progress | Roles(Role.ADMIN, Role.SUPERVISOR, Role.TEACHER, Role.STUDENT) | recitations, surah_completions, students, circles, circle_teachers, school_settings, users, refresh_tokens | Local | Hono + D1 | recitations/recitations.controller.ts#progress |
 | GET | /api/recitations/surahs | Roles(Role.ADMIN, Role.SUPERVISOR, Role.TEACHER, Role.STUDENT) | recitations, surah_completions, students, circles, circle_teachers, school_settings, users, refresh_tokens | Local | Hono + D1 | recitations/recitations.controller.ts#surahs |
-| POST | /api/registry/access | Public() | registry_users | Pending | Worker route + service | registry/registry.controller.ts#access |
-| GET | /api/registry/admin/export | Roles(Role.ADMIN) | registry_users | Pending | Worker route + service | registry/registry.controller.ts#export |
-| POST | /api/registry/admin/import | Roles(Role.ADMIN) | registry_users | Pending | Worker route + service | registry/registry.controller.ts#import |
-| GET | /api/registry/admin/stats | Roles(Role.ADMIN) | registry_users | Pending | Worker route + service | registry/registry.controller.ts#stats |
-| GET | /api/registry/admin/template | Roles(Role.ADMIN) | registry_users | Pending | Worker route + service | registry/registry.controller.ts#template |
-| GET | /api/registry/admin/users | Roles(Role.ADMIN) | registry_users | Pending | Worker route + service | registry/registry.controller.ts#users |
-| DELETE | /api/registry/admin/users/:id | Roles(Role.ADMIN) | registry_users | Pending | Worker route + service | registry/registry.controller.ts#remove |
-| GET | /api/registry/admin/users/:id | Roles(Role.ADMIN) | registry_users | Pending | Worker route + service | registry/registry.controller.ts#adminGet |
-| PATCH | /api/registry/admin/users/:id | Roles(Role.ADMIN) | registry_users | Pending | Worker route + service | registry/registry.controller.ts#adminUpdate |
-| PATCH | /api/registry/admin/users/:id/active | Roles(Role.ADMIN) | registry_users | Pending | Worker route + service | registry/registry.controller.ts#active |
-| POST | /api/registry/admin/users/:id/invitation | Roles(Role.ADMIN) | registry_users | Pending | Worker route + service | registry/registry.controller.ts#invitation |
-| GET | /api/registry/me | Public() | registry_users | Pending | Worker route + service | registry/registry.controller.ts#me |
-| PATCH | /api/registry/me | Public() | registry_users | Pending | Worker route + service | registry/registry.controller.ts#update |
+| POST | /api/registry/access | Public() | registry_users, users, refresh_tokens | Local | Hono + D1 | registry/registry.controller.ts#access |
+| GET | /api/registry/admin/export | Roles(Role.ADMIN) | registry_users, users, refresh_tokens | Local | Hono + D1 | registry/registry.controller.ts#export |
+| POST | /api/registry/admin/import | Roles(Role.ADMIN) | registry_users, users, refresh_tokens | Local | Hono + D1 | registry/registry.controller.ts#import |
+| GET | /api/registry/admin/stats | Roles(Role.ADMIN) | registry_users, users, refresh_tokens | Local | Hono + D1 | registry/registry.controller.ts#stats |
+| GET | /api/registry/admin/template | Roles(Role.ADMIN) | registry_users, users, refresh_tokens | Local | Hono + D1 | registry/registry.controller.ts#template |
+| GET | /api/registry/admin/users | Roles(Role.ADMIN) | registry_users, users, refresh_tokens | Local | Hono + D1 | registry/registry.controller.ts#users |
+| DELETE | /api/registry/admin/users/:id | Roles(Role.ADMIN) | registry_users, users, refresh_tokens | Local | Hono + D1 | registry/registry.controller.ts#remove |
+| GET | /api/registry/admin/users/:id | Roles(Role.ADMIN) | registry_users, users, refresh_tokens | Local | Hono + D1 | registry/registry.controller.ts#adminGet |
+| PATCH | /api/registry/admin/users/:id | Roles(Role.ADMIN) | registry_users, users, refresh_tokens | Local | Hono + D1 | registry/registry.controller.ts#adminUpdate |
+| PATCH | /api/registry/admin/users/:id/active | Roles(Role.ADMIN) | registry_users, users, refresh_tokens | Local | Hono + D1 | registry/registry.controller.ts#active |
+| POST | /api/registry/admin/users/:id/invitation | Roles(Role.ADMIN) | registry_users, users, refresh_tokens | Local | Hono + D1 | registry/registry.controller.ts#invitation |
+| GET | /api/registry/me | Public() | registry_users, users, refresh_tokens | Local | Hono + D1 | registry/registry.controller.ts#me |
+| PATCH | /api/registry/me | Public() | registry_users, users, refresh_tokens | Local | Hono + D1 | registry/registry.controller.ts#update |
 | GET | /api/reports | Roles(Role.ADMIN) | attendance, circles, course_attendance, course_enrollments, courses, exams, recitations, students, users, refresh_tokens | Local | Hono + D1 | reports/reports.controller.ts#getReport |
 | GET | /api/reports/export | Roles(Role.ADMIN) | attendance, circles, course_attendance, course_enrollments, courses, exams, recitations, students, users, refresh_tokens | Local | Hono + D1 | reports/reports.controller.ts#export |
 | GET | /api/schedules/duties | Roles(Role.ADMIN, Role.SUPERVISOR, Role.TEACHER) | media_plans, notifications, teacher_duties, teacher_duty_assignments, users, refresh_tokens | Local | Hono + D1 | schedules/schedules.controller.ts#duties |

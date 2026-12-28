@@ -110,3 +110,135 @@ nav.cms-menu { display: block; padding: 8px; }
   .school-number-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .school-about-intro { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* Ridwan-inspired public identity layer for Abdullah Bin Omar School */
+.school-public,
+[data-school-route="home"] {
+  --ridwan-ink: #123f3c;
+  --ridwan-ink-soft: #315f59;
+  --ridwan-gold: #c8a66a;
+  --ridwan-cream: #fbf8f0;
+  --ridwan-line: #e6e1d5;
+}
+.school-public .hero,
+.school-public .school-hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(200,166,106,.16), transparent 28rem),
+    linear-gradient(135deg, var(--ridwan-cream), #fff);
+}
+.school-public .hero::after,
+.school-public .school-hero::after {
+  content: "";
+  position: absolute;
+  width: 22rem;
+  height: 22rem;
+  border: 1px solid rgba(200,166,106,.26);
+  border-radius: 50%;
+  inset-inline-end: -9rem;
+  bottom: -11rem;
+  pointer-events: none;
+}
+.school-public .hero h1,
+.school-public .school-hero h1 {
+  color: var(--ridwan-ink);
+  letter-spacing: -.025em;
+}
+.school-public .hero-copy,
+.school-public .school-hero-copy {
+  max-width: 42rem;
+}
+.school-public .section-title h2,
+.school-public .section h2 {
+  color: var(--ridwan-ink);
+}
+.school-public .section-title {
+  position: relative;
+  padding-bottom: .75rem;
+}
+.school-public .section-title::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: 0;
+  width: 3.5rem;
+  height: 2px;
+  background: var(--ridwan-gold);
+}
+.school-public .card,
+.school-public .box,
+.school-public .quick > * {
+  border-color: var(--ridwan-line);
+  border-radius: 1rem;
+  box-shadow: 0 14px 35px rgba(18,63,60,.07);
+}
+.school-public .card:hover,
+.school-public .quick > a:hover,
+.school-public .quick > button:hover {
+  border-color: var(--ridwan-gold);
+  box-shadow: 0 18px 42px rgba(18,63,60,.13);
+  transform: translateY(-5px);
+}
+.school-public .btn.primary,
+.school-public .btn.gold {
+  background: var(--ridwan-gold);
+  border-color: var(--ridwan-gold);
+  color: var(--ridwan-ink);
+  font-weight: 800;
+}
+.school-public .btn.outline {
+  border-color: var(--ridwan-ink);
+  color: var(--ridwan-ink);
+}
+.school-public .btn.outline:hover {
+  background: var(--ridwan-ink);
+  color: #fff;
+}
+.school-public .metricsgrid,
+.school-public .school-number-grid {
+  padding-block: 1rem;
+}
+.school-public .metricsgrid > *,
+.school-public .school-number {
+  text-align: center;
+}
+.school-public .metricsgrid strong,
+.school-public .school-number strong {
+  color: var(--ridwan-ink);
+  font-variant-numeric: tabular-nums;
+}
+.school-public .footer,
+.school-public .school-footer {
+  background: var(--ridwan-ink);
+}
+.school-public .footer a:hover,
+.school-public .school-footer a:hover {
+  color: var(--ridwan-gold);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .school-public .card,
+  .school-public .box,
+  .school-public .quick > *,
+  .school-public .section-title {
+    transition: transform .28s ease, box-shadow .28s ease, border-color .28s ease;
+  }
+  .school-public .hero-copy,
+  .school-public .school-hero-copy {
+    animation: ridwanFadeUp .7s cubic-bezier(.22,.61,.36,1) both;
+  }
+}
+@keyframes ridwanFadeUp {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 680px) {
+  .school-public .hero,
+  .school-public .school-hero {
+    padding-block: 2.5rem;
+  }
+  .school-public .section-title {
+    gap: .75rem;
+  }
+}

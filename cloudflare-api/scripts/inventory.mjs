@@ -64,6 +64,8 @@ for (const source of sources.values()) {
         const sourceHandler = file + '#' + member.name.getText();
         const readiness = route === '/api/health' && name(handler) === 'Get';
         const academicTables = [
+          [/^\/api\/attendance\/(?:absence-permissions|summons)$/, ['Get', 'Post'], 'absence_permission_requests, guardian_summons, students, users, notifications, activity_logs, refresh_tokens'],
+          [/^\/api\/attendance\/absence-permissions\/:id\/(?:approve|reject)$/, ['Patch'], 'absence_permission_requests, attendance, staff_attendance, students, users, notifications, activity_logs, refresh_tokens'],
           [/^\/api\/attendance\/(?:offline-bundle|sheet|history(?:\/:date\/:circleId)?|circle\/:circleId\/summary)$/, ['Get'], 'attendance, students, circles, circle_teachers, users, teacher_profiles, refresh_tokens'],
           [/^\/api\/settings(?:\/(?:public|donations))?$/, ['Get', 'Patch'], 'school_settings, activity_logs, users, teacher_profiles, refresh_tokens'],
           [/^\/api\/settings\/logo$/, ['Post', 'Delete'], 'school_settings, activity_logs, users, teacher_profiles, refresh_tokens; R2'],

@@ -989,3 +989,47 @@ test('attendance bundle, sheet, history, detail and summary preserve register sc
   assert.equal(summary.data.find(row => row.id === 'read-second').attendanceRate, 100);
   assert.equal((await call('/circle/read-b/summary')).status, 403);
 });
+
+test('absence approvals and guardian summons enforce scopes and persist records atomically', async () => {
+  const now = new Date().toISOString();
+  const from = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  const end = new Date(Date.now() + 172800000).toISOString().slice(0, 10);
+  const later = new Date(Date.now() + 345600000).toISOString().slice(0, 10);
+  await db.batch([
+    db.prepare("INSERT INTO circles (id,code,name,updatedAt) VALUES ('absence-circle','ABS','Absence',?)").bind(now),
+    db.prepare("INSERT INTO students (id,code,fullName,circleId,userId,updatedAt) VALUES ('absence-student','ABS-1','Student','absence-circle','student-one',?)").bind(now),
+  ]);
+  const student = await access('student-one');
+  const teacher = await access('teacher-one');
+  const admin = await access('admin-one');
+  const uri = '/attendance/absence-permissions';
+  const apply = (token, date, endDate) => request(uri, { method: 'POST', token, body: { date, endDate, reason: 'Fixture leave' } });
+  const applications = await Promise.all([apply(student, from, end), apply(student, from, end)]);
+  assert.deepEqual(applications.map(row => row.status).sort(), [201, 409]);
+  const id = applications.find(row => row.status === 201).data.id;
+  assert.deepEqual((await request(uri, { token: teacher })).data, []);
+  assert.equal((await request(uri, { token: admin })).data[0].student.id, 'absence-student');
+  const approve = uri + '/' + id + '/approve';
+  assert.equal((await request(approve, { method: 'PATCH', token: teacher })).status, 403);
+  const decisions = await Promise.all([request(approve, { method: 'PATCH', token: admin }), request(approve, { method: 'PATCH', token: admin })]);
+  assert.deepEqual(decisions.map(row => row.status).sort(), [200, 409]);
+  assert.deepEqual((await db.prepare("SELECT date,status FROM attendance WHERE studentId='absence-student' ORDER BY date").all()).results,
+    [{ date: from, status: 'EXCUSED' }, { date: end, status: 'EXCUSED' }]);
+  const staff = await apply(teacher, from, end);
+  assert.equal(staff.status, 201, JSON.stringify(staff.data));
+  await db.prepare("INSERT INTO staff_attendance (id,userId,date,status,recordedById,updatedAt) VALUES ('overlap','teacher-one',?,'PRESENT','admin-one',?)").bind(end, now).run();
+  assert.equal((await request(uri + '/' + staff.data.id + '/approve', { method: 'PATCH', token: admin })).status, 409);
+  assert.equal(await db.prepare("SELECT count(*) AS n FROM staff_attendance WHERE userId='teacher-one'").first('n'), 1);
+  assert.equal((await request(uri + '/' + staff.data.id + '/reject', { method: 'PATCH', token: admin, body: { decisionNote: '  rejected  ' } })).data.decisionNote, 'rejected');
+  const staffLater = await apply(teacher, later);
+  assert.equal((await request(uri + '/' + staffLater.data.id + '/approve', { method: 'PATCH', token: admin })).status, 200);
+  assert.equal(await db.prepare("SELECT status FROM staff_attendance WHERE userId='teacher-one' AND date=?").bind(later).first('status'), 'EXCUSED');
+  const summons = '/attendance/summons';
+  assert.equal((await request(summons, { token: teacher })).status, 403);
+  const result = await request(summons, { method: 'POST', token: admin, body: { studentId: 'absence-student', title: 'Meeting', body: 'Please attend.' } });
+  assert.equal(result.status, 201, JSON.stringify(result.data));
+  assert.equal(result.data.channel, 'APP');
+  assert.equal((await request(summons, { token: admin })).data[0].student.code, 'ABS-1');
+  const notifications = (await request('/notifications', { token: student })).data.data;
+  assert.ok(notifications.some(row => row.data.guardianSummonsId === result.data.id));
+});

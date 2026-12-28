@@ -1,4 +1,5 @@
 import { attendanceBundle, attendanceSheet, attendanceHistory, attendanceHistoryDetail, attendanceCircleSummary } from '../repositories/attendance-history.ts';
+import { createAbsence, createSummons, decideAbsence, listAbsence, listSummons } from '../repositories/absence-permissions.ts';
 import { Hono } from 'hono';
 import { requireAccount } from '../middleware/access.ts';
 import { pageOptions, pageResult, type Scalar } from '../repositories/query.ts';
@@ -91,6 +92,29 @@ attendance.post('/', writeAccess, bodyLimit({ maxSize: 262144 }), async c => {
   const { notices, ...result } = await recordCircleAttendance(c.env.DB, c.get('account'), await jsonBody(c.req.raw));
   deliverNotices(c, notices);
   return c.json(result, 201);
+});
+const absenceAccess = requireAccount(['ADMIN', 'SUPERVISOR', 'TEACHER', 'STUDENT', 'SUPPORT', 'EXAM_COMMITTEE']);
+const admin = requireAccount(['ADMIN']);
+const smallBody = bodyLimit({ maxSize: 65536 });
+attendance.get('/absence-permissions', absenceAccess, async c => c.json(await listAbsence(c.env.DB, c.get('account'))));
+attendance.post('/absence-permissions', absenceAccess, smallBody, async c => {
+  const { value, notices } = await createAbsence(c.env.DB, c.get('account'), await jsonBody(c.req.raw));
+  deliverNotices(c, notices);
+  return c.json(value, 201);
+});
+for (const decision of ['approve', 'reject'] as const) {
+  attendance.patch('/absence-permissions/:id/' + decision, admin, smallBody, async c => {
+    const { value, notices } = await decideAbsence(c.env.DB, c.get('account'), c.req.param('id')!, decision === 'approve',
+      c.req.header('Content-Type') ? await jsonBody(c.req.raw) : {});
+    deliverNotices(c, notices);
+    return c.json(value);
+  });
+}
+attendance.get('/summons', admin, async c => c.json(await listSummons(c.env.DB)));
+attendance.post('/summons', admin, smallBody, async c => {
+  const { value, notices } = await createSummons(c.env.DB, c.get('account'), await jsonBody(c.req.raw));
+  deliverNotices(c, notices);
+  return c.json(value, 201);
 });
 attendance.patch('/:id', writeAccess, bodyLimit({ maxSize: 8192 }), async c => {
   const { notices, ...result } = await correctCircleAttendance(c.env.DB, c.get('account'), c.req.param('id'), await jsonBody(c.req.raw));

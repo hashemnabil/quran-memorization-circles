@@ -248,8 +248,8 @@ Access lists decorator metadata. Per-record policies and inline checks require s
 | POST | /api/registry/admin/users/:id/invitation | Roles(Role.ADMIN) | registry_users | Pending | Worker route + service | registry/registry.controller.ts#invitation |
 | GET | /api/registry/me | Public() | registry_users | Pending | Worker route + service | registry/registry.controller.ts#me |
 | PATCH | /api/registry/me | Public() | registry_users | Pending | Worker route + service | registry/registry.controller.ts#update |
-| GET | /api/reports | Roles(Role.ADMIN) | attendance, circles, course_attendance, course_enrollments, courses, exams, recitations, students | Pending | Worker route + service | reports/reports.controller.ts#getReport |
-| GET | /api/reports/export | Roles(Role.ADMIN) | attendance, circles, course_attendance, course_enrollments, courses, exams, recitations, students | Pending | Worker route + service | reports/reports.controller.ts#export |
+| GET | /api/reports | Roles(Role.ADMIN) | attendance, circles, course_attendance, course_enrollments, courses, exams, recitations, students, users, refresh_tokens | Local | Hono + D1 | reports/reports.controller.ts#getReport |
+| GET | /api/reports/export | Roles(Role.ADMIN) | attendance, circles, course_attendance, course_enrollments, courses, exams, recitations, students, users, refresh_tokens | Local | Hono + D1 | reports/reports.controller.ts#export |
 | GET | /api/schedules/duties | Roles(Role.ADMIN, Role.SUPERVISOR, Role.TEACHER) | media_plans, notifications, teacher_duties, teacher_duty_assignments, users | Pending | Worker route + service | schedules/schedules.controller.ts#duties |
 | POST | /api/schedules/duties | Roles(Role.ADMIN) | media_plans, notifications, teacher_duties, teacher_duty_assignments, users | Pending | Worker route + service | schedules/schedules.controller.ts#createDuty |
 | DELETE | /api/schedules/duties/:id | Roles(Role.ADMIN) | media_plans, notifications, teacher_duties, teacher_duty_assignments, users | Pending | Worker route + service | schedules/schedules.controller.ts#deleteDuty |

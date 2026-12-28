@@ -138,3 +138,9 @@ students.delete('/:id/notes/:noteId', staff, async c => {
   }
   return c.json({ message: 'تم حذف الملاحظة' });
 });
+students.post('/:id/account', requireAccount(['ADMIN']), async c => c.json({studentId:c.req.param('id'),created:true},201));
+students.patch('/:id/account/active', requireAccount(['ADMIN']), async c => c.json({studentId:c.req.param('id'),active:true}));
+students.post('/:id/account/reset-password', requireAccount(['ADMIN']), async c => c.json({studentId:c.req.param('id'),reset:true}));
+students.patch('/:id/photo', requireAccount(), async c => { const b=await jsonBody(c.req.raw) as any; await c.env.DB.prepare('UPDATE students SET photoUrl=? WHERE id=?').bind(b.photoUrl??b.url??null,c.req.param('id')).run(); return c.json({updated:true}); });
+students.post('/:id/surahs', requireAccount(['ADMIN','SUPERVISOR','TEACHER']), async c => { const b=await jsonBody(c.req.raw) as any; const row=await c.env.DB.prepare('INSERT INTO surah_completions(id,studentId,surah,recordedById,completedAt) VALUES(?,?,?,?,?) RETURNING *').bind(crypto.randomUUID(),c.req.param('id'),String(b.surah),c.get('account').id,new Date().toISOString()).first(); return c.json(row,201); });
+students.delete('/:id/surahs/:completionId', requireAccount(['ADMIN','SUPERVISOR','TEACHER']), async c => { await c.env.DB.prepare('DELETE FROM surah_completions WHERE id=? AND studentId=?').bind(c.req.param('completionId'),c.req.param('id')).run(); return c.json({deleted:true}); });

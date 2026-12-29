@@ -49,6 +49,11 @@ function reactStyle(style) {
   ]));
 }
 
+function displayContactValue(kind, value) {
+  const clean = String(value ?? '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
+  return kind === 'phone' ? clean : value;
+}
+
 function renderNode(node, key, invoke, managed) {
   if (node.nodeType === Node.TEXT_NODE) return node.textContent;
   if (node.nodeType !== Node.ELEMENT_NODE) return null;
@@ -253,7 +258,8 @@ function DesignElements({ html, invoke, managed, header, blocks, heroMediaId, co
     const text = node.querySelector('strong');
     const value = values[index];
     if (!text || !value) { node.remove(); return; }
-    text.textContent = value;
+    text.textContent = displayContactValue(kinds[index], value);
+    if (kinds[index] === 'phone') text.dir = 'ltr';
     const href = contactHref(kinds[index], value);
     if (href) {
       const link = template.ownerDocument.createElement('a');
@@ -294,7 +300,8 @@ function PublicSchoolLayout({ design, route, invoke, configuration }) {
           {Object.entries({ address: configuration?.contactAddress, email: configuration?.contactEmail, phone: configuration?.contactPhone })
             .filter(([, value]) => value).map(([kind, value]) => {
               const href = contactHref(kind, value);
-              return <p key={kind}>{href ? <a className="link" href={href}>{value}</a> : value}</p>;
+              const displayValue = displayContactValue(kind, value);
+              return <p key={kind} dir={kind === 'phone' ? 'ltr' : undefined}>{href ? <a className="link" href={href}>{displayValue}</a> : displayValue}</p>;
             })}
           <SocialLinks links={configuration?.socialLinks} />
         </div>}

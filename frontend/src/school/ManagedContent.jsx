@@ -462,7 +462,7 @@ function ContentEditor({ item, collection, pending, save, close }) {
       <label>{staff ? 'المسمى الوظيفي' : stats ? 'اسم الإحصائية' : payment ? 'اسم طريقة الدفع' : kind === 'PROGRAM' ? 'اسم البرنامج' : kind === 'EVENT' ? 'اسم الفعالية' : 'العنوان'}<input name="title" required maxLength={160} defaultValue={item.title} /></label>
       {staff ? <label>عدد العاملين<input name="staffCount" type="number" required min={0} max={100000} defaultValue={item.questions?.staffCount ?? ''} /></label>
         : profile ? <label>نوع المحتوى<select name="category" value={profileType} onChange={event => setProfileType(event.target.value)}>{[...new Set(['التعريف بالمدرسة','الرؤية','الرسالة','الأهداف','القيم',profileType])].map(value => <option key={value}>{value}</option>)}</select></label>
-        : !section && !privacy && <label>{payment ? 'نوع الدفع' : 'التصنيف'}<input name="category" required maxLength={80} defaultValue={item.category} /></label>}
+        : !section && !privacy && <label>{payment ? 'نوع الدفع' : 'التصنيف'}<input name="category" required maxLength={80} defaultValue={item.category ?? collection.category} /></label>}
       {stats && <label>مصدر الرقم<select name="statisticSource" value={statSource} onChange={event => setStatSource(event.target.value)}>
         <option value="">إحصائية يدوية</option>
         <option value="students">الطلاب النشطون المعتمدون</option>

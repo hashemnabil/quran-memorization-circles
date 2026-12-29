@@ -403,4 +403,15 @@ nav.cms-menu { display: block; padding: 8px; }
   #root[data-school-route="home"] .hero-copy h1 {
     font-size: 2.45rem;
   }
+
+  /* Keep the mobile footer compact; the full navigation is already in the menu. */
+  #root[data-school-route] .footer > .wrap > .grid > div:not(:first-child) {
+    display: none;
+  }
+  #root[data-school-route] .footer > .wrap > .grid {
+    grid-template-columns: 1fr;
+  }
+  #root[data-school-route] .footercontacts {
+    margin-top: 1.25rem;
+  }
 }

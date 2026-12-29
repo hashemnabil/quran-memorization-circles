@@ -384,6 +384,13 @@ nav.cms-menu { display: block; padding: 8px; }
 #root[data-school-route] .pagehead .wrap::after {
   display: none !important;
 }
+#root[data-school-route] .eyebrow::before,
+#root[data-school-route] .header,
+#root[data-school-route] .hero-photo,
+#root[data-school-route] nav a.active,
+#root[data-school-route] nav a:hover {
+  border-color: transparent !important;
+}
 #root[data-school-route] .card,
 #root[data-school-route] .box,
 #root[data-school-route] .quick > *,
@@ -433,4 +440,3 @@ nav.cms-menu { display: block; padding: 8px; }
     margin-top: 1.25rem;
   }
 }
-

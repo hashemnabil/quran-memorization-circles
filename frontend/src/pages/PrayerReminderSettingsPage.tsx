@@ -10,6 +10,7 @@ import { obligatoryPrayers, readPrayerPreferences, savePrayerPreferences, type O
 import { refreshPrayerReminders } from '@/lib/prayer-notifications';
 import { androidNotifications, SchoolNotifications, storeImportedAudio, readImportedAudio, type ImportedAudio } from '@/lib/notification-sounds';
 import { PrayerBackButton } from './PrayerTimesPage';
+import { adhanRecordings, adhanRecordingUrl, resolveAdhanSource } from '@/lib/adhan-recordings';
 
 export default function PrayerReminderSettingsPage() {
   const account = useAuthStore(s => s.user!.id);
@@ -34,20 +35,22 @@ export default function PrayerReminderSettingsPage() {
       <p className="prayer-help">الشروق ليس صلاة مفروضة، ولا تُجدول له تذكيرات. التذكيرات معطّلة افتراضيًا حتى تختار تفعيلها.</p>
     </Card><Card title="الأذان عند دخول الوقت"><label className="prayer-check"><input type="checkbox" checked={!!value.adhanEnabled} onChange={event => setValue({ ...value, adhanEnabled: event.target.checked, enabled: event.target.checked || value.enabled })} />تشغيل الأذان عند دخول وقت الصلاة</label>
       <p className="prayer-help">في تطبيق أندرويد، يعمل للأوقات المفعّلة أعلاه، حتى إذا اخترت تذكيراً قبل الصلاة. اقلب الجوال ووجهه للأسفل لإيقاف الأذان الحالي فقط، أو اضغط إيقاف الأذان من الإشعار.</p>
-      <label className="prayer-check">تسجيل الأذان<select className="input max-w-64" aria-label="تسجيل الأذان" disabled={busy} value={libraryId?`library:${libraryId}`:value.adhanSource||'builtin'} onChange={event=>{
+      <label className="prayer-check">تسجيل الأذان<select className="input max-w-64" aria-label="تسجيل الأذان" disabled={busy} value={libraryId?`library:${libraryId}`:resolveAdhanSource(value.adhanSource)} onChange={event=>{
         const selected=event.target.value;
-        if(!selected.startsWith('library:')){setLibraryDraft('');setValue({...value,adhanSource:selected as 'builtin'|'custom'});return;}
+        void notificationPreview.stop('prayer-adhan');
+        if(!selected.startsWith('library:')){setLibraryDraft('');setValue({...value,adhanSource:resolveAdhanSource(selected)});return;}
         const asset=adhanLibrary.assets.find(row=>row.id===selected.slice(8));if(!asset)return;
         setBusy(true);setStatus('');void importLibrarySound(account,'prayer',asset).then(file=>{if(useAuthStore.getState().user?.id!==account)return;setImported(file);setLibraryDraft(asset.id);setValue(current=>({...current,adhanSource:'custom'}));}).catch(error=>setStatus(error instanceof Error?error.message:'تعذر تحميل الأذان')).finally(()=>setBusy(false));
-      }}><option value="builtin">الأذان المضمّن</option><option value="custom">تسجيلي من الجهاز</option>{adhanLibrary.assets.map(asset=><option key={asset.id} value={`library:${asset.id}`}>{asset.title}</option>)}</select></label>
+      }}>{Object.entries(adhanRecordings).map(([id, name]) => <option key={id} value={id}>{name}</option>)}<option value="custom">تسجيلي من الجهاز</option>{adhanLibrary.assets.map(asset=><option key={asset.id} value={`library:${asset.id}`}>{asset.title}</option>)}</select></label>
       <Button className="mt-4" variant="secondary" disabled={busy} onClick={async()=>{try{
         if(previewingAdhan){await notificationPreview.stop('prayer-adhan');return;}
         const asset=adhanLibrary.assets.find(row=>row.id===libraryId);
-        const custom=asset?imported??await importLibrarySound(account,'prayer',asset):value.adhanSource==='custom'?imported??await readImportedAudio(account,'prayer'):undefined;
-        if(value.adhanSource==='custom'&&!custom)throw new Error('اختر تسجيل الأذان أولًا');
-        await notificationPreview.play('prayer-adhan','adhan',custom?.data||'/sounds/adhan.ogg');
+        const source = resolveAdhanSource(value.adhanSource);
+        const custom=asset?imported??await importLibrarySound(account,'prayer',asset):source==='custom'?imported??await readImportedAudio(account,'prayer'):undefined;
+        if (source === 'custom' && !custom) throw new Error('اختر تسجيل الأذان أولًا');
+        const recording = custom?.data ?? (source === 'custom' ? undefined : adhanRecordingUrl(source));
+        if (recording) await notificationPreview.play('prayer-adhan', 'adhan', recording);
       }catch{setStatus('تعذرت معاينة الأذان');}}}>{previewingAdhan?'إيقاف المعاينة':'معاينة الأذان'}</Button>
-      {!libraryId&&value.adhanSource!=='custom'&&<p className="prayer-help">التسجيل المضمّن: <a href="https://commons.wikimedia.org/wiki/File:Azan.ogg" target="_blank" rel="noreferrer" className="underline">Azan — Andrewler</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" className="underline">CC BY-SA 4.0</a>. التسجيل الأصلي دون تعديل.</p>}
     </Card><Card title="أصوات تذكيرات الصلاة"><SoundPicker account={account} scope="prayer" savedToken={savedToken} onImport={file=>{setImported(file);setLibraryDraft('');}} value={value.sound} onChange={sound => setValue({ ...value, sound })} /></Card>
     <Card title="التاريخ الهجري"><label className="prayer-check">تصحيح التقويم المحلي<select className="input max-w-40" value={value.hijriOffset} onChange={e => setValue({ ...value, hijriOffset: Number(e.target.value) })}>{[-2, -1, 0, 1, 2].map(n => <option key={n} value={n}>{n > 0 ? '+' : ''}{n} يوم</option>)}</select></label><p className="prayer-help">تقويم هجري مدني حسابي. التصحيح يغيّر عرض التاريخ فقط.</p></Card>
     <p className="prayer-help">في أندرويد تُجدول التنبيهات محليًا، وقد تتأخر بسبب توفير البطارية وعدم الإزعاج. في الموقع تُحفظ الإعدادات وتُعرض المواقيت فقط؛ لا توجد تذكيرات مضمونة عند إغلاق المتصفح.</p>

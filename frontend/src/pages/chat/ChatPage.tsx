@@ -871,7 +871,7 @@ function GroupSettingsModal({ conversation, canModerate, onClose }: { conversati
     setUploading(true);
     try {
       const form = new FormData(); form.append('file', file);
-      const response = await api.post('/uploads/image', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const response = await api.post('/uploads/group-r2/' + conversation.id, form, { headers: { 'Content-Type': 'multipart/form-data' } });
       setAvatarUrl(response.data.url);
       toast.success('تم رفع الصورة، اضغط حفظ لتطبيقها');
     } catch (error) { toast.error(apiError(error)); } finally { setUploading(false); }

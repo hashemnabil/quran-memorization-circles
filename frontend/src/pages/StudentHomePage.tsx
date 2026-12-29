@@ -1,11 +1,12 @@
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import PrayerCard from '@/components/PrayerCard';
 import HonorRoll, { CircleHonorRoll } from '@/components/HonorRoll';
 import { ErrorState, LoadingState, PageHeader, StatCard } from '@/components/ui';
 import { IconAward, IconBook, IconClipboard, IconTrendUp } from '@/components/ui/Icons';
 import { api } from '@/lib/api';
-import { formatParts } from '@/lib/format';
+import { formatDateTime, formatParts } from '@/lib/format';
+import type { Exam, ExamEligibility } from '@/types';
 import { useAuthStore } from '@/store/auth';
 
 export default function StudentHomePage() {
@@ -14,6 +15,21 @@ export default function StudentHomePage() {
     queryKey: ['student', 'me'],
     enabled: !user?.mustChangePassword,
     queryFn: async () => (await api.get('/students/me')).data,
+  });
+  const exams = useQuery({
+    queryKey: ['student', 'me', 'history'], enabled: Boolean(student.data?.id),
+    queryFn: async () => (await api.get<{ exams: Exam[] }>('/students/me/history')).data,
+  });
+  const eligibility = useQuery({
+    queryKey: ['exams', 'eligibility', student.data?.id], enabled: Boolean(student.data?.id),
+    queryFn: async () => (await api.get<ExamEligibility>(`/exams/eligibility/${student.data.id}`)).data,
+  });
+  const nextExam = exams.data?.exams?.filter(exam => exam.status === 'SCHEDULED')
+    .sort((left, right) => Date.parse(left.scheduledAt) - Date.parse(right.scheduledAt))[0];
+  const available = eligibility.data?.path?.find(stage => stage.status === 'AVAILABLE');
+  const school = useQuery({
+    queryKey: ['dashboard', 'overview'], enabled: !user?.mustChangePassword,
+    queryFn: async () => (await api.get<{ schoolStats?: { students: number; circles: number } }>('/dashboard/overview')).data,
   });
 
   if (user?.mustChangePassword) return <Navigate to="/student" replace />;
@@ -26,6 +42,14 @@ export default function StudentHomePage() {
       />
 
       <PrayerCard />
+
+      <nav className="student-practice-links" aria-label="التعلم والمتابعة">
+        <Link to="/student#student-plans"><IconBook size={22} /><strong>الحفظ والمراجعة</strong><span>خطتي وتقدمي</span></Link>
+        <Link to="/student#student-exams"><IconClipboard size={22} /><strong>الاختبارات</strong>
+          <span>{nextExam ? formatDateTime(nextExam.scheduledAt) : available?.name ?? 'مسار الاختبارات'}</span></Link>
+        <Link to="/mushaf"><IconBook size={22} /><strong>المصحف الإلكتروني</strong><span>متابعة القراءة</span></Link>
+        <Link to="/student/achievements"><IconAward size={22} /><strong>قلبي القرآني</strong><span>الإنجازات</span></Link>
+      </nav>
 
       {student.isLoading ? <LoadingState rows={2} /> : student.isError || !student.data ? (
         <ErrorState message="تعذر تحميل إحصائياتك" onRetry={() => student.refetch()} />
@@ -42,6 +66,10 @@ export default function StudentHomePage() {
         <HonorRoll />
         <CircleHonorRoll />
       </section>
+      {school.data?.schoolStats && <dl className="school-metrics my-4" aria-label="إحصائيات المدرسة">
+        <div><dt>طلاب المدرسة</dt><dd>{school.data.schoolStats.students}</dd></div>
+        <div><dt>حلقات المدرسة</dt><dd>{school.data.schoolStats.circles}</dd></div>
+      </dl>}
     </>
   );
 }

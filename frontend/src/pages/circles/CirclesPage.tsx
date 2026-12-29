@@ -115,7 +115,7 @@ export default function CirclesPage() {
       )}
 
       <Card className="mb-5">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid min-w-0 gap-3 sm:grid-cols-3">
           <SearchInput
             value={search}
             onChange={(v) => {
@@ -153,10 +153,10 @@ export default function CirclesPage() {
         </Card>
       ) : (
         <>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {data.data.map((circle) => (
-              <article key={circle.id} className="card card-hover flex flex-col p-5">
-                <header className="mb-3 flex items-start justify-between gap-2">
+              <article key={circle.id} className="card card-hover flex min-w-0 flex-col p-4 sm:p-5">
+                <header className="mb-3 flex min-w-0 flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <Link
                       to={`/circles/${circle.id}`}
@@ -174,10 +174,10 @@ export default function CirclesPage() {
                   </Badge>
                 </header>
 
-                <dl className="mb-4 space-y-2 text-xs">
+                <dl className="mb-4 min-w-0 space-y-2 text-xs">
                   <div className="flex justify-between gap-2">
                     <dt className="text-slate-400">المعلم الأساسي</dt>
-                    <dd className="truncate font-semibold text-slate-700">
+                    <dd className="min-w-0 truncate font-semibold text-slate-700">
                       {circle.primaryTeacher?.user.fullName ?? 'غير محدد'}
                     </dd>
                   </div>
@@ -189,13 +189,13 @@ export default function CirclesPage() {
                   </div>
                   <div className="flex justify-between gap-2">
                     <dt className="text-slate-400">المشرف</dt>
-                    <dd className="truncate font-semibold text-slate-700">
+                    <dd className="min-w-0 truncate font-semibold text-slate-700">
                       {circle.supervisor?.fullName ?? 'غير محدد'}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2">
                     <dt className="text-slate-400">الموعد</dt>
-                    <dd className="text-left font-semibold text-slate-700">
+                    <dd className="min-w-0 break-words text-left font-semibold text-slate-700">
                       {formatTime(circle.startTime)} — {formatTime(circle.endTime)}
                     </dd>
                   </div>
@@ -222,7 +222,7 @@ export default function CirclesPage() {
                   />
 
                   <div className="mt-4 flex gap-2">
-                    <Link to={`/circles/${circle.id}`} className="btn-secondary btn-sm flex-1">
+                    <Link to={`/circles/${circle.id}`} className="btn-secondary btn-sm min-w-0 flex-1">
                       عرض التفاصيل
                     </Link>
                     {isAdmin && (

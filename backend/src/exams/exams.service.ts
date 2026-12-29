@@ -22,6 +22,7 @@ import { AuthUser } from '../common/decorators';
 import { EVALUATION_LABELS, evaluationFromScore } from '../common/grading';
 import { calculateExamGrade } from './exam-scoring';
 import { combinedPlan } from './combined-plan';
+import { orderedExamPath, resolveExamPath, type ExamPathDecision } from './administrative-path';
 import { ensureExamProgramme } from './ensure-exam-programme';
 import { HistoricalExamDto } from './dto/exam.dto';
 import {
@@ -31,6 +32,7 @@ import {
   juzFromHizb,
 } from '../common/quran';
 import { paginate } from '../common/dto/pagination.dto';
+import { SCHOOL_TIME_ZONE } from '../common/school-time';
 import {
   CreateExamRequestDto,
   CreateSectionDto,
@@ -41,6 +43,7 @@ import {
   ScheduleExamDto,
   UpdateExamDto,
   UpdateExamMilestoneDto,
+  SetExamPathDto,
 } from './dto/exam.dto';
 
 // ============================================================================
@@ -87,6 +90,8 @@ interface EligibilityResult {
   pendingSection: { id: string; name: string; order: number } | null;
   isComplete: boolean;
   progression: SectionWithStatus[];
+  path: ReturnType<typeof resolveExamPath>;
+  pathDecision: (ExamPathDecision & { updatedAt: Date }) | null;
 }
 
 // ============================================================================
@@ -94,6 +99,7 @@ interface EligibilityResult {
 // ============================================================================
 
 const REQUEST_INCLUDE = {
+  preferredCommittee: { select: { id: true, number: true, heldAt: true, location: true } },
   student: {
     select: {
       id: true,
@@ -265,13 +271,14 @@ export class ExamsService {
     await this.activity.log({ userId: actor.id, action: 'EXAM_APPOINTMENT_DELETE', entityType: 'Exam', entityId: id, summary: 'حذف موعد اختبار غير مرصود وإعادة طلبه للانتظار', metadata: { studentId: removed.studentId, requestId: removed.requestId } });
     return { deleted: true, id };
   }
-  async committeeGradingSettings(id:string){
+  async committeeGradingSettings(id: string, user?: AuthUser) {
+    if (user?.role === Role.TEACHER) await this.assertExaminer(user.id, id);
     const committee=await this.prisma.examCommittee.findUnique({where:{id},select:{mistakePenalty:true,alertPenalty:true}});
     if(!committee)throw new NotFoundException('اللجنة غير موجودة');
     return committee;
   }
   async updateCommitteeGradingSettings(actor:AuthUser,id:string,dto:{mistakePenalty:number;alertPenalty:number}){
-    if(actor.role!==Role.ADMIN&&actor.role!==Role.EXAM_COMMITTEE)throw new ForbiddenException('إعدادات اللجنة للمخولين فقط');
+    if(actor.role!==Role.ADMIN)throw new ForbiddenException('إعدادات اللجنة للمخولين فقط');
     for(const value of [dto.mistakePenalty,dto.alertPenalty])if(typeof value!=='number'||!Number.isFinite(value)||value<0||value>90)throw new BadRequestException('قيمة الخصم غير صالحة');
     const committee=await this.prisma.examCommittee.update({where:{id},data:{mistakePenalty:dto.mistakePenalty,alertPenalty:dto.alertPenalty},select:{mistakePenalty:true,alertPenalty:true}});
     await this.activity.log({userId:actor.id,action:'COMMITTEE_GRADING_SETTINGS',entityType:'ExamCommittee',entityId:id,summary:'تعديل خصم الأخطاء والتنبيهات للجنة'});
@@ -338,7 +345,7 @@ export class ExamsService {
 
   private formatDateArabic(date: Date): string {
     return date.toLocaleString('ar-EG', {
-      timeZone: 'Asia/Riyadh',
+      timeZone: SCHOOL_TIME_ZONE,
       dateStyle: 'full',
       timeStyle: 'short',
     });
@@ -576,14 +583,17 @@ export class ExamsService {
     return saved;
   }
 
-  async eligibility(user: AuthUser, studentId: string): Promise<EligibilityResult> {
+  async eligibility(
+    user: AuthUser, studentId: string, db: Prisma.TransactionClient = this.prisma,
+    proposed?: ExamPathDecision | null, ignorePending = false,
+  ): Promise<EligibilityResult> {
     await this.acl.assertStudentAccess(user, studentId);
     await this.getCachedSections();
 
     // ✅ تشخيص المشكلة - سجل البيانات
 
-    const [sections, passed, openWork] = await Promise.all([
-      this.prisma.examSection.findMany({
+    const [sections, passed, openWork, pathDecision, history] = await Promise.all([
+      db.examSection.findMany({
         where: { isActive: true },
         orderBy: { order: 'asc' },
         select: {
@@ -601,7 +611,7 @@ export class ExamsService {
       }),
       
       // Individual section eligibility excludes combined exam grades.
-      this.prisma.exam.findMany({
+      db.exam.findMany({
         where: {
           studentId, combinedStage:null,
           status: ExamStatus.COMPLETED,
@@ -624,7 +634,7 @@ export class ExamsService {
       }),
       
       // ✅ الطلبات القائمة فقط (ليست مكتملة)
-      this.prisma.examRequest.findMany({
+      db.examRequest.findMany({
         where: {
           studentId,
           status: {
@@ -633,6 +643,7 @@ export class ExamsService {
         },
         select: {
           sectionId: true,
+          combinedStage: true,
           status: true,
           sections: {
             select: {
@@ -641,12 +652,19 @@ export class ExamsService {
           },
         },
       }),
+      db.examPathOverride.findUnique({ where: { studentId } }),
+      db.exam.findMany({
+        where: { studentId, status: { in: [ExamStatus.COMPLETED, ExamStatus.ABSENT, ExamStatus.SCHEDULED] } },
+        select: { combinedStage: true, status: true, result: true, section: { select: { code: true } },
+          sections: { select: { section: { select: { code: true } } } } },
+        orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+      }),
     ]);
 
     // ✅ تشخيص المشكلة - سجل النتائج
 
     // ✅ تأكد من أن passedIds تحتوي على المعرفات الصحيحة فقط
-    const manualRecords = await this.prisma.examMilestoneRecord.findMany({
+    const manualRecords = await db.examMilestoneRecord.findMany({
       where: { studentId },
       select: { sectionId: true, status: true, result: true, score: true },
     });
@@ -676,7 +694,7 @@ export class ExamsService {
 
     // ✅ تأكد من أن openIds تحتوي على المعرفات الصحيحة فقط
     const openIds = new Set(
-      openWork.flatMap((o) => {
+      openWork.filter(o => !o.combinedStage).flatMap((o) => {
         const ids = [o.sectionId];
         if (o.sections && o.sections.length > 0) {
           ids.push(...o.sections.map((x) => x.sectionId));
@@ -685,6 +703,29 @@ export class ExamsService {
       }),
     );
     manualOpenIds.forEach((id) => openIds.add(id));
+    const actualPassed = new Set(sections.filter(section => passedIds.has(section.id)).map(section => section.code));
+    const completedCodes = new Set(sections.filter(section => manualRecords.some(record =>
+      record.sectionId === section.id && record.status === 'COMPLETED')).map(section => section.code));
+    const pendingCodes = new Set(ignorePending ? [] : [
+      ...sections.filter(section => openIds.has(section.id)).map(section => section.code),
+      ...openWork.flatMap(request => request.combinedStage ? [request.combinedStage] : []),
+    ]);
+    const seenCombined = new Set<string>();
+    for (const exam of history) {
+      const codes = exam.combinedStage ? [exam.combinedStage] : [exam.section.code, ...exam.sections.map(row => row.section.code)];
+      if (exam.status === ExamStatus.SCHEDULED) {
+        if (!ignorePending) codes.forEach(code => pendingCodes.add(code));
+      } else {
+        codes.forEach(code => completedCodes.add(code));
+      }
+      if (exam.combinedStage && !seenCombined.has(exam.combinedStage)) {
+        seenCombined.add(exam.combinedStage);
+        if (exam.result === ExamResult.PASSED && exam.status === ExamStatus.COMPLETED) actualPassed.add(exam.combinedStage);
+      }
+    }
+    const decision = proposed === undefined ? pathDecision : proposed;
+    const path = resolveExamPath(orderedExamPath(sections), decision, actualPassed, completedCodes, pendingCodes);
+    const pathStatuses = new Map(path.map(row => [row.code, row.status]));
 
     // ✅ تشخيص المشكلة - سجل المعرفات
 
@@ -701,14 +742,18 @@ export class ExamsService {
         candidate.isRequired && candidate.order < section.order,
       );
       const sequenceUnlocked = previousRequired.every((candidate) => passedIds.has(candidate.id));
-      let eligible = sequenceUnlocked && !isPassed && !isOpen;
+      const eligible = decision ? pathStatuses.get(section.code) === 'AVAILABLE' : sequenceUnlocked && !isPassed && !isOpen;
       let reason: string | null = null;
 
       if (isPassed) {
         reason = 'تم اجتياز هذا المقرر مسبقاً';
       } else if (isOpen) {
         reason = 'يوجد طلب اختبار قائم لهذا المقرر';
-      } else if (!sequenceUnlocked) {
+      } else if (pathStatuses.get(section.code) === 'SKIPPED') {
+        reason = 'متجاوز إدارياً';
+      } else if (pathStatuses.get(section.code) === 'ADMIN_PASSED') {
+        reason = 'مجتاز إدارياً';
+      } else if (!eligible) {
         reason = 'هذا المقرر مقفل حتى اجتياز المقررات السابقة في التسلسل';
       }
 
@@ -773,9 +818,96 @@ export class ExamsService {
             order: pendingSection.order,
           }
         : null,
-      isComplete: passedIds.size === sections.length,
+      isComplete: decision ? path.slice(path.findIndex(row => row.code === decision.stageCode)).every(row => row.status === 'PASSED' || row.status === 'ADMIN_PASSED') : passedIds.size === sections.length,
       progression,
+      path,
+      pathDecision,
     };
+  }
+
+  private async lockStudentExamPath(tx: Prisma.TransactionClient, studentId: string) {
+    await tx.$queryRaw`SELECT "id" FROM "students" WHERE "id" = ${studentId} FOR UPDATE`;
+  }
+
+  async setExamPath(actor: AuthUser, studentId: string, dto: SetExamPathDto) {
+    if (!this.acl.isAdmin(actor)) throw new ForbiddenException('تعديل المسار متاح للإدارة فقط');
+    const student = await this.acl.assertStudentWriteAccess(actor, studentId);
+    await this.getCachedSections();
+    const outcome = await this.prisma.$transaction(async tx => {
+      await this.lockStudentExamPath(tx, studentId);
+      const current = await this.eligibility(actor, studentId, tx);
+      if ((current.pathDecision?.updatedAt.toISOString() ?? 'none') !== dto.expectedRevision) {
+        throw new ConflictException('تغيّر المسار. أعد تحميله قبل التأكيد');
+      }
+      let decision: ExamPathDecision | null = null;
+      if (dto.mode !== 'RESET') {
+        const stage = current.path.find(row => row.code === dto.stageCode);
+        if (!stage || stage.status === 'PASSED') throw new BadRequestException('اختر اختباراً صالحاً دون تغيير نتيجة فعلية');
+        decision = { stageCode: stage.code, mode: dto.mode };
+      }
+      const next = await this.eligibility(actor, studentId, tx, decision, true);
+      const skippedCodes = next.path.filter(row => row.status === 'SKIPPED').map(row => row.code);
+      if (JSON.stringify(skippedCodes) !== JSON.stringify(dto.skippedCodes)) {
+        throw new ConflictException('تغيّرت قائمة الاختبارات المتجاوزة. أعد تحميل المسار قبل التأكيد');
+      }
+      const available = new Set(next.path.filter(row => row.status === 'AVAILABLE').map(row => row.code));
+      const openRequests = await tx.examRequest.findMany({
+        where: { studentId, status: { in: [ExamRequestStatus.PENDING, ExamRequestStatus.SCHEDULED] } },
+        select: { id: true, status: true, combinedStage: true, section: { select: { code: true } },
+          sections: { select: { section: { select: { code: true } } } } },
+      });
+      const scheduled = await tx.exam.findMany({
+        where: { studentId, status: ExamStatus.SCHEDULED },
+        select: { combinedStage: true, section: { select: { code: true } },
+          sections: { select: { section: { select: { code: true } } } } },
+      });
+      const conflictsWithPath = (row: typeof scheduled[number]) => row.combinedStage
+        ? !available.has(row.combinedStage)
+        : [row.section, ...row.sections.map(entry => entry.section)].some(section => !available.has(section.code));
+      const affected = openRequests.filter(conflictsWithPath);
+      if (affected.some(row => row.status === ExamRequestStatus.SCHEDULED) ||
+          scheduled.some(conflictsWithPath)) {
+        throw new ConflictException('يوجد اختبار مجدول يتعارض مع المسار الجديد. عالج جدولته أولاً');
+      }
+      const cancelledIds = affected.map(row => row.id);
+      await tx.examRequest.updateMany({
+        where: { id: { in: cancelledIds }, status: ExamRequestStatus.PENDING },
+        data: { status: ExamRequestStatus.CANCELLED, reviewedAt: new Date(), reviewedById: actor.id, reviewNote: 'أُلغي بسبب تعديل مسار الاختبارات' },
+      });
+      if (decision) {
+        await tx.examPathOverride.upsert({ where: { studentId }, create: { studentId, ...decision }, update: decision });
+      } else {
+        await tx.examPathOverride.deleteMany({ where: { studentId } });
+      }
+      await tx.activityLog.create({ data: {
+        userId: actor.id, action: 'EXAM_PATH_CHANGED', entityType: 'Student', entityId: studentId,
+        summary: `تعديل مسار اختبارات ${student.fullName}`,
+        metadata: { previous: current.pathDecision ? {
+          stageCode: current.pathDecision.stageCode, mode: current.pathDecision.mode,
+        } : null, next: decision, skippedCodes, cancelledIds },
+      } });
+      return { skippedCodes, cancelledIds };
+    });
+    if (outcome.cancelledIds.length) {
+      await this.notifications.notifyStudent(studentId, {
+        type: NotificationType.EXAM_REQUEST, title: 'تغيّر مسار اختباراتك',
+        body: 'أُلغيت الطلبات التي تتعارض مع المسار الجديد. راجع صفحة الاختبارات',
+      }).catch(error => this.logger.warn(String(error)));
+    }
+    return outcome;
+  }
+
+  async requestCommittees() {
+    const committees = await this.prisma.examCommittee.findMany({
+      where: { heldAt: { gt: new Date() } }, orderBy: { heldAt: 'asc' },
+      select: { id: true, number: true, heldAt: true, location: true, members: true },
+    });
+    return committees.map(({ members, ...committee }) => ({
+      ...committee,
+      members: (Array.isArray(members) ? members : []).flatMap(member =>
+        member && typeof member === 'object' && 'name' in member && typeof member.name === 'string'
+          ? [{ name: member.name }] : []),
+    }));
   }
 
   // ==========================================================================
@@ -790,8 +922,8 @@ export class ExamsService {
    * - مقرر اجتازه الطالب.
    * - مقرر عليه طلب اختبار قائم.
    */
-  private async fetchActiveSections(sectionIds: string[]) {
-    const sections = await this.prisma.examSection.findMany({
+  private async fetchActiveSections(sectionIds: string[], db: Prisma.TransactionClient = this.prisma) {
+    const sections = await db.examSection.findMany({
       where: {
         id: { in: sectionIds },
         isActive: true,
@@ -805,19 +937,25 @@ export class ExamsService {
     return sections;
   }
 
-  private async validateAllSectionsEligibility(studentId: string, sections: any[], actor: AuthUser) {
+  private async validateAllSectionsEligibility(
+    sections: Array<{ id: string; order: number; code: string }>, actor: AuthUser,
+    state: EligibilityResult,
+  ) {
     try {
       for(let index=1;index<sections.length;index++){
         if(sections[index].order!==sections[index-1].order+1)throw new BadRequestException('المقررات المطلوبة يجب أن تكون متتابعة دون تخطي');
       }
       // Use the same authoritative state returned to the table. In particular,
       // combined exam grades must not count as independent passes for their anchor juz.
-      const state=await this.eligibility(actor,studentId);
       for(let index=0;index<sections.length;index++){
         const section=state.progression.find(row=>row.id===sections[index].id);
         if(!section)throw new BadRequestException('المقرر المحدد غير موجود أو غير مفعّل');
         if(section.isPassed)throw new ConflictException(`الطالب اجتاز ${section.name} مسبقًا`);
         if(section.hasOpenRequest)throw new ConflictException('يوجد طلب اختبار قائم لهذا المقرر');
+        if ((state.pathDecision || actor.role === Role.STUDENT) &&
+            state.path.find(row => row.code === section.code)?.status !== 'AVAILABLE') {
+          throw new ConflictException('هذا الاختبار غير متاح للتقديم حسب المسار');
+        }
         // Later selected sections belong to the same consecutive request; the
         // first section still requires every earlier mandatory section to be passed.
         if(index===0&&!section.eligible)throw new ConflictException(section.reason||'يجب اجتياز المقررات السابقة أولًا');
@@ -848,53 +986,75 @@ export class ExamsService {
   // ==========================================================================
 
   async requestExam(actor: AuthUser, dto: CreateExamRequestDto) {
-    const student = await this.acl.assertStudentWriteAccess(actor, dto.studentId);
+    const student = await (actor.role === Role.STUDENT
+      ? this.acl.assertStudentAccess(actor, dto.studentId)
+      : this.acl.assertStudentWriteAccess(actor, dto.studentId));
     this.validateStudentStatus(student);
-
-    let sectionIds = [...new Set(dto.sectionIds ?? [])];
-    if (dto.combinedStage) sectionIds = await this.combinedSections(dto.studentId, dto.combinedStage);
-    if (sectionIds.length === 0) {
-      throw new BadRequestException('يجب تحديد حزب أو جزء أو مجتمعة واحد على الأقل من القائمة');
-    }
-
-    const sections = await this.fetchActiveSections(sectionIds);
-    if (!dto.combinedStage) await this.validateAllSectionsEligibility(dto.studentId, sections, actor);
-    const label = this.sectionsLabel(sections);
-
-    const primary = sections[0];
     const teacherId = await this.resolveTeacherId(actor, student.circleId);
-
-    const request = await this.prisma.examRequest.create({
-      data: {
-        studentId: dto.studentId,
-        sectionId: primary.id,
-        teacherId,
-        note: dto.note,
-        combinedStage: dto.combinedStage,
-        sections: {
-          create: sections.map((section) => ({ sectionId: section.id })),
+    await this.getCachedSections();
+    const request = await this.prisma.$transaction(async tx => {
+      await this.lockStudentExamPath(tx, dto.studentId);
+      const state = await this.eligibility(actor, dto.studentId, tx);
+      if (actor.role === Role.STUDENT && !dto.preferredCommitteeId) {
+        throw new BadRequestException('اختر رقم اللجنة');
+      }
+      if (dto.preferredCommitteeId && !await tx.examCommittee.findFirst({
+        where: { id: dto.preferredCommitteeId, heldAt: { gt: new Date() } }, select: { id: true },
+      })) {
+        throw new BadRequestException('اللجنة المختارة غير متاحة');
+      }
+      let sectionIds = [...new Set(dto.sectionIds ?? [])];
+      if (dto.combinedStage) {
+        const available = state.path.find(row => row.code === dto.combinedStage)?.status === 'AVAILABLE';
+        if ((state.pathDecision || actor.role === Role.STUDENT) && !available) {
+          throw new ConflictException('هذه المجتمعة غير متاحة للتقديم حسب المسار');
+        }
+        sectionIds = await this.combinedSections(dto.studentId, dto.combinedStage, tx, Boolean(state.pathDecision));
+      } else if (!sectionIds.length || (actor.role === Role.STUDENT && sectionIds.length !== 1)) {
+        throw new BadRequestException('اختر الاختبار المتاح للتقديم');
+      }
+      const sections = await this.fetchActiveSections(sectionIds, tx);
+      if (!dto.combinedStage) await this.validateAllSectionsEligibility(sections, actor, state);
+      return tx.examRequest.create({
+        data: {
+          studentId: dto.studentId,
+          sectionId: sections[0].id,
+          teacherId,
+          note: dto.note,
+          combinedStage: dto.combinedStage,
+          preferredCommitteeId: dto.preferredCommitteeId,
+          sections: { create: sections.map(section => ({ sectionId: section.id })) },
         },
-      },
-      include: REQUEST_INCLUDE,
+        include: REQUEST_INCLUDE,
+      });
     });
+    const label = this.requestLabel(request);
 
-    await this.notifications.notifyRoles([Role.EXAM_COMMITTEE, Role.ADMIN], {
+    const inboxLink = actor.role === Role.STUDENT ? '/student#student-exams' : `/exams/requests/${request.id}`;
+    const sideEffects = await Promise.allSettled([
+      this.notifications.notifyRoles([Role.ADMIN], {
       type: NotificationType.EXAM_REQUEST,
       title: 'طلب اختبار جديد',
       body: `طلب اختبار الطالب ${student.fullName} في ${label}`,
       link: `/exams/requests/${request.id}`,
-    });
-
-    await this.activity.log({
+      }),
+      this.activity.log({
       userId: actor.id,
       action: 'EXAM_REQUEST',
       summary: `طلب اختبار الطالب ${student.fullName} في ${label}`,
       entityType: 'ExamRequest',
       entityId: request.id,
-    });
-
-    await this.notifications.notify({ userId: actor.id, type: NotificationType.EXAM_REQUEST, title: 'تم تقديم الطلب', body: 'الطلب بانتظار المراجعة', link: `/exams/requests/${request.id}` });
-    if (request.studentId) await this.notifications.notifyStudent(request.studentId, { type: NotificationType.EXAM_REQUEST, title: 'تم تقديم طلب بخصوصك', body: 'الطلب بانتظار المراجعة', data: { requestId: request.id } });
+      }),
+      this.notifications.notify({ userId: actor.id, type: NotificationType.EXAM_REQUEST,
+        title: 'تم تقديم الطلب', body: 'الطلب بانتظار المراجعة', link: inboxLink }),
+      ...(actor.role !== Role.STUDENT ? [this.notifications.notifyStudent(request.studentId, {
+        type: NotificationType.EXAM_REQUEST, title: 'تم تقديم طلب بخصوصك',
+        body: 'الطلب بانتظار المراجعة', data: { requestId: request.id },
+      })] : []),
+    ]);
+    if (sideEffects.some(result => result.status === 'rejected')) {
+      this.logger.warn(`Exam request ${request.id} saved, but a follow-up operation failed`);
+    }
     return request;
   }
 
@@ -906,23 +1066,27 @@ export class ExamsService {
     return `"${describeSections(sections)}"`;
   }
 
-  private async combinedSections(studentId: string, code: string) {
+  private async combinedSections(
+    studentId: string, code: string, db: Prisma.TransactionClient = this.prisma, administrativePath = false,
+  ) {
     const stage = combinedPlan().find(row => row.code === code);
     if (!stage) throw new BadRequestException('مرحلة المجتمعة غير صالحة');
     await this.getCachedSections();
-    const allExams=await this.prisma.exam.findMany({where:{studentId},include:{section:true},orderBy:[{updatedAt:'desc'},{createdAt:'desc'}]});
+    const allExams=await db.exam.findMany({where:{studentId},include:{section:true},orderBy:[{updatedAt:'desc'},{createdAt:'desc'}]});
     const latestCombined=new Map<string,(typeof allExams)[number]>();
     for(const exam of allExams)if(exam.combinedStage&&!latestCombined.has(exam.combinedStage))latestCombined.set(exam.combinedStage,exam);
     const completed=allExams.filter(exam=>exam.status==='COMPLETED'&&exam.result==='PASSED'&&(!exam.combinedStage||latestCombined.get(exam.combinedStage)?.id===exam.id));
     if(latestCombined.get(code)?.status==='SCHEDULED')throw new ConflictException('يوجد اختبار مجدول لهذه المجتمعة');
-    const records = await this.prisma.examMilestoneRecord.findMany({where:{studentId,status:'COMPLETED',result:'PASSED'},include:{section:true}});
+    const records = await db.examMilestoneRecord.findMany({where:{studentId,status:'COMPLETED',result:'PASSED'},include:{section:true}});
     const passed = new Set([...records.map(row=>row.section.code), ...completed.filter(row=>!row.combinedStage).map(row=>row.section.code)]);
-    for (let juz=stage.fromJuz;juz<=stage.toJuz;juz++) if (!passed.has(`JUZ-${String(juz).padStart(2,'0')}`)) throw new BadRequestException('يجب اجتياز اختبارات الأجزاء المطلوبة قبل المجتمعة');
-    if (stage.prerequisite && !completed.some(row=>row.combinedStage===stage.prerequisite)) throw new BadRequestException('يجب اجتياز مرحلة المجتمعة السابقة أولًا');
-    if (await this.prisma.examRequest.count({where:{studentId,combinedStage:code,status:{in:['PENDING','SCHEDULED']}}})) throw new ConflictException('يوجد طلب مفتوح لهذه المجتمعة');
+    if (!administrativePath) {
+      for (let juz=stage.fromJuz;juz<=stage.toJuz;juz++) if (!passed.has(`JUZ-${String(juz).padStart(2,'0')}`)) throw new BadRequestException('يجب اجتياز اختبارات الأجزاء المطلوبة قبل المجتمعة');
+      if (stage.prerequisite && !completed.some(row=>row.combinedStage===stage.prerequisite)) throw new BadRequestException('يجب اجتياز مرحلة المجتمعة السابقة أولًا');
+    }
+    if (await db.examRequest.count({where:{studentId,combinedStage:code,status:{in:['PENDING','SCHEDULED']}}})) throw new ConflictException('يوجد طلب مفتوح لهذه المجتمعة');
     if (completed.some(row=>row.combinedStage===code)) throw new ConflictException('اجتاز الطالب هذه المجتمعة بالفعل');
     const codes = Array.from({length:stage.toJuz-stage.fromJuz+1},(_,index)=>`JUZ-${String(stage.fromJuz+index).padStart(2,'0')}`);
-    const sections = await this.prisma.examSection.findMany({where:{code:{in:codes},isActive:true}});
+    const sections = await db.examSection.findMany({where:{code:{in:codes},isActive:true}});
     if (sections.length!==codes.length) throw new BadRequestException('مقررات الأجزاء غير مكتملة؛ راجع الإدارة');
     return sections.map(row=>row.id);
   }
@@ -957,6 +1121,20 @@ export class ExamsService {
 
   async findRequests(user: AuthUser, query: QueryExamRequestsDto) {
     const scope = await this.acl.studentScope(user);
+    const search = query.search?.trim();
+    const contains = search ? { contains: search, mode: 'insensitive' as const } : undefined;
+    const filters: Prisma.ExamRequestWhereInput[] = [];
+    if (contains) filters.push({ OR: [
+      { student: { fullName: contains } },
+      { student: { circle: { name: contains } } },
+      { teacher: { user: { fullName: contains } } },
+    ] });
+    if (query.committeeId) filters.push({ OR: [
+      { preferredCommitteeId: query.committeeId }, { exam: { committeeId: query.committeeId } },
+    ] });
+    if (query.examType) filters.push(query.examType === 'COMBINED'
+      ? { OR: [{ combinedStage: { not: null } }, { requestedCombined: { not: null } }] }
+      : { combinedStage: null, requestedCombined: null, section: { kind: query.examType } });
 
     const where: Prisma.ExamRequestWhereInput = {
       student: {
@@ -973,18 +1151,7 @@ export class ExamsService {
             },
           }
         : {}),
-      ...(query.search
-        ? {
-            student: {
-              ...scope,
-              deletedAt: null,
-              fullName: {
-                contains: query.search,
-                mode: 'insensitive',
-              },
-            },
-          }
-        : {}),
+      AND: filters,
     };
 
     const [data, total] = await this.prisma.$transaction([
@@ -1001,6 +1168,20 @@ export class ExamsService {
     ]);
 
     return paginate(data, total, query.page, query.limit);
+  }
+
+  async requestSummary(user: AuthUser) {
+    const scope = await this.acl.studentScope(user);
+    const groups = await this.prisma.examRequest.groupBy({
+      by: ['status'], where: { student: { ...scope, deletedAt: null } }, _count: { _all: true },
+    });
+    const counts = Object.fromEntries(groups.map(row => [row.status, row._count._all]));
+    return {
+      total: groups.reduce((sum, row) => sum + row._count._all, 0),
+      pending: counts.PENDING ?? 0,
+      accepted: (counts.SCHEDULED ?? 0) + (counts.COMPLETED ?? 0),
+      rejected: counts.REJECTED ?? 0, completed: counts.COMPLETED ?? 0,
+    };
   }
 
   async updateRequestNote(actor: AuthUser, id: string, dto: {note:string}) {
@@ -1046,7 +1227,7 @@ export class ExamsService {
     }
 
     const updated = await this.prisma.examRequest.update({
-      where: { id },
+      where: { id, status: ExamRequestStatus.PENDING },
       data: {
         status: ExamRequestStatus.REJECTED,
         reviewedById: actor.id,
@@ -1088,7 +1269,6 @@ export class ExamsService {
 
     const isAuthorized =
       actor.role === Role.ADMIN ||
-      actor.role === Role.EXAM_COMMITTEE ||
       actor.teacherId === request.teacherId;
 
     if (!isAuthorized) {
@@ -1096,7 +1276,7 @@ export class ExamsService {
     }
 
     const updated = await this.prisma.examRequest.update({
-      where: { id },
+      where: { id, status: ExamRequestStatus.PENDING },
       data: {
         status: ExamRequestStatus.CANCELLED,
         reviewedAt: new Date(),
@@ -1105,7 +1285,7 @@ export class ExamsService {
       include: REQUEST_INCLUDE,
     });
     await this.notifications.notifyMany([updated.teacher.user.id], { type: NotificationType.EXAM_REQUEST, title: 'تم إلغاء طلب الاختبار', link: `/exams/requests/${id}` });
-    await this.notifications.notifyRoles([Role.ADMIN, Role.EXAM_COMMITTEE], { type: NotificationType.EXAM_REQUEST, title: 'إلغاء طلب اختبار', link: `/exams/requests/${id}` });
+    await this.notifications.notifyRoles([Role.ADMIN], { type: NotificationType.EXAM_REQUEST, title: 'إلغاء طلب اختبار', link: `/exams/requests/${id}` });
     await this.notifications.notifyStudent(updated.studentId, { type: NotificationType.EXAM_REQUEST, title: 'تم إلغاء طلب الاختبار' });
     return updated;
   }
@@ -1157,7 +1337,7 @@ export class ExamsService {
     await Promise.all(notificationPromises);
   }
 
-  async scheduleExam(actor: AuthUser, requestId: string, dto: ScheduleExamDto) {
+  async scheduleExam(actor: AuthUser, requestId: string, dto: ScheduleExamDto, replay = false) {
     const request = await this.prisma.examRequest.findUnique({
       where: { id: requestId },
       include: REQUEST_INCLUDE,
@@ -1175,16 +1355,21 @@ export class ExamsService {
     if (!committee) throw new BadRequestException('اختر لجنة اختبار صحيحة');
     const scheduledAt = this.parseDate(committee.heldAt.toISOString());
 
-    if (scheduledAt.getTime() < Date.now() - 60 * 60 * 1000) {
+    if (!replay && scheduledAt.getTime() < Date.now() - 60 * 60 * 1000) {
       throw new BadRequestException('لا يمكن جدولة اختبار في الماضي');
     }
 
-    if (dto.examinerId) {
-      await this.assertExaminer(dto.examinerId);
-    }
+    if (!dto.examinerId) throw new BadRequestException('اختر محفّظًا من اللجنة');
+    await this.assertExaminer(dto.examinerId, committee.id);
 
     const exam = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.exam.create({
+      await this.lockStudentExamPath(tx, request.studentId);
+      const changed = await tx.examRequest.updateMany({
+        where: { id: requestId, status: ExamRequestStatus.PENDING },
+        data: { status: ExamRequestStatus.SCHEDULED, reviewedById: actor.id, reviewedAt: new Date() },
+      });
+      if (!changed.count) throw new ConflictException('لم يعد طلب الاختبار في قائمة الانتظار');
+      return tx.exam.create({
         data: {
           requestId,
           committeeId: committee.id,
@@ -1207,16 +1392,6 @@ export class ExamsService {
         include: EXAM_INCLUDE,
       });
 
-      await tx.examRequest.update({
-        where: { id: requestId },
-        data: {
-          status: ExamRequestStatus.SCHEDULED,
-          reviewedById: actor.id,
-          reviewedAt: new Date(),
-        },
-      });
-
-      return created;
     });
 
     await this.sendExamScheduledNotifications(request, exam, scheduledAt, dto.examinerId);
@@ -1250,8 +1425,13 @@ export class ExamsService {
       throw new BadRequestException('لا يمكن تعديل اختبار مكتمل');
     }
 
-    if (dto.examinerId) {
-      await this.assertExaminer(dto.examinerId);
+    const reassigned = (dto.examinerId !== undefined && dto.examinerId !== exam.examinerId)
+      || (dto.committeeId !== undefined && dto.committeeId !== exam.committeeId);
+    if (reassigned) {
+      if (exam.score != null || exam.gradedAt) throw new ConflictException('الإسناد ثابت بعد رصد العلامة');
+      const examinerId = dto.examinerId ?? exam.examinerId;
+      if (!examinerId) throw new BadRequestException('اختر محفّظًا من اللجنة');
+      await this.assertExaminer(examinerId, dto.committeeId ?? exam.committeeId);
     }
     const destination = dto.committeeId ? await this.prisma.examCommittee.findUnique({where:{id:dto.committeeId}}) : null;
     if (dto.committeeId && !destination) throw new NotFoundException('اللجنة الجديدة غير موجودة');
@@ -1298,7 +1478,7 @@ export class ExamsService {
   // ==========================================================================
 
   private validateExamForResult(exam: any, actor: AuthUser) {
-    if (exam.status === ExamStatus.COMPLETED && actor.role !== Role.ADMIN) {
+    if (exam.status === ExamStatus.COMPLETED && actor.role !== Role.ADMIN && actor.role !== Role.TEACHER) {
       throw new ForbiddenException('تصحيح النتيجة المنشورة متاح للإدارة فقط');
     }
     if (exam.status === ExamStatus.CANCELLED) {
@@ -1314,12 +1494,13 @@ export class ExamsService {
     evaluation: string,
     actor: AuthUser,
     previousGrading?: Prisma.JsonValue,
+    assignment?: { examinerId: string; committeeId: string | null },
   ) {
     const metadata=(previousGrading as any)?.adminCombinedMilestone;
     const grading=dto.tajweed!==undefined?calculateExamGrade({mistakes:dto.mistakes??0,alerts:dto.alerts??0,mistakePenalty:dto.mistakePenalty??1,alertPenalty:dto.alertPenalty??0.5,tajweed:dto.tajweed}):null;
     const savedGrading=metadata?{...grading,adminCombinedMilestone:{...metadata,status:'COMPLETED'}}:grading??Prisma.DbNull;
     return tx.exam.update({
-      where: { id: examId },
+      where: { id: examId, ...assignment },
       data: {
         score: dto.score,
         evaluation,
@@ -1450,7 +1631,7 @@ export class ExamsService {
   }
 
   async recordResult(actor: AuthUser, id: string, dto: RecordResultDto) {
-    if (![Role.ADMIN, Role.EXAM_COMMITTEE].includes(actor.role as any)) throw new ForbiddenException('غير مصرح برصد النتائج');
+    if (![Role.ADMIN, Role.TEACHER].includes(actor.role as any)) throw new ForbiddenException('غير مصرح برصد النتائج');
     const exam = await this.prisma.exam.findUnique({
       where: { id },
       include: EXAM_INCLUDE,
@@ -1460,6 +1641,10 @@ export class ExamsService {
       throw new NotFoundException('الاختبار غير موجود');
     }
 
+    if (actor.role === Role.TEACHER) {
+      if (exam.examinerId !== actor.id || !exam.committeeId) throw new ForbiddenException();
+      await this.assertExaminer(actor.id, exam.committeeId);
+    }
     this.validateExamForResult(exam, actor);
     if(dto.tajweed!==undefined){
       const savedGrading=exam.grading as any;
@@ -1505,6 +1690,7 @@ export class ExamsService {
         evaluation,
         actor,
         exam.grading,
+        actor.role === Role.TEACHER ? { examinerId: actor.id, committeeId: exam.committeeId } : undefined,
       );
 
       for (const entry of exam.combinedStage ? [] : sectionScores) {
@@ -1602,12 +1788,16 @@ export class ExamsService {
   async findExams(user: AuthUser, query: QueryExamsDto) {
     const scope = await this.acl.studentScope(user);
 
+    const assignment: Prisma.ExamWhereInput = {
+      examinerId: user.id, committeeId: { not: null },
+      committee: { members: { array_contains: [{ userId: user.id }] } },
+    };
     const where: Prisma.ExamWhereInput = {
       ...(query.committeeId ? {committeeId:query.committeeId} : {}),
-      student: {
-        ...scope,
-        deletedAt: null,
-      },
+      student: { deletedAt: null },
+      AND: user.role === Role.TEACHER
+        ? [query.committeeId ? assignment : { OR: [{ student: scope }, assignment] }]
+        : [{ student: scope }],
       ...(query.search
         ? {
             OR: [
@@ -1702,7 +1892,10 @@ export class ExamsService {
       throw new NotFoundException('الاختبار غير موجود');
     }
 
-    await this.acl.assertStudentAccess(user, exam.studentId);
+    const assigned = user.role === Role.TEACHER && exam.examinerId === user.id
+      && Array.isArray(exam.committee?.members)
+      && exam.committee.members.some(member => (member as { userId?: string } | null)?.userId === user.id);
+    if (!assigned) await this.acl.assertStudentAccess(user, exam.studentId);
 
     return exam;
   }
@@ -1796,7 +1989,7 @@ export class ExamsService {
     return this.prisma.user.findMany({
       where: {
         role: {
-          in: [Role.EXAM_COMMITTEE, Role.ADMIN],
+          in: [Role.TEACHER],
         },
         isActive: true,
         deletedAt: null,
@@ -1816,14 +2009,18 @@ export class ExamsService {
   // المساعدين (Helpers)
   // ==========================================================================
 
-  private async assertExaminer(userId: string) {
+  private async assertExaminer(userId: string, committeeId?: string | null) {
+    const committee = committeeId ? await this.prisma.examCommittee.findUnique({ where: { id: committeeId } }) : null;
+    if (!Array.isArray(committee?.members) || !committee.members.some(member => (member as { userId?: string } | null)?.userId === userId)) {
+      throw new ForbiddenException('المحفّظ غير معيّن في اللجنة');
+    }
     const examiner = await this.prisma.user.findFirst({
       where: {
         id: userId,
         deletedAt: null,
         isActive: true,
         role: {
-          in: [Role.EXAM_COMMITTEE, Role.ADMIN],
+          in: [Role.TEACHER],
         },
       },
     });

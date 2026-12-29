@@ -19,6 +19,40 @@ beforeEach(async () => {
 });
 after(() => db.close());
 
+test('offline exams show assigned students and queue grade corrections without unlocking assignment', async (context) => {
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  context.after(() => {
+    if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  });
+  const committeeId = '00000000-0000-4000-8000-000000000020';
+  const ownExam = '00000000-0000-4000-8000-000000000021';
+  const otherExam = '00000000-0000-4000-8000-000000000022';
+  const useRole = (role: string) => Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true, value: { getItem: () => JSON.stringify({ id: 'account', role, fullName: 'Teacher' }) },
+  });
+  useRole('TEACHER');
+  await mergeRows('examCommittees', [
+    { id: committeeId, members: [{ userId: 'account' }, { userId: 'colleague' }] },
+    { id: 'other-committee', members: [{ userId: 'colleague' }] },
+  ], 'account');
+  await mergeRows('exams', [
+    { id: ownExam, committeeId, examinerId: 'account', status: 'SCHEDULED' },
+    { id: otherExam, committeeId, examinerId: 'colleague', status: 'SCHEDULED' },
+  ], 'account');
+
+  assert.deepEqual((await localRead('/examCommittees')).map((row: {id: string}) => row.id), [committeeId]);
+  assert.deepEqual((await localRead('/exams', { committeeId })).data.map((row: {id: string}) => row.id), [ownExam]);
+  await assert.rejects(localWrite('patch', `/exams/${otherExam}/result`, { score: 95 }), /غير مسند/);
+  await localWrite('patch', `/exams/${ownExam}/result`, { score: 0 });
+  useRole('ADMIN');
+  await assert.rejects(localWrite('patch', `/exams/${ownExam}`, { examinerId: 'colleague' }), /تغيير الإسناد/);
+  useRole('TEACHER');
+  await localWrite('patch', `/exams/${ownExam}/result`, { score: 94 });
+  assert.equal((await localRead(`/exams/${ownExam}`)).score, 94);
+  assert.equal(await db.queue.where('accountId').equals('account').filter(op => op.action === 'result').count(), 2);
+});
+
 test('community offline feed filters selected audiences independently of profile filters', async () => {
   await mergeRows('communityPosts',[
     {id:'global',authorId:'other',audience:'ALL',createdAt:'2026-01-01'},

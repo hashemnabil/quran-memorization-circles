@@ -8,7 +8,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 export default function NativeBackNavigation() {
   const location = useLocation(); const navigate = useNavigate();
-  const home = useAuthStore(state => state.user?.role === 'STUDENT' ? '/student' : '/');
+  const home = useAuthStore(state => state.user?.role === 'STUDENT' ? '/student' : '/app');
   const lastExit = useRef(0);
   const entries = useRef(new Map<number, string>());
   const index = window.history.state?.idx ?? 0;

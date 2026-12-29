@@ -5,6 +5,7 @@ import { AccessControlService } from '../common/services/access-control.service'
 import { SuspensionsService } from '../suspensions/suspensions.service';
 import { AuthUser } from '../common/decorators';
 import { PaginationDto, paginate } from '../common/dto/pagination.dto';
+import { schoolCalendarDate } from '../common/school-time';
 
 @Injectable()
 export class DashboardService {
@@ -146,6 +147,7 @@ export class DashboardService {
       pendingExamRequests,
       upcomingExams,
       openTickets,
+      courses,
     ] = await Promise.all([
       this.prisma.student.count({ where: { deletedAt: null } }),
       this.prisma.student.count({ where: { deletedAt: null, status: StudentStatus.ACTIVE } }),
@@ -165,6 +167,7 @@ export class DashboardService {
       this.prisma.supportTicket.count({
         where: { deletedAt: null, status: { in: ['OPEN', 'IN_PROGRESS'] } },
       }),
+      this.prisma.course.count({ where: { isActive: true } }),
     ]);
 
     const [attendanceToday, evaluationBreakdown, activity, nextExams, topCircles] = await Promise.all([
@@ -216,6 +219,7 @@ export class DashboardService {
         supervisors,
         circles,
         activeCircles,
+        courses,
       },
       pending: {
         transfers: pendingTransfers,
@@ -544,19 +548,17 @@ export class DashboardService {
     return paginate(rows, total, query.page, query.limit);
   }
 
-  private today() {
-    const d = new Date();
-    return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  }
+  private today() { return schoolCalendarDate(); }
 
   private daysAgo(n: number) {
-    const d = new Date();
-    d.setDate(d.getDate() - n);
-    return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const d = this.today();
+    d.setUTCDate(d.getUTCDate() - n);
+    return d;
   }
 
   private startOfMonth() {
-    const d = new Date();
-    return new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1));
+    const d = this.today();
+    d.setUTCDate(1);
+    return d;
   }
 }

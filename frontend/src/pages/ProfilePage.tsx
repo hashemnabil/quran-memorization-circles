@@ -71,7 +71,7 @@ function AccountProfilePage({ settings = false, settingsSection='identity' }: { 
 
   useEffect(() => {
     if (!passwordSaved) return;
-    const timer = window.setTimeout(() => { void logout().then(() => navigate('/login', { replace: true })).catch(error => toast.error(apiError(error))); }, 2200);
+    const timer = window.setTimeout(() => { void logout().then(() => navigate('/', { replace: true })).catch(error => toast.error(apiError(error))); }, 2200);
     return () => window.clearTimeout(timer);
   }, [passwordSaved, logout, navigate]);
 
@@ -163,7 +163,7 @@ function AccountProfilePage({ settings = false, settingsSection='identity' }: { 
             className="mt-5 w-full"
             icon={<IconLogout size={16} />}
             onClick={async () => {
-              try { await logout(); navigate('/login', { replace: true }); }
+              try { await logout(); navigate('/', { replace: true }); }
               catch (error) { toast.error(apiError(error)); }
             }}
           >
@@ -172,7 +172,7 @@ function AccountProfilePage({ settings = false, settingsSection='identity' }: { 
             <p className="mt-2 text-xs leading-6 text-slate-500">تبقى بياناتك مشفرة على الجهاز، ويمكنك الدخول بكلمة مرورك دون نت. التعديلات المعلقة تبقى محفوظة.</p>
             <Button variant="secondary" className="mt-3 w-full" onClick={async () => {
               if (!window.confirm('حذف بيانات هذا الحساب من هذا الجهاز وإلغاء الدخول دون نت؟ لا يمكن الحذف بوجود تعديلات غير مزامنة.')) return;
-              try { await forgetDevice(); navigate('/login', { replace: true }); } catch (error) { toast.error(apiError(error)); }
+              try { await forgetDevice(); navigate('/', { replace: true }); } catch (error) { toast.error(apiError(error)); }
             }}>حذف بيانات الحساب من هذا الجهاز</Button>
           <Link to="/account-deletion" className="mt-3 block py-3 text-center text-sm font-bold text-red-700">طلب حذف الحساب والبيانات</Link>
         </Card>

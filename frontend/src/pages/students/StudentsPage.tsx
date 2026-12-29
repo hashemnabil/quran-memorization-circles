@@ -66,7 +66,7 @@ export default function StudentsPage() {
   const debouncedSearch = useDebounce(search);
   // A teacher may register a student too — the backend pins them to the
   // teacher's own circle, so there is no way to reach another one.
-  const canCreate = (user.role === 'ADMIN' || user.role === 'FOUNDER') || user.role === 'SUPERVISOR' || user.role === 'TEACHER';
+  const canCreate = ['ADMIN', 'FOUNDER', 'TEACHER'].includes(user.role);
 
   const { data: circles } = useQuery({
     queryKey: ['circles', 'options'],

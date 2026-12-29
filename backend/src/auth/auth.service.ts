@@ -65,7 +65,7 @@ export class AuthService {
     if (!user || !matches) {
       throw new UnauthorizedException('اسم المستخدم أو كلمة المرور غير صحيحة');
     }
-    if (!user.isActive) {
+    if (!user.isActive || user.role === Role.EXAM_COMMITTEE) {
       throw new UnauthorizedException('تم إيقاف هذا الحساب، يرجى مراجعة الإدارة');
     }
     if (user.role === Role.TEACHER && (!user.teacher?.isActive || user.teacher.deletedAt)) throw new UnauthorizedException('الحساب غير متاح؛ راجع الإدارة');
@@ -97,7 +97,7 @@ export class AuthService {
         where: { tokenHash: this.hashToken(refreshToken), revokedAt: null, expiresAt: { gt: new Date() } },
         include: { user: { include: { teacher: { select: { id: true, isActive: true, deletedAt: true } } } } },
       });
-      if (!stored || !stored.user || stored.user.deletedAt || !stored.user.isActive || stored.user.role === 'PARENT' || stored.user.role === Role.TEACHER && (!stored.user.teacher?.isActive || stored.user.teacher.deletedAt)) {
+      if (!stored || !stored.user || stored.user.deletedAt || !stored.user.isActive || ['PARENT', 'EXAM_COMMITTEE'].includes(stored.user.role) || stored.user.role === Role.TEACHER && (!stored.user.teacher?.isActive || stored.user.teacher.deletedAt)) {
         throw new UnauthorizedException('الجلسة منتهية أو الحساب غير متاح؛ يرجى تسجيل الدخول مجدداً');
       }
       // Conditional claim prevents concurrent requests minting two sessions from one token.

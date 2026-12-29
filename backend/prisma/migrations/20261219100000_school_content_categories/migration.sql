@@ -1,0 +1,8 @@
+ALTER TYPE "SchoolContentKind" ADD VALUE 'PROGRAM';
+ALTER TYPE "SchoolContentKind" ADD VALUE 'STAFF';
+ALTER TYPE "SchoolContentKind" ADD VALUE 'ACHIEVEMENT';
+ALTER TYPE "SchoolContentKind" ADD VALUE 'GAME';
+ALTER TYPE "SchoolContentKind" ADD VALUE 'CAMPAIGN';
+ALTER TYPE "SchoolContentKind" ADD VALUE 'PAYMENT';
+ALTER TYPE "SchoolContentKind" ADD VALUE 'PROFILE';
+ALTER TYPE "SchoolContentKind" ADD VALUE 'STAT';

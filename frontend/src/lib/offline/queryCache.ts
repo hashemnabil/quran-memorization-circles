@@ -55,7 +55,7 @@ export async function restoreQueryCache(accountId: string, stillCurrent: () => b
 
 export async function persistQueryCache(accountId: string): Promise<void> {
   if (!accountId) return;
-  const state = dehydrate(queryClient, { shouldDehydrateQuery: (query) => query.state.status === 'success' && query.state.data !== undefined });
+  const state = dehydrate(queryClient, { shouldDehydrateQuery: (query) => query.meta?.persistOffline !== false && query.state.status === 'success' && query.state.data !== undefined });
   const snapshot: Snapshot = { accountId, savedAt: Date.now(), state };
   await localDb.meta.put({ key: `${accountId}:querySnapshot`, value: snapshot });
   await clearLegacySnapshot(accountId);

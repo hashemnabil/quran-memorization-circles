@@ -9,6 +9,7 @@ import {
   IsDateString,
   IsEnum,
   IsInt,
+  IsIn,
   IsNumber,
   IsNotEmpty,
   IsOptional,
@@ -28,6 +29,9 @@ import { PaginationDto } from '../../common/dto/pagination.dto';
  * existing query keep working unchanged.
  */
 export class CreateExamRequestDto {
+  @IsOptional() @IsUUID('4')
+  preferredCommitteeId?: string;
+
   @IsOptional() @IsString() @MaxLength(100)
   combinedStage?: string;
   @ApiProperty()
@@ -70,6 +74,20 @@ export class CreateExamRequestDto {
   @IsString()
   @MaxLength(1000)
   note?: string;
+}
+
+export class SetExamPathDto {
+  @IsIn(['ALLOW', 'PASS', 'RESET'])
+  mode: 'ALLOW' | 'PASS' | 'RESET';
+
+  @IsOptional() @IsString() @MaxLength(100)
+  stageCode?: string;
+
+  @IsString() @MaxLength(32)
+  expectedRevision: string;
+
+  @IsArray() @ArrayMaxSize(250) @IsString({ each: true })
+  skippedCodes: string[];
 }
 
 export class UpdateExamMilestoneDto {
@@ -249,6 +267,12 @@ export class HistoricalExamDto extends RecordResultDto {
 }
 
 export class QueryExamRequestsDto extends PaginationDto {
+  @IsOptional() @IsUUID('4')
+  committeeId?: string;
+
+  @IsOptional() @IsIn(['HIZB', 'JUZ', 'COMBINED'])
+  examType?: 'HIZB' | 'JUZ' | 'COMBINED';
+
   @ApiPropertyOptional({ enum: ExamSectionKind, description: 'تصفية حسب نوع المقرر' })
   @IsOptional()
   @IsEnum(ExamSectionKind)

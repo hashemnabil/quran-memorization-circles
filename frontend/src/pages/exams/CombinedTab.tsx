@@ -27,15 +27,15 @@ export default function CombinedTab({canRequest}:{canRequest:boolean}) {
     },
   });
   return <div className="space-y-4">
-    <Card title="المجمّعة — داخلي وخارجي">
-      <p className="text-sm">اطلب اختبار المجمّعة بعد اجتياز الأجزاء المطلوبة والمجمّعة السابقة. الاجتياز من ٨٠. تعديل الحالة والعلامة والتاريخ والممتحن متاح للإدارة فقط.</p>
+    <Card title="المجتمعة — داخلي وخارجي">
+      <p className="text-sm">اعرض مراحل المجتمعة ونتائجها حسب مسار الطالب.</p>
       {student?<div className="mt-3 flex items-center justify-between"><strong>{student.fullName}</strong><Button variant="secondary" onClick={()=>setStudent(undefined)}>اختيار طالب آخر</Button></div>:<>
-        <Input label="بحث الطالب للمجمّعة" value={search} onChange={event=>setSearch(event.target.value)}/>
+        <Input label="البحث عن طالب" value={search} onChange={event=>setSearch(event.target.value)}/>
         {students.isFetching&&<LoadingState/>}
         {students.isError&&<ErrorState message="تعذر البحث عن الطلاب" onRetry={()=>students.refetch()}/>}
         {students.data?.data.map(row=><button type="button" key={row.id} className="block min-h-11 w-full border-b p-2 text-start" onClick={()=>setStudent(row)}>{row.fullName} · {row.code}</button>)}
       </>}
     </Card>
-    {student&&(data.isError?<ErrorState message="تعذر تحميل تسلسل المجمّعة" onRetry={()=>data.refetch()}/>:<ExamProgressionTable key={student.id} studentId={student.id} eligibility={data.data?.eligibility} exams={data.data?.exams??[]} loading={data.isPending} canRequest={canRequest} canEditMilestones={canEdit} onlyCombined/>)}
+    {student&&(data.isError?<ErrorState message="تعذر تحميل تسلسل المجتمعة" onRetry={()=>data.refetch()}/>:<ExamProgressionTable key={student.id} studentId={student.id} eligibility={data.data?.eligibility} exams={data.data?.exams??[]} loading={data.isPending} canRequest={canRequest} canEditMilestones={canEdit} onlyCombined/>)}
   </div>;
 }

@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { transitionTheme } from '@/lib/theme-transition';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 export type ThemeMode = 'system' | 'light' | 'dark';
+const appearance = registerPlugin<{ setTheme(options: { mode: ThemeMode }): Promise<void> }>('SchoolAppearance');
+
+function applyTheme(dark: boolean) {
+  const color = dark ? '#101c20' : '#f5f1e8';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+  document.documentElement.style.backgroundColor = color;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
+}
 function savedMode(): ThemeMode {
   try { const mode = localStorage.getItem('qc.theme'); return mode === 'light' || mode === 'dark' ? mode : 'system'; } catch { return 'system'; }
 }
@@ -12,10 +22,10 @@ function useTheme() {
     const query = window.matchMedia('(prefers-color-scheme: dark)');
     const apply = () => {
       const dark = mode === 'dark' || mode === 'system' && query.matches;
-      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-      document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      applyTheme(dark);
     };
     apply(); query.addEventListener('change', apply);
+    if (Capacitor.getPlatform() === 'android') void appearance.setTheme({ mode }).catch(() => undefined);
     return () => query.removeEventListener('change', apply);
   }, [mode]);
   useEffect(() => {
@@ -34,8 +44,7 @@ function useThemeChoice() {
     if (value === mode && !document.documentElement.dataset.themeTransition) return;
     const theme = value === 'dark' || value === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     void transitionTheme(theme, button.querySelector('svg') || button, () => {
-      document.documentElement.dataset.theme = theme;
-      document.documentElement.style.colorScheme = theme;
+      applyTheme(theme === 'dark');
       try { localStorage.setItem('qc.theme', value); } catch { /* Keep this visit usable when storage is unavailable. */ }
       flushSync(() => { setMode(value); window.dispatchEvent(new CustomEvent('qc:theme', { detail: value })); });
     });

@@ -6,6 +6,7 @@ import { PrismaClient, Role, AttendanceStatus } from '@prisma/client';
 import { OfflineSyncService } from './offline-sync.service';
 import { AccessControlService } from '../common/services/access-control.service';
 import { FullSyncService } from './sync-all.service';
+import type { ConfigService } from '@nestjs/config';
 
 // Run only against the disposable test database created by CI. Never production.
 test('sync push commits domain writes and durable outcomes atomically', { timeout: 60000 }, async (t) => {
@@ -131,7 +132,7 @@ test('sync push commits domain writes and durable outcomes atomically', { timeou
       assert.equal((await db.student.findUniqueOrThrow({ where: { id: studentId } })).status, 'ACTIVE');
     });
     await t.test('offline plans and progress commit once, resolve local IDs and journal changes on PostgreSQL', async () => {
-      const full = new FullSyncService(db as any, { get: () => 'test-only-key' } as any);
+      const full = new FullSyncService(db as any, { get: (key: string) => key === 'JWT_ACCESS_SECRET' ? 'test-only-key' : undefined } as ConfigService);
       const localId = randomUUID();
       const create = { opId: randomUUID(), table: 'memorizationPlans', action: 'create', entityId: localId, data: { studentId, title: 'Offline goal', period: 'WEEKLY', unit: 'TASKS', target: 2 } };
       const first = await full.push(actor, { operations: [create] });

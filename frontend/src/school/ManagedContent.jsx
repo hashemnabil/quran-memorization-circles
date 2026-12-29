@@ -36,11 +36,15 @@ function useContentList(collection, admin) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const endpoint = admin ? 'manage' : 'published';
+  // Include the collection's fixed category in the cache key. Departments and
+  // news are both NEWS records, so omitting it makes React Query reuse the
+  // news list when the admin navigates to departments (and vice versa).
+  const effectiveCategory = category || collection.category || '';
   const response = useQuery({
-    queryKey: ['school-content', endpoint, collection.kind, query, category, collection.section],
+    queryKey: ['school-content', endpoint, collection.kind, query, effectiveCategory, collection.section],
     meta: { persistOffline: !admin },
     queryFn: async ({ signal }) => (await api.get('/school-content/' + endpoint, {
-      signal, params: { kind: collection.kind, q: query || undefined, category: category || collection.category || undefined, section: collection.section },
+      signal, params: { kind: collection.kind, q: query || undefined, category: effectiveCategory || undefined, section: collection.section },
     })).data,
   });
   return { ...response, query, setQuery, category, setCategory, section: collection.section };
@@ -263,27 +267,47 @@ function AboutPage({ collection }) {
   const list = useContentList(collection, false);
   if (!list.data?.items?.length) return <Status query={list} />;
   const items = list.data.items;
+  // The category selected in the admin editor is the source of truth for the
+  // public section. Do not infer a section from the title: that used to make
+  // one field appear under another whenever an editor changed its title.
+  const aboutOrder = [
+    'التعريف بالمدرسة', 'قصة وتاريخ التأسيس', 'سنة التأسيس', 'كلمة الإدارة',
+    'الرؤية', 'الرسالة', 'المنهج التعليمي', 'الأهداف التفصيلية', 'القيم',
+    'رحلة الطالب', 'سجل التطور والإنجازات', 'صور تاريخ المدرسة وأنشطتها',
+  ];
+  const normalizeCategory = value => {
+    const text = String(value ?? '').trim();
+    if (/^من نحن$|تعريف|نبذة/.test(text)) return 'التعريف بالمدرسة';
+    if (/قصة|تاريخ|تأسيس/.test(text) && !/سنة/.test(text)) return 'قصة وتاريخ التأسيس';
+    if (/سنة.*تأسيس|عام.*تأسيس/.test(text)) return 'سنة التأسيس';
+    if (/مدير|إدارة/.test(text)) return 'كلمة الإدارة';
+    if (/منهج|مراحل.*تعليم/.test(text)) return 'المنهج التعليمي';
+    if (/هدف|أهداف/.test(text)) return 'الأهداف التفصيلية';
+    if (/رحلة.*طالب|مسار.*طالب/.test(text)) return 'رحلة الطالب';
+    if (/سجل.*(تطور|إنجاز)|تطور.*إنجاز/.test(text)) return 'سجل التطور والإنجازات';
+    if (/صور.*(تاريخ|أنشطة)|معرض.*تاريخ/.test(text)) return 'صور تاريخ المدرسة وأنشطتها';
+    if (/رؤي/.test(text)) return 'الرؤية';
+    if (/رسال/.test(text)) return 'الرسالة';
+    if (/قيم/.test(text)) return 'القيم';
+    return text;
+  };
+  const sectionName = item => normalizeCategory(item.category);
   const rank = item => {
-    const value = item.category + ' ' + item.title;
-    if (/رؤي/.test(value)) return 1;
-    if (/رسال/.test(value)) return 2;
-    if (/أهداف|اهداف/.test(value)) return 3;
-    if (/قيم/.test(value)) return 4;
-    if (/من نحن|تعريف|نبذة/.test(value)) return 0;
-    return 5;
+    const index = aboutOrder.indexOf(sectionName(item));
+    return index < 0 ? aboutOrder.length : index;
   };
   const sorted = [...items].sort((a, b) => rank(a) - rank(b));
-  const intro = sorted.find(item => rank(item) === 0) ?? sorted[0];
+  const intro = sorted.find(item => sectionName(item) === 'التعريف بالمدرسة') ?? sorted[0];
   const others = sorted.filter(item => item.id !== intro.id);
   return <div className="school-about">
     <section className={'school-about-intro' + (!intro.imageUrl ? ' cms-text-only' : '')}>
-      <div><h2>{intro.title}</h2>{intro.summary && intro.summary !== intro.title && <p className="school-about-lead">{intro.summary}</p>}
+      <div><h2>{sectionName(intro) || intro.title}</h2>{intro.summary && intro.summary !== intro.title && <p className="school-about-lead">{intro.summary}</p>}
         {intro.body && intro.body !== intro.summary && <p className="school-about-body">{intro.body}</p>}
       </div>
       <ContentPhoto url={intro.imageUrl} large />
     </section>
     {!!others.length && <div className="school-about-sections">{others.map(item => <article key={item.id}>
-      <h2>{item.title}</h2>{item.summary && item.summary !== item.title && <p className="school-about-lead">{item.summary}</p>}
+      <h2>{sectionName(item) || item.title}</h2>{item.summary && item.summary !== item.title && <p className="school-about-lead">{item.summary}</p>}
       {item.body && item.body !== item.summary && <p className="school-about-body">{item.body}</p>}
     </article>)}</div>}
     <SupplementalContent kind="STAT" title="المدرسة في أرقام" />
@@ -443,7 +467,7 @@ function ContentEditor({ item, collection, pending, save, close }) {
     save({
       id: item.id,
       payload: {
-        kind, title: form.get('title'), summary: stats ? String(form.get('title')) : (form.get('summary') || item.summary || String(form.get('title'))),
+        kind, title: profile ? String(form.get('category') || profileType) : form.get('title'), summary: stats ? String(form.get('title')) : (form.get('summary') || item.summary || String(form.get('title'))),
         category: section ? 'section:' + section : staff ? item.category ?? 'الكادر' : privacy ? 'سياسة الخصوصية' : form.get('category'),
         ...(staff && { staffCount: Number(form.get('staffCount')) }),
         ...(stats && { statisticSource: statSource || null, ...(!statSource && { statisticValue: Number(form.get('statisticValue')) }) }),
@@ -461,9 +485,13 @@ function ContentEditor({ item, collection, pending, save, close }) {
   const localTime = date ? new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
   return <form className="box" onSubmit={submit}>
     <div className="formgrid">
-      <label>{staff ? 'المسمى الوظيفي' : stats ? 'اسم الإحصائية' : payment ? 'اسم طريقة الدفع' : kind === 'PROGRAM' ? 'اسم البرنامج' : kind === 'EVENT' ? 'اسم الفعالية' : 'العنوان'}<input name="title" required maxLength={160} defaultValue={item.title} /></label>
+      <label>{staff ? 'المسمى الوظيفي' : stats ? 'اسم الإحصائية' : payment ? 'اسم طريقة الدفع' : profile ? 'اسم قسم التعريف' : kind === 'PROGRAM' ? 'اسم البرنامج' : kind === 'EVENT' ? 'اسم الفعالية' : 'العنوان'}<input name="title" required maxLength={160} defaultValue={profile ? (item.title || profileType) : item.title} /></label>
       {staff ? <label>عدد العاملين<input name="staffCount" type="number" required min={0} max={100000} defaultValue={item.questions?.staffCount ?? ''} /></label>
-        : profile ? <label>نوع المحتوى<select name="category" value={profileType} onChange={event => setProfileType(event.target.value)}>{[...new Set(['التعريف بالمدرسة','الرؤية','الرسالة','الأهداف','القيم',profileType])].map(value => <option key={value}>{value}</option>)}</select></label>
+        : profile ? <label>قسم صفحة «من نحن»<select name="category" value={profileType} onChange={event => setProfileType(event.target.value)}>{[...new Set([
+          'التعريف بالمدرسة', 'قصة وتاريخ التأسيس', 'سنة التأسيس', 'كلمة الإدارة',
+          'المنهج التعليمي', 'الأهداف التفصيلية', 'رحلة الطالب', 'سجل التطور والإنجازات',
+          'صور تاريخ المدرسة وأنشطتها', 'الرؤية', 'الرسالة', 'القيم', profileType,
+        ])].map(value => <option key={value}>{value}</option>)}</select></label>
         : !section && !privacy && <label>{payment ? 'نوع الدفع' : 'التصنيف'}<input name="category" required maxLength={80} defaultValue={item.category ?? collection.category} /></label>}
       {stats && <label>مصدر الرقم<select name="statisticSource" value={statSource} onChange={event => setStatSource(event.target.value)}>
         <option value="">إحصائية يدوية</option>

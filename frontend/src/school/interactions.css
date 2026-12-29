@@ -302,8 +302,15 @@ nav.cms-menu { display: block; padding: 8px; }
 }
 #root[data-school-route] .header .btn.primary,
 #root[data-school-route] .header a.btn.primary {
-  background: var(--ridwan-gold) !important;
-  color: var(--ridwan-ink-dark) !important;
+  background: var(--ridwan-ink-dark) !important;
+  color: #fff !important;
+  border-color: var(--ridwan-gold) !important;
+}
+#root[data-school-route] .header .btn.outline,
+#root[data-school-route] .header a.btn.outline {
+  background: transparent !important;
+  color: #fff !important;
+  border-color: var(--ridwan-gold) !important;
 }
 #root[data-school-route="home"] .hero {
   min-height: min(720px, calc(100vh - 70px));
@@ -344,14 +351,14 @@ nav.cms-menu { display: block; padding: 8px; }
 }
 #root[data-school-route="home"] .hero-copy .btn.primary,
 #root[data-school-route="home"] .hero-copy .btn.gold {
-  background: var(--ridwan-gold) !important;
-  color: var(--ridwan-ink-dark) !important;
+  background: var(--ridwan-ink-dark) !important;
+  color: #fff !important;
   border-color: var(--ridwan-gold) !important;
 }
 #root[data-school-route="home"] .hero-copy .btn.outline,
 #root[data-school-route="home"] .hero-copy .btn.secondary {
   color: #fff !important;
-  border-color: rgba(255,255,255,.75) !important;
+  border-color: var(--ridwan-gold) !important;
   background: transparent !important;
 }
 #root[data-school-route="home"] .hero-photo {

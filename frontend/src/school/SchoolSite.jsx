@@ -337,7 +337,7 @@ function PublicSchoolLayout({ design, route, invoke, configuration }) {
 }
 
 const cmsMenus = [
-  ['المحتوى', IconPost, [['builder', 'أقسام المحتوى'], ['news', 'الأخبار'], ['departments', 'أقسام المدرسة'], ['events', 'الفعاليات'], ['programs', 'البرامج والحلقات'], ['staff', 'الكادر'], ['achievements', 'الإنجازات'], ['stats', 'الإحصائيات'], ['kids', 'الطفل والمكتبة'], ['profile', 'تعريف المدرسة'], ['pages', 'سياسة الخصوصية']]],
+  ['المحتوى', IconPost, [['builder', 'أقسام المحتوى'], ['news', 'الأخبار'], ['departments', 'أقسام المدرسة'], ['events', 'الفعاليات'], ['programs', 'البرامج والحلقات'], ['staff', 'الكادر'], ['achievements', 'الإنجازات'], ['stats', 'الإحصائيات'], ['kids', 'الطفل والمكتبة'], ['profile', 'تعريف المدرسة'], ['partnerships', 'الشراكات والجهات الداعمة'], ['terms', 'الشروط والأحكام'], ['pages', 'سياسة الخصوصية']]],
   ['الوسائط', IconCamera, [['media', 'مكتبة الوسائط والألبومات']]],
   ['الخدمات', IconClipboard, [['forms', 'نماذج الالتحاق'], ['applications', 'طلبات الالتحاق'], ['donations', 'التبرعات'], ['payment', 'طرق الدفع'], ['certificates', 'الشهادات'], ['support', 'الدعم'], ['reviews', 'آراء الزوار']]],
 ];

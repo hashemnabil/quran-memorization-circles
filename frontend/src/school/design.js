@@ -121,11 +121,12 @@ function guidePage(){let pubs=Object.keys(publicPages);let ads=Object.keys(admin
 // UI revision: public identity, school statistics, communications, transfer methods.
 // All data in this prototype is local, in-memory, and demonstrational.
 const schoolProfile={name:'مدرسة عبدالله بن عمر',intro:'',mission:'',vision:'',foundingYear:'',history:'',directorMessage:'',methodology:'',goals:'',journey:'',aboutMedia:'',address:'',email:'',phone:'',whatsapp:'',hours:'',social:'',map:'',visible:true};
+// Render empty contact slots too: DesignElements fills them from the published
+// configuration, turns them into mail/tel links, or removes them when empty.
 const footerContactItems=()=>[
-  schoolProfile.address ? contactItem('MapPin','العنوان',schoolProfile.address) : '',
-  schoolProfile.email ? contactLinkItem('Mail','البريد الإلكتروني',schoolProfile.email,'mailto:'+encodeURIComponent(schoolProfile.email)) : '',
-  schoolProfile.phone ? contactLinkItem('Phone','الهاتف',schoolProfile.phone,'tel:'+schoolProfile.phone.replace(/[^+\d]/g,'')) : '',
-  schoolProfile.whatsapp ? contactLinkItem('MessageCircle','واتساب',schoolProfile.whatsapp,'https://wa.me/'+schoolProfile.whatsapp.replace(/\D/g,'')) : '',
+  contactItem('MapPin','العنوان',''),
+  contactItem('Mail','البريد الإلكتروني',''),
+  contactItem('Phone','الهاتف',''),
 ].join('');
 const contactAction=(value,label,type)=>value?'<a class="btn outline" href="'+(type==='phone'?'tel:':type==='whatsapp'?'https://wa.me/':'')+esc(value)+'">'+label+'</a>':'';
 const managedBlock=(title,key,emptyText)=>box(title,schoolProfile[key]?'<p>'+esc(schoolProfile[key])+'</p>':'<div class="empty-state"><h3>لا يوجد محتوى منشور</h3><p>'+emptyText+'</p></div>');

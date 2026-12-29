@@ -18,6 +18,8 @@ const collections = {
   kids: { kind: 'GAME', detail: 'game', title: 'عالم الطفل', admin: 'admin-kids', adminTitle: 'عالم الطفل والمكتبة', placeholder: 'ابحث في الأنشطة' },
   donate: { kind: 'CAMPAIGN', detail: 'campaign-detail', title: 'حملات الدعم', admin: 'admin-donations', adminTitle: 'حملات الدعم', placeholder: 'ابحث في الحملات' },
   about: { kind: 'PROFILE', detail: 'about', title: 'عن المدرسة', admin: 'admin-profile', adminTitle: 'تعريف المدرسة والتواصل', placeholder: 'ابحث في بيانات المدرسة' },
+  partnerships: { kind: 'NEWS', detail: 'partnerships', title: 'الشراكات والجهات الداعمة', admin: 'admin-partnerships', adminTitle: 'الشراكات والجهات الداعمة', placeholder: 'ابحث في الشراكات', category: 'شراكة' },
+  terms: { kind: 'NEWS', detail: 'terms', title: 'الشروط والأحكام', admin: 'admin-terms', adminTitle: 'الشروط والأحكام', placeholder: 'ابحث في الشروط والأحكام', category: 'شروط' },
   privacy: { kind: 'PRIVACY', detail: 'privacy', title: 'سياسة الخصوصية', admin: 'admin-pages', adminTitle: 'سياسة الخصوصية', placeholder: 'ابحث في الوثائق' },
 };
 

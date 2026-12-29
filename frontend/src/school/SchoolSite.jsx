@@ -243,13 +243,16 @@ function DesignElements({ html, invoke, managed, header, blocks, heroMediaId, co
     if (node && value) node.textContent = value;
   }
   const actionRoutes = ['apply', 'programs', 'contact', 'services', 'donate'];
+  const actionLabels = { apply: 'طلب التحاق', programs: 'اكتشف برامجنا', contact: 'تواصل معنا', services: 'الخدمات الإلكترونية', donate: 'ساهم معنا' };
   const actions = [...template.content.querySelectorAll('.hero-copy a.btn')];
   ['primary', 'secondary'].forEach((kind, index) => {
     const link = actions[index];
-    if (!link || !copy) return;
-    const destination = copy[kind + 'ActionRoute'];
-    if (actionRoutes.includes(destination)) link.setAttribute('href', '#' + destination);
-    if (copy[kind + 'ActionLabel']) link.textContent = copy[kind + 'ActionLabel'];
+    if (!link) return;
+    const destination = actionRoutes.includes(copy?.[kind + 'ActionRoute'])
+      ? copy[kind + 'ActionRoute'] : (index === 0 ? 'apply' : 'programs');
+    const configuredLabel = String(copy?.[kind + 'ActionLabel'] ?? '').trim();
+    link.setAttribute('href', '#' + destination);
+    link.textContent = configuredLabel || actionLabels[destination];
   });
   const contacts = [...template.content.querySelectorAll('.contactline')];
   const values = [copy?.contactAddress, copy?.contactEmail, copy?.contactPhone];

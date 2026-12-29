@@ -42,6 +42,7 @@
   border-radius: .5rem;
   background: var(--ivory);
   pointer-events: none;
+  display: none !important;
 }
 .hero-photo[data-photo-ready] > .hero-photo-status { display: none; }
 @media (min-width: 521px) {

@@ -1,8 +1,6 @@
 export const schoolRoutes = [
   "home",
   "about",
-  "departments",
-  "department-detail",
   "programs",
   "program-detail",
   "staff",

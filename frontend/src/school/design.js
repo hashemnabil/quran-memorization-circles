@@ -24,9 +24,8 @@ const brand=()=>'<a class="brand" href="#home"><span class="brand-mark"><img src
 const nav=[['home','الرئيسية'],['about','عن المدرسة'],['programs','البرامج'],['news','الإعلام'],['achievements','الإنجازات'],['kids','عالم الطفل'],['services','الخدمات الإلكترونية']];
 // Keep the main navigation in priority order: the home page comes first,
 // while departments remains available after the primary content links.
-nav.push(['departments','أقسام المدرسة']);
 const header=(r)=>'<header class="header"><div class="wrap bar">'+brand()+'<nav>'+nav.map(([p,t])=>href(p,t,p===r?'active':'')).join('')+'</nav><div class="actions">'+btn('donate','ساهم معنا','outline')+'<a class="btn" href="/login">تسجيل الدخول</a><button class="btn soft menu" onclick="document.querySelector(\'.header\').classList.toggle(\'open\')" aria-label="القائمة">☰</button></div></div></header>';
-const footer=()=>'<footer class="footer"><div class="wrap">'+grid('<div>'+brand()+(schoolProfile.intro?'<p style="margin-top:12px">'+esc(schoolProfile.intro)+'</p>':'')+'</div><div><h3>اكتشف المدرسة</h3>'+href('about','من نحن')+href('departments','أقسام المدرسة')+href('staff','الكادر التعليمي')+href('news','الأخبار والأنشطة')+href('events','تقويم الفعاليات')+href('gallery','معرض الوسائط')+href('partnerships','الشراكات')+'</div><div><h3>خدمات الزوار</h3>'+href('services','الخدمات الإلكترونية')+href('apply','طلب التحاق')+href('track','متابعة الطلب')+href('verify','التحقق من الشهادات')+href('reviews','آراء الأهالي')+'</div><div><h3>المعرفة والتواصل</h3>'+href('library','المكتبة القرآنية')+href('kids','عالم الطفل')+href('donate','ساهم معنا')+href('contact','تواصل مع المدرسة')+href('support','الدعم الفني')+href('privacy','الخصوصية')+href('terms','الشروط والأحكام')+'</div>')+'<div class="footercontacts">'+footerContactItems()+'</div><div class="fine"><span>مدرسة عبدالله بن عمر ©</span></div></div></footer>';
+const footer=()=>'<footer class="footer"><div class="wrap">'+grid('<div>'+brand()+(schoolProfile.intro?'<p style="margin-top:12px">'+esc(schoolProfile.intro)+'</p>':'')+'</div><div><h3>اكتشف المدرسة</h3>'+href('about','من نحن')+href('staff','الكادر التعليمي')+href('news','الأخبار والأنشطة')+href('events','تقويم الفعاليات')+href('gallery','معرض الوسائط')+href('partnerships','الشراكات')+'</div><div><h3>خدمات الزوار</h3>'+href('services','الخدمات الإلكترونية')+href('apply','طلب التحاق')+href('track','متابعة الطلب')+href('verify','التحقق من الشهادة')+href('reviews','آراء الأهالي')+'</div><div><h3>المعرفة والتواصل</h3>'+href('library','المكتبة القرآنية')+href('kids','عالم الطفل')+href('donate','ساهم معنا')+href('contact','تواصل مع المدرسة')+href('support','الدعم الفني')+href('privacy','الخصوصية')+href('terms','الشروط والأحكام')+'</div>')+'<div class="footercontacts">'+footerContactItems()+'</div><div class="fine"><span>مدرسة عبدالله بن عمر ©</span></div></div></footer>';
 const head=(r,desc)=>'<div class="pagehead"><div class="wrap"><div class="crumb">'+href('home','الرئيسية')+' / '+labels[r]+'</div><h1>'+labels[r]+'</h1><p>'+desc+'</p></div></div>';
 const card=(title,desc,route,photo,category='')=>'<article class="card">'+(route==='staff-detail'?staffIllustration():photos(photo))+'<div class="body">'+(category?tag(category):'')+'<h3 style="margin-top:6px">'+title+'</h3><p>'+desc+'</p>'+href(route,'عرض التفاصيل ←','link')+'</div></article>';
 const staffIllustration=(cl='')=>'<div class="photo staff-illustration '+cl+'" aria-hidden="true"><span class="ico">▤</span></div>';
@@ -221,3 +220,74 @@ return {
 };
 }
 
+---frontend/src/school/routes.ts---
+export const schoolRoutes = [
+  "home",
+  "about",
+  "programs",
+  "program-detail",
+  "staff",
+  "staff-detail",
+  "news",
+  "news-detail",
+  "events",
+  "gallery",
+  "album-detail",
+  "achievements",
+  "story-detail",
+  "reviews",
+  "kids",
+  "game",
+  "library",
+  "resource-detail",
+  "donate",
+  "campaign-detail",
+  "services",
+  "apply",
+  "apply-form",
+  "apply-success",
+  "track",
+  "verify",
+  "contact",
+  "partnerships",
+  "support",
+  "privacy",
+  "terms",
+  "login",
+  "admin",
+  "admin-pages",
+  "admin-builder",
+  "admin-media",
+  "admin-programs",
+  "admin-departments",
+  "admin-partnerships",
+  "admin-terms",
+  "admin-staff",
+  "admin-news",
+  "admin-events",
+  "admin-achievements",
+  "admin-kids",
+  "admin-forms",
+  "admin-form-builder",
+  "admin-applications",
+  "admin-application",
+  "admin-reviews",
+  "admin-donations",
+  "admin-certificates",
+  "admin-support",
+  "admin-newsletter",
+  "admin-settings",
+  "admin-preview",
+  "admin-profile",
+  "admin-stats",
+  "admin-payment",
+  "guide"
+] as const;
+
+export function schoolPath(id: string): string {
+  if (id === "home") return "/";
+  if (id === "login") return "/login";
+  if (id === "admin") return "/admin/website";
+  if (id.startsWith("admin-")) return "/admin/website/" + id.slice(6);
+  return "/website/" + id;
+}

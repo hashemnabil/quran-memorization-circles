@@ -24,6 +24,7 @@ import AppLayout from '@/components/layout/AppLayout';
 import { RequireAuth, RequireRole } from '@/components/RouteGuards';
 
 import LoginPage from '@/pages/LoginPage';
+import AppWelcomePage from '@/pages/AppWelcomePage';
 const FounderPage = lazy(() => import('@/pages/FounderPage'));
 import PopupAnnouncements from '@/components/PopupAnnouncements';
 import CuratedWebAudio from '@/components/CuratedWebAudio';
@@ -135,6 +136,7 @@ function SchoolApplication() {
       <NativeDeepLinks />
       <AppSecurityGate><PopupAnnouncements /><CuratedWebAudio /><Suspense fallback={<LoadingState />}>
       <Routes>
+      <Route index element={<AppWelcomePage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/about" element={<AboutPage />} />
       <Route path="/contribute" element={<DonationsPage />} />

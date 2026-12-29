@@ -10,7 +10,7 @@ const slides = [
   { image: schoolPhoto(5), title: 'تواصل مع مدرستك', text: 'تابع الأخبار والأنشطة وتواصل عبر المحادثات ومجتمع المدرسة.' },
 ];
 
-export default function FirstUseOnboarding({ onComplete }: { onComplete: () => void }) {
+export default function FirstUseOnboarding({ onComplete, showLogin = false, onLogin }: { onComplete: () => void; showLogin?: boolean; onLogin?: () => void }) {
   const [index, setIndex] = useState(0);
   const pointer = useRef<{ x: number; y: number }>();
   const slide = slides[index];
@@ -75,6 +75,7 @@ export default function FirstUseOnboarding({ onComplete }: { onComplete: () => v
           </div>
           <div className="school-welcome-actions">
             {index > 0 && <button type="button" onClick={() => showSlide(index - 1)}>السابق</button>}
+            {showLogin && <button type="button" onClick={onLogin}>تسجيل الدخول</button>}
             <button type="button" onClick={() => next ? showSlide(index + 1) : finish()}>
               {next ? 'التالي' : 'ابدأ الآن'}<IconChevronLeft size={18} aria-hidden="true" />
             </button>

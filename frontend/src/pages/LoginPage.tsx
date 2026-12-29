@@ -16,6 +16,7 @@ import { phoneError, PHONE_HINT } from '@/lib/validation';
 import type { AuthUser, SchoolSettings } from '@/types';
 import { savePendingSupport } from '@/lib/offline/pendingSupport';
 import { BRANDING_CACHE_KEY, DEFAULT_SCHOOL_LOGO, SCHOOL_DISPLAY_LOGO } from '@/config/branding';
+import { appLock } from '@/lib/local-lock';
 
 const DONATION_CACHE_KEY = 'qc.publicDonationInfo';
 
@@ -90,13 +91,30 @@ export default function LoginPage() {
 function AuthenticatedSessionStep({ user, onContinue }: { user: AuthUser; onContinue: () => void }) {
   const logout = useAuthStore((state) => state.logout);
   const [switching, setSwitching] = useState(false);
+  const [pin, setPin] = useState('');
+  const [hasPin, setHasPin] = useState<boolean | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void appLock.read(user.id).then(record => setHasPin(!!record)).catch(() => setHasPin(false)); }, [user.id]);
+  const continueWithPin = async () => {
+    if (!hasPin) return onContinue();
+    setBusy(true); setError('');
+    try { await appLock.verify(user.id, pin); onContinue(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'رمز التحقق غير صحيح'); }
+    finally { setBusy(false); }
+  };
   return (
     <div className="school-login-session" role="status">
       <p className="school-login-session-label">أنت مسجل الدخول باسم</p>
       <strong className="school-login-session-username" dir="ltr">{user.username}</strong>
-      <p className="school-login-session-hint">يمكنك متابعة العمل من لوحة التحكم.</p>
-      <Button type="button" onClick={onContinue} className="school-login-action school-login-submit">
-        الدخول إلى لوحة التحكم
+      {hasPin ? <>
+        <label className="school-login-session-label" htmlFor="saved-app-pin">رمز التحقق الذي اخترته</label>
+        <input id="saved-app-pin" className="input" inputMode="numeric" type="password" autoComplete="one-time-code" value={pin}
+          onChange={event => { setPin(event.target.value.replace(/\D/g, '').slice(0, 8)); setError(''); }} maxLength={8} dir="ltr" />
+        {error && <p className="school-login-error" role="alert">{error}</p>}
+      </> : <p className="school-login-session-hint">يمكنك متابعة العمل من لوحة التحكم.</p>}
+      <Button type="button" onClick={() => void continueWithPin()} loading={busy} className="school-login-action school-login-submit">
+        {hasPin ? 'فتح التطبيق' : 'الدخول إلى لوحة التحكم'}
       </Button>
       <button type="button" className="school-login-edit" disabled={switching}
         onClick={async () => { setSwitching(true); try { await logout(); } finally { setSwitching(false); } }}>

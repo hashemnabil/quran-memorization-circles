@@ -130,7 +130,7 @@ export default function AppLayout() {
   const activeGroup = allGroups.find(group => group.items.some(item => item.to === activeItem?.to));
 
   const handleLogout = async () => {
-    try { await logout(); navigate('/login', { replace: true }); }
+    try { await logout(); navigate('/', { replace: true }); }
     catch (error) { toast.error(error instanceof Error ? error.message : 'تعذر إكمال تسجيل الخروج'); }
   };
 

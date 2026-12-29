@@ -13,7 +13,7 @@ export default function AccountDeletionPage() {
     try { const { data } = await api.post('/support/account-deletion', { currentPassword: password, reason }); setPassword(''); setNotice(`وصل طلب حذف حسابك وبياناتك للإدارة برقم ${data.number}. ستراجع الإدارة السجلات المرتبطة وأي احتفاظ مطلوب وتوضح لك نتيجة المعالجة. لم تُحذف بياناتك تلقائيًا.`); }
     catch (failure) { setError(apiError(failure)); } finally { setBusy(false); }
   };
-  return <main dir="rtl" className="min-h-screen bg-slate-50 px-5 py-10"><div className="mx-auto max-w-xl">
+  return <main dir="rtl" className="school-public"><div className="mx-auto max-w-xl">
     <p className="mb-3 text-sm font-bold text-primary-700">{DEFAULT_SCHOOL_NAME}</p><h1 className="mb-6 text-2xl font-extrabold">طلب حذف الحساب والبيانات</h1>
     <Card><p className="mb-5 text-sm leading-8 text-slate-600">يمكن لصاحب الحساب بدء طلب حذف حسابه والبيانات المرتبطة به. تُراجع الإدارة السجلات التعليمية وطلبات الاحتفاظ قبل التنفيذ. يمكنك متابعة الطلب من الدعم الفني. التحقق من الهوية وإرسال هذا الطلب يحتاجان اتصالًا بالخادم.</p>
       {!user ? <Link to="/login" className="btn-primary inline-flex">تسجيل الدخول للتحقق من هويتي</Link> : notice ? <p role="status" className="leading-8">{notice}</p> : <form onSubmit={submit} className="space-y-4">

@@ -169,6 +169,7 @@ export interface StudentSummary {
   code: string;
   fullName: string;
   status: StudentStatus;
+  isApproved?: boolean;
   evaluation?: Evaluation | null;
   memorizedParts: number;
   guardianPhone?: string | null;
@@ -188,6 +189,7 @@ export interface Student {
   address?: string | null;
   phone?: string | null;
   status: StudentStatus;
+  isApproved?: boolean;
   evaluation?: Evaluation | null;
   evaluationNote?: string | null;
   evaluatedAt?: string | null;
@@ -384,7 +386,19 @@ export interface ExamSection {
   description?: string | null;
 }
 
+export type ExamPathStatus = 'PASSED' | 'ADMIN_PASSED' | 'SKIPPED' | 'AVAILABLE' | 'PENDING' | 'CLOSED';
+
+export interface ExamPathRow {
+  code: string;
+  name: string;
+  isRequired: boolean;
+  status: ExamPathStatus;
+  hasResult: boolean;
+}
+
 export interface ExamEligibility {
+  path?: ExamPathRow[];
+  pathDecision?: { stageCode: string; mode: 'ALLOW' | 'PASS'; updatedAt: string } | null;
   passedCount: number;
   totalSections: number;
   /** Progress is counted in ahzab; `juzEquivalent` is the same figure in ajza'. */
@@ -416,6 +430,7 @@ export interface ExamEligibility {
 }
 
 export interface ExamRequest {
+  preferredCommittee?: { id: string; number: string; heldAt: string; location: string } | null;
   combinedStage?: string | null;
   id: string;
   status: ExamRequestStatus;
@@ -522,11 +537,13 @@ export interface AppNotification {
 export interface ChatMember {
   id: string;
   isAdmin: boolean;
+  isMuted: boolean;
   lastReadAt?: string | null;
   user: { id: string; fullName: string; role: Role; avatarUrl?: string | null };
 }
 
 export interface Conversation {
+  inviteCode?: string | null;
   synced?: number;
   syncError?: string;
   contactRestricted?: boolean;

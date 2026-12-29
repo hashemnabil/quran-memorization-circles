@@ -3,6 +3,8 @@ const CACHE_NAME = '__SHELL_CACHE_NAME__';
 const PRECACHE_ASSETS = __PRECACHE_ASSETS__;
 const APP_SHELL = '/';
 const CACHE_PREFIX = 'quran-circles-shell-';
+// Remove the retired speech model cache when upgrading an existing install.
+const RETIRED_MODEL_CACHE = 'quran-circles-voice-model';
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -20,7 +22,8 @@ self.addEventListener('install', (event) => {
       // A shell without its JS/CSS cannot start offline. Fail the installation
       // rather than activating a partial cache and deleting the previous version.
       const assetResponses = await Promise.all(assets.map(async (asset) => {
-        const isSound = new URL(asset).pathname.startsWith('/sounds/');
+        const pathname = new URL(asset).pathname;
+        const isSound = pathname.startsWith('/sounds/');
         let assetResponse = await fetch(asset, { cache: 'reload', ...(isSound ? { headers: { Range: 'bytes=0-' } } : {}) });
         if (!assetResponse.ok) throw new Error(`Unable to cache app asset: ${asset}`);
         if (isSound) {
@@ -57,7 +60,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+        keys.filter((key) => key === RETIRED_MODEL_CACHE || (key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME))
           .map((key) => caches.delete(key)),
       ))
       .then(() => self.clients.claim()),

@@ -1,7 +1,7 @@
 import { get } from './offline-engine';
 
 const day = (date: any) => String(date || '').slice(0, 10);
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Gaza', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 export async function localDashboard(role: string) {
   const [students, circles, teachers, attendance, recitations, exams, requests] = await Promise.all(['students', 'circles', 'teachers', 'attendance', 'recitations', 'exams', 'examRequests'].map((table) => get(table as any)));
   const date = today(); const current = attendance.filter((row) => day(row.date) === date);
@@ -9,7 +9,7 @@ export async function localDashboard(role: string) {
   const passed = exams.filter((row) => row.result === 'PASSED').length; const failed = exams.filter((row) => row.result === 'FAILED').length;
   const pending = requests.filter((row) => row.status === 'PENDING');
   const weeklyAttendance = Array.from({ length: 14 }, (_, i) => {
-    const d = new Date(`${date}T12:00:00+03:00`); d.setUTCDate(d.getUTCDate() - 13 + i); const key = d.toISOString().slice(0, 10);
+    const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 13 + i); const key = d.toISOString().slice(0, 10);
     return { date: key, ...statuses(attendance.filter((row) => day(row.date) === key)) };
   });
   const circleRows = circles.map((circle) => ({ ...circle, studentCount: students.filter((student) => (student.circleId || student.circle?.id) === circle.id).length,
@@ -19,7 +19,8 @@ export async function localDashboard(role: string) {
     assistants: circle.teachers?.filter((link: any) => link.role === 'ASSISTANT').map((link: any) => link.teacher?.user?.fullName) || [],
     _count: { students: students.filter((student) => (student.circleId || student.circle?.id) === circle.id).length },
     attendanceToday: statuses(current.filter((row) => row.circleId === circle.id)) }));
-  return { role, counts: { students: students.length, activeStudents: students.filter((row) => row.status === 'ACTIVE').length,
+  return { role, schoolStats: { students: students.length, circles: circles.length },
+    counts: { students: students.length, activeStudents: students.filter((row) => row.status === 'ACTIVE').length,
     suspendedStudents: students.filter((row) => row.status === 'SUSPENDED').length, circles: circles.length, activeCircles: circles.filter((row) => row.isActive).length,
     teachers: teachers.length, recitationsLast7Days: recitations.filter((row) => day(row.date) >= weeklyAttendance[7].date).length,
     pendingExamRequests: pending.length, waitingList: pending.length, scheduled: exams.filter((row) => row.status === 'SCHEDULED').length,

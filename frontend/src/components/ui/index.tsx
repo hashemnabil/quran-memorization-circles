@@ -104,7 +104,7 @@ export function StatCard({
     <Wrapper
       onClick={onClick}
       className={cx(
-        'card flex items-center gap-4 p-4 text-right w-full',
+        'card stat-card flex items-center gap-4 p-4 text-right w-full',
         onClick && 'card-hover cursor-pointer',
       )}
     >
@@ -527,7 +527,7 @@ export function Avatar({
   // A broken or removed file falls back to the initials rather than leaving the
   // browser's torn-image placeholder in a circle.
   const [failed, setFailed] = useState(false);
-  const cachedSrc = useCachedImage(src);
+  const cachedSrc = useCachedImage(src, !preview);
   const [open, setOpen] = useState(false);
   useEffect(() => setFailed(false), [src, cachedSrc]);
 

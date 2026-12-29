@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateEnvironment } from './production-config';
+import { allowedCorsOrigins } from './cors-origins';
 const production = {
   NODE_ENV: 'production', DATABASE_URL: 'postgresql://user@db.internal/quran', DIRECT_URL: 'postgresql://user@db.internal/quran',
   JWT_ACCESS_SECRET: 'a'.repeat(64), CORS_ORIGINS: 'https://school.example,capacitor://localhost,http://localhost', PUBLIC_URL: 'https://api.school.example',
@@ -21,4 +22,12 @@ test('Render runtime accepts missing migration and public URL configuration', ()
   const env = { ...production, DIRECT_URL: undefined, PUBLIC_URL: undefined, CORS_ORIGINS: undefined, RENDER_EXTERNAL_URL: 'https://quran-api.onrender.com' };
   assert.deepEqual(validateEnvironment(env), env);
   assert.throws(() => validateEnvironment({ ...env, RENDER_EXTERNAL_URL: 'http://api.example.com' }));
+});
+
+test('REST and Socket.IO share explicit production, Capacitor and local Android CORS origins', () => {
+  const origins = allowedCorsOrigins('https://admin.example, http://localhost:5173');
+  for (const origin of ['https://quranschoolps.com', 'https://www.quranschoolps.com', 'capacitor://localhost', 'http://localhost', 'https://localhost', 'https://admin.example', 'http://localhost:5173']) {
+    assert.ok(origins.includes(origin), `missing CORS origin: ${origin}`);
+  }
+  assert.equal(new Set(origins).size, origins.length);
 });

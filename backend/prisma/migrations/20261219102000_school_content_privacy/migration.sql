@@ -1,0 +1,1 @@
+ALTER TYPE "SchoolContentKind" ADD VALUE 'PRIVACY';

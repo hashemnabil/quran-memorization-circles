@@ -19,10 +19,12 @@ import { AuthUser } from '../common/decorators';
 import { AccessControlService } from '../common/services/access-control.service';
 import { ActivityService } from '../common/services/activity.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SmsService } from '../notifications/sms.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { UploadsService } from '../uploads/uploads.service';
 import { StudentsService } from '../students/students.service';
-import { CreateStudentDto, UpdateStudentDto, QueryStudentsDto, AddNoteDto, StudentQuestionnaireDto } from '../students/dto/student.dto';
+import { MemorizationPlansController } from '../students/memorization-plans.controller';
+import { CreateStudentDto, UpdateStudentDto, QueryStudentsDto, AddNoteDto, StudentQuestionnaireDto, SetStudentApprovalDto } from '../students/dto/student.dto';
 import { CirclesService } from '../circles/circles.service';
 import { CreateCircleDto, UpdateCircleDto, QueryCirclesDto } from '../circles/dto/circle.dto';
 import { TeachersService } from '../teachers/teachers.service';
@@ -76,7 +78,8 @@ export class FullSyncService {
     const announcements = new AnnouncementsService(prisma, activity);
     const mediaActivities = new MediaActivitiesService(prisma);
     const certificates = new CertificatesService(prisma, { emitToUser() {} } as unknown as RealtimeGateway);
-    return { prisma, acl, students, chat: new ChatService(prisma, { emitToConversation() {}, emitToUser() {}, isOnline() { return false; } } as unknown as RealtimeGateway, notifications, acl), community: new CommunityController(prisma), transfers, suspensions, operations, users: new UsersService(prisma, this.config, activity, acl, new UploadsService(this.config)), notifications, schedules: new SchedulesService(prisma, notifications), circles: new CirclesService(prisma, acl, activity, notifications),
+    return { prisma, acl, students, chat: new ChatService(prisma, { emitToConversation() {}, emitToUser() {}, isOnline() { return false; } } as unknown as RealtimeGateway, notifications, acl), community: new CommunityController(prisma), transfers, suspensions, operations, users: new UsersService(prisma, this.config, activity, acl, new UploadsService(this.config)), notifications, sms: new SmsService(prisma), schedules: new SchedulesService(prisma, notifications), circles: new CirclesService(prisma, acl, activity, notifications),
+      plans: new MemorizationPlansController(prisma, acl),
       support: new SupportService(prisma, activity, notifications, { emitToUser() {} } as unknown as RealtimeGateway),
       teachers: new TeachersService(prisma, this.config, activity, acl),
       recitations: new RecitationsService(prisma, acl, activity, students),
@@ -89,6 +92,12 @@ export class FullSyncService {
     const staff = [Role.ADMIN, Role.SUPERVISOR, Role.TEACHER].includes(user.role as any);
     const empty = { data: [], meta: { hasNextPage: false } };
     switch (table) {
+      case 'memorizationPlans': {
+        if (!staff && user.role !== Role.STUDENT) return empty;
+        const scope = await s.acl.studentScope(user);
+        const plans = await this.prisma.memorizationPlan.findMany({ where: { student: { AND: [scope, { deletedAt: null }] } }, skip: (page - 1) * 200, take: 200, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], include: { progress: { orderBy: { createdAt: 'desc' }, include: { recordedBy: { select: { fullName: true } } } } } });
+        return { data: plans.map(({ progress, ...plan }) => ({ ...plan, logs: progress.map(({ recordedBy, ...log }) => ({ ...log, recorderName: recordedBy.fullName })) })), meta: { hasNextPage: plans.length === 200 } };
+      }
       case 'chatConversations': return { data: page === 1 ? await s.chat.listConversations(user) : [], meta: { hasNextPage: false } };
       case 'supportTickets': {
         const result = await s.support.findAll(user, plainToInstance(QueryTicketsDto, query));
@@ -107,7 +116,7 @@ export class FullSyncService {
       case 'communityComments': return {data:page===1?(await s.community.feed(user)).flatMap(post=>post.comments):[],meta:{hasNextPage:false}};
       case 'accountPreferences': return {data:page===1?[await s.community.profile(user.id)]:[],meta:{hasNextPage:false}};
       case 'meetings': return { data: user.role === Role.ADMIN && page === 1 ? await s.operations.meetings(user) : [], meta: { hasNextPage: false } };
-      case 'examCommittees': return { data: (staff || user.role === Role.EXAM_COMMITTEE) && page === 1 ? await s.operations.committees(user) : [], meta: { hasNextPage: false } };
+      case 'examCommittees': return { data: staff && page === 1 ? await s.operations.committees(user) : [], meta: { hasNextPage: false } };
       case 'absencePermissions': {
         if (user.role === Role.PARENT) return empty;
         const where = user.role === Role.ADMIN ? {} : { requesterId: user.id };
@@ -147,9 +156,23 @@ export class FullSyncService {
       case 'mediaPlans': return { data: user.role === Role.ADMIN && page === 1 ? await s.schedules.media() : [], meta: { hasNextPage: false } };
       case 'teacherDuties': return { data: staff && page === 1 ? await s.schedules.duties(user) : [], meta: { hasNextPage: false } };
       case 'dutyTeachers': return { data: user.role === Role.ADMIN && page === 1 ? await s.schedules.teachers() : [], meta: { hasNextPage: false } };
-      case 'students': return user.role === Role.STUDENT ? { data: page === 1 ? [{ ...await s.students.getMyProfile(user), _offline: { history: await s.students.getMyHistory(user) } }] : [], meta: { hasNextPage: false } } : staff ? this.hydratePage(await s.students.findAll(user, plainToInstance(QueryStudentsDto, query)), async (id) => ({ ...await s.students.findOne(user, id), _offline: {
-        eligibility: await s.exams.eligibility(user, id), milestones: await s.exams.milestoneRecords(user, id), history: await s.students.history(user, id), progress: await s.recitations.studentProgress(user, id),
-      } }), changedIds) : empty;
+      case 'students': {
+        if (user.role === Role.STUDENT) {
+          if (page !== 1) return empty;
+          const profile = await s.students.getMyProfile(user);
+          const [history, eligibility] = await Promise.all([
+            s.students.getMyHistory(user), s.exams.eligibility(user, profile.id),
+          ]);
+          return { data: [{ ...profile, _offline: { history, eligibility } }], meta: { hasNextPage: false } };
+        }
+        return staff ? this.hydratePage(await s.students.findAll(user, plainToInstance(QueryStudentsDto, query)), async (id) => ({
+          ...await s.students.findOne(user, id),
+          _offline: {
+            eligibility: await s.exams.eligibility(user, id), milestones: await s.exams.milestoneRecords(user, id),
+            history: await s.students.history(user, id), progress: await s.recitations.studentProgress(user, id),
+          },
+        }), changedIds) : empty;
+      }
       case 'circles': return staff ? this.hydratePage(await s.circles.findAll(user, plainToInstance(QueryCirclesDto, query)), (id) => s.circles.findOne(user, id), changedIds) : empty;
       case 'teachers': if (user.role === Role.TEACHER) return { data: page === 1 && user.teacherId ? [await s.teachers.findOne(user, user.teacherId)] : [], meta: { hasNextPage: false } }; return [Role.ADMIN, Role.SUPERVISOR].includes(user.role as any) ? this.hydratePage(await s.teachers.findAll(user, plainToInstance(QueryTeachersDto, query)), (id) => s.teachers.findOne(user, id), changedIds) : empty;
       case 'attendance': return staff ? s.attendance.findAll(user, plainToInstance(QueryAttendanceDto, query)) : empty;
@@ -163,8 +186,9 @@ export class FullSyncService {
         return { data, meta: { hasNextPage: total > page * 200 } };
       }
       case 'recitations': return staff ? { ...await s.recitations.findAll(user, plainToInstance(QueryRecitationsDto, query)), ...(page === 1 ? { references: { '/recitations/surahs': s.recitations.surahs(), '/recitations/grading-settings': await s.recitations.gradingSettings(), '/recitations/learning-settings': await s.recitations.learningSettings(), '/recitations/learning-policies': await s.recitations.offlineLearningPolicies(user) } } : {}) } : empty;
-      case 'exams': return staff || user.role === Role.EXAM_COMMITTEE ? { ...await s.exams.findExams(user, plainToInstance(QueryExamsDto, query)), ...(page === 1 ? { references: { '/exams/sections': await s.exams.sections() } } : {}) } : empty;
-      case 'examRequests': return staff || user.role === Role.EXAM_COMMITTEE ? s.exams.findRequests(user, plainToInstance(QueryExamRequestsDto, query)) : empty;
+      case 'exams': return staff ? { ...await s.exams.findExams(user, plainToInstance(QueryExamsDto, query)), ...(page === 1 ? { references: { '/exams/sections': await s.exams.sections() } } : {}) } : empty;
+      case 'examRequests': return staff || user.role === Role.STUDENT
+        ? s.exams.findRequests(user, plainToInstance(QueryExamRequestsDto, query)) : empty;
       case 'courses': return staff ? this.hydratePage(await s.courses.findAll(plainToInstance(QueryCoursesDto, { ...query, ...(user.role === Role.TEACHER ? { instructorId: user.id } : {}) })), async (id) => ({ ...await s.courses.findOne(id, user), _offline: { attendance: await this.prisma.courseAttendance.findMany({ where: { courseId: id }, include: { student: { select: { id: true, fullName: true, code: true } } } }) } }), changedIds) : empty;
       case 'courseAttendance': {
         if (!staff) return empty;
@@ -197,7 +221,7 @@ export class FullSyncService {
     const rows = await this.prisma.$queryRaw<Array<{ seq: bigint }>>`SELECT COALESCE(MAX("seq"), 0)::bigint AS "seq" FROM sync_changes`;
     return { cursor: rows[0].seq.toString() };
   }
-  async delta(user: AuthUser, since: string, includeCommunication = false, includeSupport = false) {
+  async delta(user: AuthUser, since: string, includeCommunication = false, includeSupport = false, includePlans = false) {
     if (!/^(0|[1-9]\d*)$/.test(since) || since.length > 19 || BigInt(since) > 9223372036854775807n) throw new BadRequestException('مؤشر غير صالح');
     const changes = await this.prisma.syncChange.findMany({ where: { seq: { gt: BigInt(since) } }, orderBy: { seq: 'asc' }, take: 200 });
     const affected = new Map<string, Set<string> | undefined>();
@@ -208,13 +232,14 @@ export class FullSyncService {
     };
     const direct: Record<string, string> = { profile_reviews: 'profileReviews', absence_permission_requests: 'absencePermissions', guardian_summons: 'guardianSummons', preparation_assignments: 'preparations', surah_completions: 'surahCompletions', announcements: 'announcements', media_activities: 'mediaActivities', school_settings: 'schoolSettings', student_file_requests: 'certificateRequests', certificate_records: 'certificates', certificate_templates: 'certificateTemplates', students: 'students', circles: 'circles', teacher_profiles: 'teachers', attendance: 'attendance', staff_attendance: 'staffAttendance', course_attendance: 'courseAttendance', recitations: 'recitations', exams: 'exams', exam_requests: 'examRequests', student_notes: 'behaviors', notifications: 'notifications', courses: 'courses', media_plans: 'mediaPlans', teacher_duties: 'teacherDuties' };
     for (const change of changes) {
+      if (includePlans && ['memorization_plans', 'memorization_progress', 'students', 'circles', 'circle_teachers', 'users'].includes(change.entity)) add('memorizationPlans');
       if(change.entity==='learning_rule_sets')add('recitations');
         if (includeSupport && ['support_tickets', 'ticket_messages', 'users'].includes(change.entity)) add('supportTickets');
       if (includeCommunication && ['messages','conversation_members','users'].includes(change.entity)) add('chatMessages');
       if (includeCommunication && ['CommunityPost','CommunityComment','CommunityLike','CommunityCommentLike'].includes(change.entity)) { add('communityPosts'); add('communityComments'); }
       if (includeCommunication && change.entity==='users' && change.entityId===user.id) add('accountPreferences');
       if (change.entity === 'meetings') add('meetings');
-      if (change.entity === 'exam_committees') add('examCommittees');
+      if (change.entity === 'exam_committees') { add('examCommittees'); add('exams'); }
       if (change.entity === 'transfer_requests') add('transfers');
       if (change.entity === 'suspension_requests') add('suspensions');
       const row = change.payload as any || {};
@@ -225,6 +250,7 @@ export class FullSyncService {
         if (row._previous?.circleId) add('circles', row._previous.circleId);
       }
       if (row.studentId) add('students', row.studentId);
+      if (change.entity === 'exam_path_overrides') add('students', change.entityId);
       if (row.courseId) add('courses', row.courseId);
       if (change.entity === 'exam_request_sections') add('examRequests', row.requestId);
       if (change.entity === 'exam_sections_on_exams') add('exams', row.examId);
@@ -320,6 +346,17 @@ export class FullSyncService {
     const staff = [Role.ADMIN, Role.SUPERVISOR, Role.TEACHER].includes(user.role as any);
     const admin = user.role === Role.ADMIN;
     const id = op.entityId;
+    if (op.table === 'smsCampaigns' && admin && op.action === 'communicate') return s.sms.communicate(user, op.data);
+    if (op.table === 'memorizationPlans' && staff) {
+      const studentId = op.data.studentId;
+      if (typeof studentId !== 'string') throw new BadRequestException('الطالب غير صالح');
+      if (op.action === 'create') return { ...await s.plans.create(user, studentId, op.data), logs: [] };
+      if (op.action === 'update') return s.plans.update(user, studentId, id, op.data);
+      if (op.action === 'progress') {
+        const updated = await s.plans.progress(user, studentId, id, op.data as any);
+        return (await s.plans.list(user, studentId)).find(plan => plan.id === updated.id);
+      }
+    }
     if (op.table === 'chatConversations' && op.action === 'create') {
       let conversation: { id: string };
       if (op.data.kind === 'direct') conversation = await s.chat.createDirect(user, await this.dto(CreateDirectConversationDto, { userId: op.data.userId }));
@@ -511,6 +548,7 @@ export class FullSyncService {
       return s.students.updateMyQuestionnaire(user, await this.dto(StudentQuestionnaireDto, op.data), id);
     }
     if (op.table === 'students' && staff) {
+      if (op.action === 'approval' && (admin || user.role === Role.TEACHER)) return s.students.setApproval(user, id, await this.dto(SetStudentApprovalDto, op.data));
       if (op.action === 'evaluation') return s.students.setEvaluation(user, id, await this.dto(SetEvaluationDto, { evaluation: op.data.evaluation, note: op.data.note }));
       if (op.action === 'create') return s.students.create(user, await this.dto(CreateStudentDto, op.data));
       if (op.action === 'update') return s.students.update(user, id, await this.dto(UpdateStudentDto, op.data));
@@ -541,13 +579,16 @@ export class FullSyncService {
       if (op.action === 'update') return s.attendance.updateRecord(user, id, await this.dto(UpdateAttendanceEntryDto, op.data));
     }
     if (op.table === 'examRequests' && staff && op.action === 'create') return s.exams.requestExam(user, await this.dto(CreateExamRequestDto, op.data));
-    if (op.table === 'examRequests' && [Role.ADMIN,Role.EXAM_COMMITTEE].includes(user.role as any) && op.action === 'reject') return s.exams.rejectRequest(user,id,await this.dto(ReviewExamRequestDto,Object.fromEntries(Object.entries(op.data).filter(([key])=>key==='reviewNote'))));
-    if (op.table === 'examRequests' && (staff || user.role===Role.EXAM_COMMITTEE) && op.action === 'cancel') return s.exams.cancelRequest(user,id);
-    if (op.table === 'exams' && [Role.ADMIN, Role.EXAM_COMMITTEE].includes(user.role as any)) {
+    if (op.table === 'examRequests' && admin && op.action === 'reject') return s.exams.rejectRequest(user,id,await this.dto(ReviewExamRequestDto,Object.fromEntries(Object.entries(op.data).filter(([key])=>key==='reviewNote'))));
+    if (op.table === 'examRequests' && staff && op.action === 'cancel') return s.exams.cancelRequest(user,id);
+    if (op.table === 'exams' && op.action === 'result' && user.role === Role.TEACHER) {
+      return s.exams.recordResult(user, id, await this.dto(RecordResultDto, op.data));
+    }
+    if (op.table === 'exams' && admin) {
       if(op.action==='historical'&&admin)return s.exams.recordHistorical(user,await this.dto(HistoricalExamDto,Object.fromEntries(['studentId','sectionId','committeeId','combinedStage','score','notes','mistakes','alerts','tajweed','mistakePenalty','alertPenalty'].filter(key=>op.data[key]!==undefined).map(key=>[key,op.data[key]]))));
       if (op.action === 'schedule') {
         const payload=Object.fromEntries(['scheduledAt','examinerId','location','notes','committeeId'].filter(key=>op.data[key]!==undefined).map(key=>[key,op.data[key]]));
-        return s.exams.scheduleExam(user,op.data.requestId,await this.dto(ScheduleExamDto,payload));
+        return s.exams.scheduleExam(user,op.data.requestId,await this.dto(ScheduleExamDto,payload),true);
       }
       if (op.action === 'update') return s.exams.updateExam(user, id, await this.dto(UpdateExamDto, op.data));
       if (op.action === 'result') return s.exams.recordResult(user, id, await this.dto(RecordResultDto, op.data));

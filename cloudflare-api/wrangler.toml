@@ -1,0 +1,28 @@
+name = "quran-api-staging"
+main = "src/worker.ts"
+compatibility_date = "2026-12-27"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "quran-api-staging"
+database_id = "14b6099c-4402-4c38-bd97-1c0ce299b6bb"
+
+[[r2_buckets]]
+binding = "SCHOOL_STORAGE"
+bucket_name = "quran-api-staging-storage"
+
+[vars]
+REALTIME_ENABLED = "false"
+PUSH_ENABLED = "false"
+
+[[durable_objects.bindings]]
+name = "REALTIME"
+class_name = "SchoolRealtime"
+
+[[migrations]]
+tag = "realtime-v1"
+new_sqlite_classes = ["SchoolRealtime"]
+
+[triggers]
+crons = ["*/2 * * * *"]

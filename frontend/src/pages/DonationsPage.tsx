@@ -1,4 +1,4 @@
-﻿import { useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '@/lib/api';
 import { ErrorState, LoadingState } from '@/components/ui';
@@ -14,7 +14,7 @@ function amount(value: number, currency?: string | null) {
 
 export default function DonationsPage() {
   const user = useAuthStore(state => state.user);
-  const admin = user?.role === 'ADMIN';
+  const admin = (user?.role === 'ADMIN' || user?.role === 'FOUNDER');
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['settings', 'donations'],
     queryFn: async () => (await api.get<SchoolSettings>('/settings/public')).data,
@@ -30,12 +30,12 @@ export default function DonationsPage() {
     : data?.donationTitle || 'بعطائك، يستمر أثر القرآن';
 
   return (
-    <div className="donations-page mx-auto max-w-6xl space-y-6" dir="rtl">
+    <div className={`donations-page mx-auto max-w-6xl space-y-6 ${user ? '' : 'school-public'}`} dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link to={user ? '/' : '/login'} className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-slate-600 hover:text-emerald-800"><IconChevronRight size={17} />{user ? 'العودة للرئيسية' : 'العودة لتسجيل الدخول'}</Link>
         {admin && <Link to="/settings" className="btn-secondary btn-sm"><IconSettings size={16} />إدارة حملة التبرعات</Link>}
       </div>
-      <section className="donation-hero">
+      <section className="donation-hero school-public-banner">
         <div className="donation-hero-pattern" aria-hidden="true" />
         <div className="relative grid items-center gap-8 lg:grid-cols-[1.4fr_1fr]">
           <div>

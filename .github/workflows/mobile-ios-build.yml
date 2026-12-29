@@ -23,8 +23,8 @@ jobs:
       - name: Build frontend
         run: npm --prefix frontend run build
         env:
-          VITE_API_URL: https://quran-memorization-circles.onrender.com/api
-          VITE_SOCKET_URL: https://quran-memorization-circles.onrender.com
+          VITE_API_URL: https://api.quranschoolps.com/api
+          VITE_SOCKET_URL: https://api.quranschoolps.com
 
   ios-simulator:
     if: github.event_name == 'workflow_dispatch'
@@ -41,8 +41,8 @@ jobs:
       - name: Build web assets for native wrapper
         run: npm --prefix frontend run build
         env:
-          VITE_API_URL: https://quran-memorization-circles.onrender.com/api
-          VITE_SOCKET_URL: https://quran-memorization-circles.onrender.com
+          VITE_API_URL: https://api.quranschoolps.com/api
+          VITE_SOCKET_URL: https://api.quranschoolps.com
       - name: Generate iOS project if missing
         if: ${{ hashFiles('frontend/ios/App/App.xcodeproj/project.pbxproj') == '' }}
         working-directory: frontend

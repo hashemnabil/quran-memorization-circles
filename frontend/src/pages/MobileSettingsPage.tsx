@@ -56,7 +56,7 @@ export default function MobileSettingsPage() {
     if(kind==='guide'){setGuide(true);return;}
     if(kind==='forget'&&!await confirm({title:'حذف بيانات الجهاز',message:'هل تريد إزالة بيانات هذا الحساب من الجهاز؟ تُحفظ التعديلات المعلقة حتى تتم مزامنتها أو مسح مسوداتها.',variant:'danger'}))return;
     setBusy(true);
-    try {if(kind==='forget')await useAuthStore.getState().forgetDevice();else await useAuthStore.getState().logout();navigate('/login',{replace:true});}
+    try {if(kind==='forget')await useAuthStore.getState().forgetDevice();else await useAuthStore.getState().logout();navigate('/',{replace:true});}
     catch(error){toast.error(apiError(error));}finally{setBusy(false);}
   };
   if(section==='identity'||section==='password')return <ProfilePage key={section} settings settingsSection={section}/>;

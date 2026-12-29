@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/Icons';
 import { EMPLOYMENT_LABELS, ROLE_COLORS, ROLE_LABELS } from '@/lib/labels';
 import { formatDate, formatDateTime, formatParts } from '@/lib/format';
-import { rememberOfflineLogin } from '@/lib/offline-login';
+import { rotateOfflineLoginPassword } from '@/lib/offline-login';
 
 export default function ProfilePage(props: { settings?: boolean; settingsSection?: 'identity'|'password' }) {
   // Keep /profile as the stable account route used by offline and account workflows.
@@ -59,7 +59,7 @@ function AccountProfilePage({ settings = false, settingsSection='identity' }: { 
   const changePassword = useMutation({
     mutationFn: async () => {
       const result = await api.patch('/auth/change-password', { currentPassword, newPassword });
-      if (user) await rememberOfflineLogin(user.username, newPassword, { ...user, mustChangePassword: false });
+      if (user) await rotateOfflineLoginPassword(user.username, currentPassword, newPassword, { ...user, mustChangePassword: false });
       return result;
     },
     onSuccess: async (_offlineWriteResult) => {
@@ -71,7 +71,7 @@ function AccountProfilePage({ settings = false, settingsSection='identity' }: { 
 
   useEffect(() => {
     if (!passwordSaved) return;
-    const timer = window.setTimeout(() => { void logout().then(() => navigate('/login', { replace: true })).catch(error => toast.error(apiError(error))); }, 2200);
+    const timer = window.setTimeout(() => { void logout().then(() => navigate('/', { replace: true })).catch(error => toast.error(apiError(error))); }, 2200);
     return () => window.clearTimeout(timer);
   }, [passwordSaved, logout, navigate]);
 
@@ -163,7 +163,7 @@ function AccountProfilePage({ settings = false, settingsSection='identity' }: { 
             className="mt-5 w-full"
             icon={<IconLogout size={16} />}
             onClick={async () => {
-              try { await logout(); navigate('/login', { replace: true }); }
+              try { await logout(); navigate('/', { replace: true }); }
               catch (error) { toast.error(apiError(error)); }
             }}
           >
@@ -172,7 +172,7 @@ function AccountProfilePage({ settings = false, settingsSection='identity' }: { 
             <p className="mt-2 text-xs leading-6 text-slate-500">تبقى بياناتك مشفرة على الجهاز، ويمكنك الدخول بكلمة مرورك دون نت. التعديلات المعلقة تبقى محفوظة.</p>
             <Button variant="secondary" className="mt-3 w-full" onClick={async () => {
               if (!window.confirm('حذف بيانات هذا الحساب من هذا الجهاز وإلغاء الدخول دون نت؟ لا يمكن الحذف بوجود تعديلات غير مزامنة.')) return;
-              try { await forgetDevice(); navigate('/login', { replace: true }); } catch (error) { toast.error(apiError(error)); }
+              try { await forgetDevice(); navigate('/', { replace: true }); } catch (error) { toast.error(apiError(error)); }
             }}>حذف بيانات الحساب من هذا الجهاز</Button>
           <Link to="/account-deletion" className="mt-3 block py-3 text-center text-sm font-bold text-red-700">طلب حذف الحساب والبيانات</Link>
         </Card>

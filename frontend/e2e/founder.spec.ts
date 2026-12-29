@@ -32,13 +32,13 @@ test('public popup records actual display, closes without blocking login and doe
   await page.getByRole('button', { name: 'إغلاق والمتابعة' }).click();
   await expect(page.getByLabel('اسم المستخدم', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'إعلان الاختبار العام' })).not.toBeVisible();
 });
 test('expired and role-private announcements cannot render on login even in a malformed public response', async ({ page }) => {
   await setup(page, [popup({ expiresAt: '2020-01-02' }), popup({ id: 'private', title: 'رسالة المحفظين الخاصة', audience: ['TEACHER'] })]);
   await gotoWithLocalUnlock(page, '/login');
-  await expect(page.getByRole('heading', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
   await expect(page.getByText('رسالة المحفظين الخاصة')).not.toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
@@ -69,6 +69,16 @@ test('administrator cannot open founder interface', async ({ page }) => {
   await gotoWithLocalUnlock(page, '/founder');
   await expect(page).toHaveURL(/\/forbidden$/);
   await expect(page.getByRole('heading', { name: 'لوحة المؤسس' })).not.toBeVisible();
+});
+test('founder opens school management from the control center', async ({ page }) => {
+  await setup(page, [], 'FOUNDER');
+  await gotoWithLocalUnlock(page, '/founder');
+  await page.getByRole('button', { name: 'كل الأقسام', exact: true }).click();
+  const outgoing = page.locator('main').getByRole('link', { name: 'إرسال الإشعارات' });
+  await expect(outgoing).toBeVisible();
+  await outgoing.click();
+  await expect(page).toHaveURL(/\/admin\/notifications$/);
+  await expect(page.getByRole('heading', { name: 'إرسال الإشعارات', exact: true })).toBeVisible();
 });
 test('founder can preview without publishing and sees no device image upload outside library', async ({ page }, info) => {
   const { saves } = await setup(page, [], 'FOUNDER');
@@ -119,7 +129,7 @@ test('founder audio selection plays the cached recording from the web sound libr
     HTMLMediaElement.prototype.play = function () { const source = this.src; return play.call(this).then(() => { (window as any).__playedCuratedAudio = source.startsWith('blob:'); }); };
   });
   await page.route('**/api/founder-assets', route => route.fulfill({ json: [{ id: 'adhan-sample', title: 'أذان المكتبة', kind: 'ADHAN_SOUND', mime: 'audio/ogg' }] }));
-  await page.route('**/api/founder-assets/adhan-sample/content', route => route.fulfill({ path: 'public/sounds/adhan.ogg', contentType: 'audio/ogg' }));
+  await page.route('**/api/founder-assets/adhan-sample/content', route => route.fulfill({ path: 'public/sounds/adhan-nasser-alqatami.ogg', contentType: 'audio/ogg' }));
   await gotoWithLocalUnlock(page, '/prayer-times/reminders');
   // The adhan library is integrated into the recording selector.
   const recording = page.getByRole('combobox', { name: 'تسجيل الأذان' });

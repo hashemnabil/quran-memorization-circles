@@ -54,8 +54,8 @@ export default function CircleDetailsPage() {
   const [tab, setTab] = useState('students');
   const [modal, setModal] = useState<'edit' | 'assistant' | 'primary' | null>(null);
 
-  const isAdmin = user.role === 'ADMIN';
-  const canManageTeachers = isAdmin || user.role === 'SUPERVISOR';
+  const isAdmin = (user.role === 'ADMIN' || user.role === 'FOUNDER');
+  const canManageTeachers = isAdmin;
 
   const { data: circle, isLoading, isError, refetch } = useQuery({
     queryKey: ['circles', id],
@@ -114,7 +114,7 @@ export default function CircleDetailsPage() {
             <Link to={`/recitations?circleId=${circle.id}`} className="btn-secondary btn-sm">
               التسميع
             </Link>
-            {(isAdmin || user.role === 'SUPERVISOR') && (
+            {isAdmin && (
               <Button size="sm" variant="secondary" icon={<IconEdit size={15} />} onClick={() => setModal('edit')}>
                 تعديل
               </Button>
@@ -505,7 +505,7 @@ function AssignTeacherModal({
 function EditCircleModal({ circle, onClose }: { circle: Circle; onClose: () => void }) {
   const user = useAuthStore((s) => s.user)!;
   const queryClient = useQueryClient();
-  const isAdmin = user.role === 'ADMIN';
+  const isAdmin = (user.role === 'ADMIN' || user.role === 'FOUNDER');
 
   const [form, setForm] = useState({
     name: circle.name,

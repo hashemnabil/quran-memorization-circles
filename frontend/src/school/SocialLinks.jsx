@@ -25,6 +25,9 @@ function inferPlatformFromUrl(url) {
   if (host.includes('youtube') || host === 'youtu.be') return 'youtube';
   if (host.includes('telegram') || host === 't.me') return 'telegram';
   if (host === 'x.com' || host.includes('twitter')) return 'x';
+  if (host === 'play.google.com' || host.includes('googleplay')) return 'google-play';
+  if (host === 'apps.apple.com' || host.includes('appstore')) return 'app-store';
+  if (host === 'google.com' || host.endsWith('.google.com')) return 'google';
   return null;
 }
 
@@ -35,12 +38,15 @@ export function SocialLinks({ links }) {
       if (typeof link.url !== 'string') return null;
       const url = parseSocialUrl(link.url);
       if (!url) return null;
-      const resolvedPlatform = link.platform === 'other' ? inferPlatformFromUrl(url) : link.platform;
-      const platform = socialPlatforms[resolvedPlatform];
-      if (typeof platform !== 'string') return null;
+      const inferredPlatform = link.platform === 'other' ? inferPlatformFromUrl(url) : null;
+      const resolvedPlatform = inferredPlatform || link.platform;
+      const platform = socialPlatforms[resolvedPlatform] ||
+        ({ 'google-play': 'Google Play', 'app-store': 'App Store', google: 'Google' }[resolvedPlatform] ?? 'رابط');
+      const iconPlatform = ['whatsapp', 'facebook', 'instagram', 'tiktok', 'x', 'youtube', 'telegram', 'google-play', 'app-store', 'google'].includes(resolvedPlatform)
+        ? resolvedPlatform : 'link';
       const label = link.label?.trim() || platform;
       return <a key={index} href={url.href} title={label} aria-label={label} target="_blank" rel="noopener noreferrer">
-        <img src={'/school-social/' + resolvedPlatform + '.svg'} alt="" width="20" height="20" />
+        <img src={'/school-social/' + iconPlatform + '.svg'} alt="" width="20" height="20" />
       </a>;
     })}
   </nav>;

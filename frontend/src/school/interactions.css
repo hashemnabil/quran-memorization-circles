@@ -270,6 +270,23 @@ nav.cms-menu { display: block; padding: 8px; }
 #root[data-school-route] .header .nav a:hover {
   color: var(--ridwan-gold) !important;
 }
+
+/* Keep the mobile menu readable after opening the hamburger button. */
+@media (max-width: 850px) {
+  #root[data-school-route] .header.open nav {
+    background: var(--ridwan-ink) !important;
+    border-top: 1px solid rgba(232, 189, 79, .35);
+  }
+  #root[data-school-route] .header.open nav a,
+  #root[data-school-route] .header.open nav a.active {
+    color: #fff !important;
+    border-bottom-color: transparent !important;
+  }
+  #root[data-school-route] .header.open nav a:hover,
+  #root[data-school-route] .header.open nav a.active {
+    color: var(--ridwan-gold) !important;
+  }
+}
 #root[data-school-route] .header .btn,
 #root[data-school-route] .header a.btn {
   border-color: var(--ridwan-gold) !important;

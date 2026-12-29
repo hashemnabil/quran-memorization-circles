@@ -1,4 +1,3 @@
-
 export function createSchoolDesign(root, refresh, navigate, setOverlay) {
 const document = {
   getElementById: id => root.getElementById(id),
@@ -156,8 +155,8 @@ publicPages.home=()=>ridwanHome()
   .replace(/<section class="section"><div class="wrap"><div class="section-title"><div><h2>آراء وتجارب الأهالي<\/h2>/,ridwanPlatformSection+'<section class="section"><div class="wrap"><div class="section-title"><div><h2>آراء وتجارب الأهالي</h2>');
 const homeWithDepartments=publicPages.home;
 publicPages.home=()=>homeWithDepartments().replace(
-  '</section><div class="wrap">',
-  '</section>'+section('أقسام المدرسة','تظهر الأقسام التي تعتمدها الإدارة فقط.','<div class="empty-state"><h3>لا توجد أقسام منشورة حالياً</h3><p>أضف الأقسام من لوحة الإدارة لتظهر هنا.</p>'+btn('departments','فتح صفحة الأقسام','outline')+'</div>')+'<div class="wrap">'
+  '<section class="section"><div class="wrap"><div class="section-title"><div><h2>عن المدرسة</h2>',
+  section('أقسام المدرسة','تظهر الأقسام التي تعتمدها الإدارة فقط.','<div class="empty-state"><h3>لا توجد أقسام منشورة حالياً</h3><p>أضف الأقسام من لوحة الإدارة لتظهر هنا.</p></div>')+'<section class="section"><div class="wrap"><div class="section-title"><div><h2>عن المدرسة</h2>'
 );
 publicPages.about=()=>section('من نحن','',managedBlock('قصة وتاريخ المدرسة','history','أضف قصة المدرسة وتاريخ تأسيسها من لوحة الإدارة.'))+section('سنة التأسيس','',managedBlock('سنة التأسيس','foundingYear','أضف سنة التأسيس من لوحة الإدارة.'))+section('كلمة الإدارة','',managedBlock('كلمة المدير أو الإدارة','directorMessage','أضف كلمة الإدارة من لوحة الإدارة.'))+section('المنهج التعليمي','',managedBlock('مراحل المنهج التعليمي','methodology','أضف مراحل المنهج ووصفها من لوحة الإدارة.'))+section('الأهداف التفصيلية','',managedBlock('أهداف المدرسة','goals','أضف أهداف المدرسة التفصيلية من لوحة الإدارة.'))+section('رحلة الطالب','',managedBlock('مراحل رحلة الطالب','journey','أضف مراحل رحلة الطالب من لوحة الإدارة.'))+section('سجل التطور والإنجازات','',box('', '<div class="empty-state"><h3>لا توجد إنجازات منشورة</h3><p>تُدار الإنجازات من قسم الإنجازات في لوحة الإدارة.</p>'+btn('achievements','إدارة الإنجازات','outline')+'</div>'))+section('صور تاريخ المدرسة وأنشطتها','',box('', '<div class="empty-state"><h3>لا توجد صور منشورة</h3><p>أضف الصور المعتمدة من مكتبة الوسائط ولوحة الإدارة.</p>'+btn('gallery','فتح المعرض','outline')+'</div>'))+homeContact();
 publicPages.departments=()=>head('departments','أقسام المدرسة التي تعتمدها الإدارة وتنشرها للزوار.')+'<section class="section"><div class="wrap">'+box('', '<div class="empty-state"><h3>لا توجد أقسام منشورة حالياً</h3><p>سيظهر هنا فقط ما يتم إضافته واعتماده من لوحة الإدارة.</p></div>')+'</div></section>';
@@ -220,3 +219,4 @@ return {
   state: { formState, schoolProfile, schoolMetrics, transferMethods, routeIcons },
 };
 }
+

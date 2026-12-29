@@ -16,21 +16,31 @@ export function parseSocialUrl(value) {
   } catch { return null; }
 }
 
+function inferPlatformFromUrl(url) {
+  const host = url.hostname.replace(/^www\./i, '').toLowerCase();
+  if (host.includes('whatsapp') || host === 'wa.me') return 'whatsapp';
+  if (host.includes('facebook') || host === 'fb.me') return 'facebook';
+  if (host.includes('instagram')) return 'instagram';
+  if (host.includes('tiktok')) return 'tiktok';
+  if (host.includes('youtube') || host === 'youtu.be') return 'youtube';
+  if (host.includes('telegram') || host === 't.me') return 'telegram';
+  if (host === 'x.com' || host.includes('twitter')) return 'x';
+  return null;
+}
+
 export function SocialLinks({ links }) {
   if (!Array.isArray(links) || !links.length) return null;
   return <nav className="school-social-links" aria-label="المدرسة على منصات التواصل">
     {links.map((link, index) => {
-      const platform = socialPlatforms[link?.platform];
-      if (typeof platform !== 'string' || typeof link.url !== 'string') return null;
-      // Do not show generic placeholder arrows in the public footer.
-      // Custom/other links remain editable in the admin panel but stay hidden
-      // until a supported social platform is selected.
-      if (link.platform === 'other') return null;
+      if (typeof link.url !== 'string') return null;
       const url = parseSocialUrl(link.url);
       if (!url) return null;
+      const resolvedPlatform = link.platform === 'other' ? inferPlatformFromUrl(url) : link.platform;
+      const platform = socialPlatforms[resolvedPlatform];
+      if (typeof platform !== 'string') return null;
       const label = link.label?.trim() || platform;
       return <a key={index} href={url.href} title={label} aria-label={label} target="_blank" rel="noopener noreferrer">
-        {link.platform === 'other' ? <span aria-hidden="true">↗</span> : <img src={'/school-social/' + link.platform + '.svg'} alt="" width="20" height="20" />}
+        <img src={'/school-social/' + resolvedPlatform + '.svg'} alt="" width="20" height="20" />
       </a>;
     })}
   </nav>;

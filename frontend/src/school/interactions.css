@@ -375,6 +375,15 @@ nav.cms-menu { display: block; padding: 8px; }
   height: 3px;
   width: 5rem;
 }
+
+/* Keep headings clean; remove the decorative gold rules from every page. */
+#root[data-school-route] .section-title {
+  padding-bottom: 0;
+}
+#root[data-school-route] .section-title::after,
+#root[data-school-route] .pagehead .wrap::after {
+  display: none !important;
+}
 #root[data-school-route] .card,
 #root[data-school-route] .box,
 #root[data-school-route] .quick > *,
@@ -424,3 +433,4 @@ nav.cms-menu { display: block; padding: 8px; }
     margin-top: 1.25rem;
   }
 }
+

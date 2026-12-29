@@ -164,7 +164,7 @@ const ridwanHome=publicPages.home;
 publicPages.home=()=>ridwanHome()
   .replace(/<section class="section"><div class="wrap"><div class="section-title"><div><h2>أخبارنا وأنشطتنا<\/h2>/,ridwanWhySection+'<section class="section"><div class="wrap"><div class="section-title"><div><h2>أخبارنا وأنشطتنا</h2>')
   .replace(/<section class="section"><div class="wrap"><div class="section-title"><div><h2>آراء وتجارب الأهالي<\/h2>/,ridwanPlatformSection+'<section class="section"><div class="wrap"><div class="section-title"><div><h2>آراء وتجارب الأهالي</h2>');
-const homeWithDepartments=()=>publicPages.home()+section('أقسام المدرسة','تظهر الأقسام التي تعتمدها الإدارة فقط.','<div data-school-content-slot="departments"><div class="empty-state"><h3>لا توجد أقسام منشورة حالياً</h3><p>أضف الأقسام واعتمد نشرها من لوحة الإدارة لتظهر هنا.</p></div></div>');
+const homeWithDepartments=()=>ridwanHome()+section('أقسام المدرسة','تظهر الأقسام التي تعتمدها الإدارة فقط.','<div data-school-content-slot="departments"><div class="empty-state"><h3>لا توجد أقسام منشورة حالياً</h3><p>أضف الأقسام واعتمد نشرها من لوحة الإدارة لتظهر هنا.</p></div></div>');
 const extractHomeSection=(html,title)=>{
   const marker='<h2>'+title+'</h2>', titleAt=html.indexOf(marker);
   if(titleAt<0) return {block:'',rest:html};

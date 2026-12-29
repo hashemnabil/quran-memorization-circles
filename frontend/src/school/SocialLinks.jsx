@@ -22,6 +22,10 @@ export function SocialLinks({ links }) {
     {links.map((link, index) => {
       const platform = socialPlatforms[link?.platform];
       if (typeof platform !== 'string' || typeof link.url !== 'string') return null;
+      // Do not show generic placeholder arrows in the public footer.
+      // Custom/other links remain editable in the admin panel but stay hidden
+      // until a supported social platform is selected.
+      if (link.platform === 'other') return null;
       const url = parseSocialUrl(link.url);
       if (!url) return null;
       const label = link.label?.trim() || platform;

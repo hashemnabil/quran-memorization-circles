@@ -1,0 +1,53 @@
+.tasbih-page { color-scheme:light; font-family:Tahoma,Arial,sans-serif; color:#17382d; background:#eee8db; }
+.tasbih-page { width:min(calc(100% - 1.25rem),30rem); margin:auto; padding:clamp(.85rem,4vw,2.3rem) 0; }
+.tasbih-page header { display:flex; align-items:center; gap:.85rem; padding:.1rem .25rem .95rem; }
+.tasbih-page header::before,.tasbih-page header::after { content:""; flex:1; height:1px; background:linear-gradient(90deg,transparent,#ad8747); }
+.tasbih-page header::before { rotate:180deg; }
+.tasbih-page h1 { margin:0; font:700 clamp(1.8rem,6vw,2.4rem)/1.25 'Traditional Arabic',Tahoma,serif; }
+.tasbih-page .modes { display:flex; flex-wrap:wrap; justify-content:center; gap:.32rem; margin:0 0 .8rem; padding:.4rem; border:1px solid #dfd3b8; border-radius:1rem; background:#faf6ea; }
+.tasbih-page .modes button { flex:1 1 auto; min-height:2.65rem; padding:.3rem .55rem; border:1px solid transparent; border-radius:.65rem; color:#2b463c; background:transparent; font-size:clamp(.75rem,2.7vw,.94rem); }
+.tasbih-page .modes button:hover { background:#eee8d9; }
+.tasbih-page .modes button[aria-pressed=true] { color:#fff4db; background:#1e4436; border-color:#1e4436; box-shadow:0 2px 5px #173a2e39; }
+.tasbih-page .modes button:focus-visible { outline-color:#785923; }
+.tasbih-page .panel { position:relative; isolation:isolate; overflow:hidden; border:1px solid #a58755; border-radius:2rem; background:radial-gradient(ellipse at 50% 42%,#285241,#102c25 77%); color:#fff3d4; box-shadow:0 20px 38px #26382d35,inset 0 0 0 5px #12352b,inset 0 0 0 6px #d9b16a49; padding:1rem clamp(.9rem,4vw,1.55rem); }
+.tasbih-page .panel::before { content:""; position:absolute; z-index:-1; inset:0; background:radial-gradient(circle,#f4cf7c24 1px,transparent 1.5px) 0 0/16px 16px; mask-image:radial-gradient(ellipse,transparent 40%,black); pointer-events:none; }
+.tasbih-page .dhikr { min-height:4rem; margin:0 0 .25rem; padding:.35rem .25rem .55rem; border-block-end:1px solid #d8b4714a; text-align:center; line-height:1.7; list-style:none; display:grid; align-content:center; justify-items:center; gap:.15rem .55rem; font:700 clamp(1.05rem,4.4vw,1.4rem)/1.7 'Traditional Arabic',Tahoma,serif; }
+.tasbih-page .dhikr.is-all { grid-template-columns:repeat(2,minmax(0,1fr)); font-size:clamp(.95rem,3.6vw,1.15rem); }
+.tasbih-page button { font:inherit; cursor:pointer; }
+.tasbih-page button:focus-visible { outline:2px solid #f4d381; outline-offset:4px; }
+.tasbih-page .dial { position:relative; display:block; isolation:isolate; width:min(100%,21rem); aspect-ratio:1; margin:auto; padding:0; border:0; border-radius:50%; background:transparent; color:inherit; touch-action:manipulation; }
+.tasbih-page .thread { position:absolute; inset:9%; border:1px solid #d0a55b; border-radius:50%; box-shadow:0 0 18px #c7913940; }
+.tasbih-page .bead { position:absolute; left:var(--x); top:var(--y); width:5%; aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%; background:radial-gradient(circle at 30% 25%,#c59358,#794c26 59%,#3d281c 82%); box-shadow:0 2px 4px #05130d; }
+.tasbih-page .bead.is-current { width:6%; background:radial-gradient(circle at 31% 25%,#fff1bf,#f0c670 51%,#a76b29 82%); outline:2px solid #e5b76087; box-shadow:0 0 14px #e7ab55a8; }
+.tasbih-page .readout { position:absolute; inset:24%; display:grid; align-content:center; justify-items:center; gap:.35rem; border:3px double #dfbd75a6; border-radius:50%; background:radial-gradient(circle at 50% 20%,#2b5748,#102c24); box-shadow:0 8px 20px #081b1475,inset 0 0 20px #0d241c70; }
+.tasbih-page .dial:active .readout { transform:scale(.96); }
+.tasbih-page .count { font-size:clamp(2rem,10vw,3.3rem); line-height:1.15; font-weight:700; font-variant-numeric:tabular-nums; }
+.tasbih-page .hint { color:#f0d499; font-size:clamp(.68rem,2.7vw,.82rem); }
+.tasbih-page .actions { display:flex; justify-content:center; padding-block:.15rem .4rem; }
+.tasbih-page .reset { min-height:2.75rem; padding:.35rem 1.15rem; border:1px solid #b39a67; border-radius:2rem; background:#132e27; color:#fae6b8; font-size:.83rem; }
+.tasbih-page .reset:disabled { opacity:.55; cursor:default; }
+.tasbih-page .page-shell { border:1px solid #dcd0b6; border-radius:1.5rem; padding:clamp(.7rem,2.5vw,1.25rem); background:#fffbf1; box-shadow:0 20px 65px #39311c12; }
+.tasbih-page { width:min(calc(100% - 1.2rem),58rem); }
+.tasbih-page header { justify-content:space-between; margin-bottom:.95rem; padding:.65rem .65rem 1rem; border-bottom:1px solid #e3d8bd; }
+.tasbih-page header::before,.tasbih-page header::after { content:none; }
+.tasbih-page header p { margin:.35rem 0 0; color:#53635a; font-size:.86rem; line-height:1.55; }
+.tasbih-page .seal { display:grid; place-items:center; flex:none; width:3.15rem; aspect-ratio:1; border:3px double #b98b49; border-radius:50%; color:#f9e8bb; background:#173d31; font-size:1.55rem; }
+.tasbih-page .workspace { display:grid; gap:.8rem; align-items:stretch; }
+.tasbih-page .choice-panel { padding:.6rem; border:1px solid #e4d8bc; border-radius:1.15rem; background:#f7f2e5; }
+.tasbih-page .choice-panel h2 { margin:.1rem .25rem .4rem; color:#40524a; font-size:.85rem; }
+.tasbih-page .modes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:0; padding:0; background:none; border:0; gap:.3rem; }
+.tasbih-page .modes button { display:flex; align-items:center; justify-content:space-between; gap:.25rem; text-align:start; min-height:2.65rem; background:#fffaf0; border:1px solid #e9dec5; font-size:.9rem; }
+.tasbih-page .modes button:first-child { grid-column:1/-1; }
+.tasbih-page .modes button small { font-size:.72rem; color:inherit; opacity:.9; font-variant-numeric:tabular-nums; }
+.tasbih-page .panel { border-radius:1.45rem; display:grid; align-content:center; }
+.tasbih-page .dhikr.is-all { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.tasbih-page .actions { border-top:1px solid #d8b4714a; padding:.7rem 0 0; }
+@media (min-width:700px) {
+  .tasbih-page .workspace { grid-template-columns:14rem minmax(0,1fr); gap:1rem; }
+  .tasbih-page .choice-panel { padding:.85rem; }
+  .tasbih-page .choice-panel h2 { margin:.35rem .45rem .65rem; }
+  .tasbih-page .modes { grid-template-columns:1fr; gap:.45rem; }
+  .tasbih-page .modes button { min-height:3.1rem; padding-inline:.7rem; }
+  .tasbih-page .panel { padding:1.15rem 1.5rem; }
+  .tasbih-page .dhikr.is-all { grid-template-columns:repeat(4,minmax(0,1fr)); font-size:1.07rem; }
+}

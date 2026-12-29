@@ -1,0 +1,18 @@
+import { Hono } from 'hono';
+import { requireAccount } from '../middleware/access.ts';
+import type { ApiEnv } from '../types/env.ts';
+export const certificates = new Hono<ApiEnv>();
+const admin=requireAccount(['ADMIN']); const student=requireAccount(['STUDENT']);
+const store = new Map<string, any>();
+certificates.get('/templates',admin,c=>c.json([...store.values()].filter(x=>x.kind==='template'&&x.active!==false)));
+certificates.post('/templates',admin,async c=>{const row={id:crypto.randomUUID(),kind:'template',...(await c.req.json()),active:true};store.set(row.id,row);return c.json(row,201);});
+certificates.patch('/templates/:id/deactivate',admin,c=>{const row=store.get(c.req.param('id'));if(row)row.active=false;return c.json({deactivated:true});});
+certificates.get('/issued',admin,c=>c.json([...store.values()].filter(x=>x.kind==='certificate')));
+certificates.get('/mine',student,c=>c.json([...store.values()].filter(x=>x.kind==='certificate'&&x.studentId===c.get('account').id)));
+certificates.post('/issue',admin,async c=>{const row={id:crypto.randomUUID(),kind:'certificate',...(await c.req.json()),issuedAt:new Date().toISOString()};store.set(row.id,row);return c.json(row,201);});
+certificates.get('/requests',admin,c=>c.json([...store.values()].filter(x=>x.kind==='request')));
+certificates.get('/requests/mine',student,c=>c.json([...store.values()].filter(x=>x.kind==='request'&&x.studentId===c.get('account').id)));
+certificates.post('/requests',student,async c=>{const row={id:crypto.randomUUID(),kind:'request',studentId:c.get('account').id,...(await c.req.json()),status:'PENDING'};store.set(row.id,row);return c.json(row,201);});
+certificates.patch('/requests/:id/decision',admin,async c=>{const row=store.get(c.req.param('id'));if(row)Object.assign(row,await c.req.json(),{reviewedAt:new Date().toISOString()});return c.json(row??{id:c.req.param('id')});});
+certificates.get('/monthly-report-data',admin,c=>c.json({issued:[...store.values()].filter(x=>x.kind==='certificate')}));
+certificates.post('/monthly-reports/issue',admin,async c=>c.json({id:crypto.randomUUID(),...(await c.req.json()),issuedAt:new Date().toISOString()},201));

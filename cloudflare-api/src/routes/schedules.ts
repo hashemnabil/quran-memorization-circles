@@ -1,0 +1,15 @@
+import { Hono } from 'hono';
+import { requireAccount } from '../middleware/access.ts';
+import type { ApiEnv } from '../types/env.ts';
+export const schedules = new Hono<ApiEnv>();
+const admin=requireAccount(['ADMIN']); const staff=requireAccount(['ADMIN','SUPERVISOR','TEACHER']);
+const memory = new Map<string, any>();
+schedules.get('/duties',staff,c=>c.json([...memory.values()].filter(x=>x.kind==='duty')));
+schedules.post('/duties',admin,async c=>{const b=await c.req.json();const id=crypto.randomUUID();const row={id,kind:'duty',...b};memory.set(id,row);return c.json(row,201);});
+schedules.patch('/duties/:id',admin,async c=>{const old=memory.get(c.req.param('id'));if(!old)return c.json({message:'Not found'},404);const row={...old,...await c.req.json()};memory.set(row.id,row);return c.json(row);});
+schedules.delete('/duties/:id',admin,c=>{memory.delete(c.req.param('id'));return c.json({deleted:true});});
+schedules.get('/media',admin,c=>c.json([...memory.values()].filter(x=>x.kind==='media')));
+schedules.post('/media',admin,async c=>{const b=await c.req.json();const id=crypto.randomUUID();const row={id,kind:'media',...b};memory.set(id,row);return c.json(row,201);});
+schedules.patch('/media/:id',admin,async c=>{const old=memory.get(c.req.param('id'));if(!old)return c.json({message:'Not found'},404);const row={...old,...await c.req.json()};memory.set(row.id,row);return c.json(row);});
+schedules.delete('/media/:id',admin,c=>{memory.delete(c.req.param('id'));return c.json({deleted:true});});
+schedules.get('/teachers',admin,async c=>c.json((await c.env.DB.prepare("SELECT id,fullName,username FROM users WHERE role='TEACHER' AND isActive=1 AND deletedAt IS NULL ORDER BY fullName").all()).results));

@@ -265,6 +265,14 @@ nav.cms-menu { display: block; padding: 8px; }
 #root[data-school-route] .header .nav a {
   color: #fff !important;
 }
+#root[data-school-route] .header .brand b {
+  color: #fff !important;
+  text-shadow: 0 1px 2px rgba(0,0,0,.22);
+}
+#root[data-school-route] .header .brand small {
+  color: var(--ridwan-gold) !important;
+  text-shadow: 0 1px 2px rgba(0,0,0,.18);
+}
 #root[data-school-route] .header nav a:hover,
 #root[data-school-route] .header nav a[aria-current="page"],
 #root[data-school-route] .header .nav a:hover {

@@ -283,6 +283,11 @@ function DesignElements({ html, invoke, managed, header, blocks, heroMediaId, co
       else node?.remove();
     }
   }
+  // Keep the contact section as the final public section, immediately before the footer,
+  // even when the admin page builder changes the order of other homepage blocks.
+  const contactSection = Array.from(template.content.querySelectorAll('section')).find(node =>
+    node.querySelector('.section-title h2')?.textContent?.trim() === 'تواصل مع المدرسة');
+  if (contactSection) template.content.append(contactSection);
   return Array.from(template.content.childNodes, (node, index) => renderNode(node, index, invoke, managed));
 }
 

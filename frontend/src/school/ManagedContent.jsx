@@ -7,6 +7,7 @@ import { schoolMediaUrl } from './SchoolMedia';
 import { DonationReceipt, DonationReviews } from './SchoolDonations';
 
 const collections = {
+  departments: { kind: 'NEWS', detail: 'department-detail', title: 'أقسام المدرسة', admin: 'admin-departments', adminTitle: 'أقسام المدرسة', placeholder: 'ابحث في الأقسام', category: 'قسم' },
   news: { kind: 'NEWS', detail: 'news-detail', title: 'المركز الإعلامي', admin: 'admin-news', adminTitle: 'المحتوى الإعلامي', placeholder: 'ابحث في الأخبار' },
   events: { kind: 'EVENT', detail: 'events', title: 'الفعاليات القادمة', admin: 'admin-events', adminTitle: 'تقويم الفعاليات', placeholder: 'ابحث في الفعاليات' },
   gallery: { kind: 'ALBUM', detail: 'album-detail', title: 'الألبومات', admin: 'admin-media', adminTitle: 'مكتبة الوسائط', placeholder: 'ابحث في الألبومات' },
@@ -37,7 +38,7 @@ function useContentList(collection, admin) {
     queryKey: ['school-content', endpoint, collection.kind, query, category, collection.section],
     meta: { persistOffline: !admin },
     queryFn: async ({ signal }) => (await api.get('/school-content/' + endpoint, {
-      signal, params: { kind: collection.kind, q: query || undefined, category: category || undefined, section: collection.section },
+      signal, params: { kind: collection.kind, q: query || undefined, category: category || collection.category || undefined, section: collection.section },
     })).data,
   });
   return { ...response, query, setQuery, category, setCategory, section: collection.section };

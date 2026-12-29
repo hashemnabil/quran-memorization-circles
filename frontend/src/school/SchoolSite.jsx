@@ -314,6 +314,7 @@ function PublicSchoolLayout({ design, route, invoke, configuration }) {
         heroMediaId={route === 'home' ? configuration?.heroMediaId : undefined}
         managed={route === 'home' ? {
           news: <SchoolNewsPreview />,
+          departments: <SchoolCollectionPreview route="departments" />,
           programs: <SchoolCollectionPreview route="programs" />,
           stats: <SchoolCollectionPreview route="stats" />,
           donate: <SchoolCollectionPreview route="donate" />,
@@ -331,7 +332,7 @@ function PublicSchoolLayout({ design, route, invoke, configuration }) {
 }
 
 const cmsMenus = [
-  ['المحتوى', IconPost, [['builder', 'أقسام المحتوى'], ['news', 'الأخبار'], ['events', 'الفعاليات'], ['programs', 'البرامج والحلقات'], ['staff', 'الكادر'], ['achievements', 'الإنجازات'], ['stats', 'الإحصائيات'], ['kids', 'الطفل والمكتبة'], ['profile', 'تعريف المدرسة'], ['pages', 'سياسة الخصوصية']]],
+  ['المحتوى', IconPost, [['builder', 'أقسام المحتوى'], ['news', 'الأخبار'], ['departments', 'أقسام المدرسة'], ['events', 'الفعاليات'], ['programs', 'البرامج والحلقات'], ['staff', 'الكادر'], ['achievements', 'الإنجازات'], ['stats', 'الإحصائيات'], ['kids', 'الطفل والمكتبة'], ['profile', 'تعريف المدرسة'], ['pages', 'سياسة الخصوصية']]],
   ['الوسائط', IconCamera, [['media', 'مكتبة الوسائط والألبومات']]],
   ['الخدمات', IconClipboard, [['forms', 'نماذج الالتحاق'], ['applications', 'طلبات الالتحاق'], ['donations', 'التبرعات'], ['payment', 'طرق الدفع'], ['certificates', 'الشهادات'], ['support', 'الدعم'], ['reviews', 'آراء الزوار']]],
 ];

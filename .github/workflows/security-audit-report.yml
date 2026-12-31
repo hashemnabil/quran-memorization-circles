@@ -1,0 +1,47 @@
+name: security-audit-report
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: |
+          npm ci --prefix frontend
+          npm ci --prefix backend
+      - name: Capture complete dependency audits
+        shell: bash
+        run: |
+          npm audit --prefix frontend --json > frontend-audit.json || true
+          npm audit --prefix backend --json > backend-audit.json || true
+          node <<'NODE'
+          const fs = require('fs');
+          for (const name of ['frontend', 'backend']) {
+            const report = JSON.parse(fs.readFileSync(name + '-audit.json', 'utf8'));
+            console.log('\\n' + name.toUpperCase() + ' AUDIT');
+            console.log('Summary:', JSON.stringify(report.metadata?.vulnerabilities || {}));
+            for (const [pkg, item] of Object.entries(report.vulnerabilities || {})) {
+              console.log([
+                pkg,
+                'severity=' + item.severity,
+                'direct=' + item.isDirect,
+                'range=' + item.range,
+                'fixAvailable=' + JSON.stringify(item.fixAvailable),
+                'via=' + item.via.map(v => typeof v === 'string' ? v : v.title + ' [' + v.range + ']').join('; ')
+              ].join(' | '));
+            }
+          }
+          NODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: complete-npm-security-audits
+          path: |
+            frontend-audit.json
+            backend-audit.json
+          retention-days: 14
